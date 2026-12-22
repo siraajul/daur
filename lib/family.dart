@@ -1,14 +1,16 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'activity_anim.dart';
 import 'cloud.dart';
+import 'friends.dart' show CodeBlock, CodeEntry, ErrorNote, Face;
 import 'store.dart';
 import 'theme.dart';
 import 'today.dart' show Cta, thousands;
+import 'ui.dart';
 import 'visuals.dart';
 
-/// Drawer → Family: who has closed today, everyone's streak. Join with a code, share yours.
+/// Together → Family: who has closed today, who is still to, everyone's streak. Join with a code,
+/// share yours.
 class FamilyScreen extends StatefulWidget {
   const FamilyScreen({super.key, required this.store});
   final Store store;
@@ -52,104 +54,104 @@ class _FamilyScreenState extends State<FamilyScreen> {
         return Scaffold(
           body: SafeArea(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
                 const PageHeader('Family'),
                 const SizedBox(height: 16),
-
-                if (!c.signedIn) ...[
-                  const Tip(Icons.groups_outlined, 'See who has closed today, and everyone\'s streak'),
-                  const SizedBox(height: 16),
-                  GoogleButton(busy: c.busy, onPressed: () => c.signInWithGoogle()),
-                ] else if (code == null) ...[
-                  const Tip(Icons.groups_outlined, 'See who has closed today, and everyone\'s streak'),
-                  const Tip(Icons.lock_outline_rounded, 'Only people with the code can see the board'),
-                  const SizedBox(height: 16),
-                  Cta(label: 'Start a family board', onTap: _busy ? null : () => _run(c.createFamily)),
-                  const SizedBox(height: 24),
-                  Text('Or join one', style: t.meta()),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _code,
-                          textCapitalization: TextCapitalization.characters,
-                          style: t.x(20),
-                          decoration: const InputDecoration(hintText: 'CODE'),
+                if (!c.signedIn || code == null) ...[
+                  SlideIn(
+                    i: 0,
+                    after: Duration.zero,
+                    child: Intro(
+                      icon: Icons.groups_outlined,
+                      title: 'Close the day as a family',
+                      points: const [
+                        (
+                          Icons.restaurant_outlined,
+                          'See who has logged all four meals today',
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      FilledButton(
-                        onPressed: _busy ? null : () => _run(() => c.joinFamily(_code.text)),
-                        style: FilledButton.styleFrom(backgroundColor: t.accent, foregroundColor: t.onAccent),
-                        child: const Text('Join'),
-                      ),
-                    ],
-                  ),
-                ] else ...[
-                  // the code to share, big and copyable
-                  InkWell(
-                    borderRadius: BorderRadius.circular(18),
-                    onTap: () {
-                      Clipboard.setData(ClipboardData(text: code));
-                      ScaffoldMessenger.of(
-                        context,
-                      ).showSnackBar(const SnackBar(behavior: SnackBarBehavior.floating, content: Text('Code copied')));
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                      decoration: BoxDecoration(color: t.infield, borderRadius: BorderRadius.circular(18)),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('Family code · tap to copy', style: t.meta()),
-                                Text(code, style: t.x(26, weight: FontWeight.w900)),
-                              ],
-                            ),
+                        (
+                          Icons.local_fire_department_outlined,
+                          'Everyone\'s streak on one board',
+                        ),
+                        (
+                          Icons.lock_outline_rounded,
+                          'Only people with the code can see the board',
+                        ),
+                      ],
+                      actions: [
+                        if (!c.signedIn)
+                          GoogleButton(
+                            busy: c.busy,
+                            onPressed: () => c.signInWithGoogle(),
+                          )
+                        else
+                          Cta(
+                            label: 'Start a family board',
+                            onTap: _busy ? null : () => _run(c.createFamily),
                           ),
-                          Icon(Icons.copy_rounded, color: t.ink),
-                        ],
-                      ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  if (c.signedIn) ...[
+                    const SectionHead('Or join one'),
+                    CodeEntry(
+                      controller: _code,
+                      busy: _busy,
+                      onJoin: () => _run(() => c.joinFamily(_code.text)),
+                    ),
+                  ],
+                ] else ...[
                   StreamBuilder<List<Map<String, dynamic>>>(
                     stream: c.board(code),
                     builder: (context, snap) {
-                      final rows = [...?snap.data];
-                      int legs(Map r) => r['day'] == s.today ? (r['legs'] as int? ?? 0) : 0;
-                      rows.sort((a, b) {
-                        final l = legs(b).compareTo(legs(a));
-                        return l != 0 ? l : (b['streak'] as int? ?? 0).compareTo(a['streak'] as int? ?? 0);
-                      });
-                      if (snap.hasError) return Text('Couldn\'t load the board.', style: t.sec());
-                      if (!snap.hasData) return const Center(child: CircularProgressIndicator.adaptive());
+                      final invite = CodeBlock(
+                        label: 'Family code',
+                        code: code,
+                        share:
+                            'Join our family board on Daur: install it, open Together → Family and enter $code',
+                      );
+                      // nobody else yet: the code is the thing to use
+                      final alone = snap.hasData && snap.data!.length < 2;
                       return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          for (final (i, r) in rows.indexed)
-                            SlideIn(
-                              i: i,
-                              child: _Member(
-                                row: r,
-                                legs: legs(r),
-                                me: r['uid'] == c.user?.uid,
-                                week: raceWeekStart(s.today),
+                          if (alone) ...[invite, const SizedBox(height: 10)],
+                          if (snap.hasError)
+                            Panel(
+                              child: Text(
+                                'Couldn\'t load the board.',
+                                style: t.sec(),
                               ),
+                            )
+                          else if (!snap.hasData)
+                            const Panel(
+                              padding: EdgeInsets.all(48),
+                              child: Center(
+                                child: CircularProgressIndicator.adaptive(),
+                              ),
+                            )
+                          else
+                            FamilyBoard(
+                              rows: snap.data!,
+                              me: c.user?.uid,
+                              today: s.today,
                             ),
+                          if (!alone) ...[
+                            const SectionHead('Add someone'),
+                            invite,
+                          ],
                         ],
                       );
                     },
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 16),
                   TextButton(
                     onPressed: () => c.leaveFamily(),
                     child: Text('Leave this board', style: t.sec(t.ink)),
                   ),
                 ],
-                if (_error != null) ...[const SizedBox(height: 12), Text(_error!, style: t.body())],
+                if (_error != null) ErrorNote(_error!),
               ],
             ),
           ),
@@ -159,78 +161,212 @@ class _FamilyScreenState extends State<FamilyScreen> {
   }
 }
 
+/// The family's day: how many have closed it on one ring, then each person with their own ring,
+/// what they still need, and their streak. Whoever has logged most comes first, then the longer
+/// streak.
+class FamilyBoard extends StatelessWidget {
+  const FamilyBoard({
+    super.key,
+    required this.rows,
+    required this.me,
+    required this.today,
+  });
+  final List<Map<String, dynamic>>
+  rows; // board rows: name, photoUrl, legs, day, streak, perfect, week, extra
+  final String? me;
+  final String today;
+
+  int _legs(Map r) => r['day'] == today ? (r['legs'] as num? ?? 0).toInt() : 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Daur.of(context);
+    final sorted = [...rows]
+      ..sort((a, b) {
+        final l = _legs(b).compareTo(_legs(a));
+        return l != 0
+            ? l
+            : (b['streak'] as num? ?? 0).compareTo(a['streak'] as num? ?? 0);
+      });
+    if (sorted.isEmpty) return const SizedBox.shrink();
+    final n = sorted.length;
+    final closed = sorted.where((r) => _legs(r) >= 4).length;
+    final all = closed == n;
+    final waiting = [
+      for (final r in sorted)
+        if (_legs(r) < 4)
+          r['uid'] == me
+              ? 'you'
+              : (r['name'] as String? ?? '').split(' ').first,
+    ];
+    final who = switch (waiting.length) {
+      0 => 'Every meal logged. See you tomorrow!',
+      1 => 'Waiting for ${waiting.first}',
+      2 => 'Waiting for ${waiting[0]} and ${waiting[1]}',
+      final w => 'Waiting for ${waiting[0]}, ${waiting[1]} and ${w - 2} more',
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Confetti(
+          burst: all && n > 1,
+          onShow: true,
+          child: Panel(
+            child: Row(
+              children: [
+                Semantics(
+                  label: '$closed of $n closed today',
+                  excludeSemantics: true,
+                  child: Ring(
+                    frac: closed / n,
+                    size: 92,
+                    stroke: 9,
+                    child: Text(
+                      '$closed/$n',
+                      textScaler: TextScaler.noScaling,
+                      style: t.x(24, weight: FontWeight.w800),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 18),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        all ? 'Everyone closed today' : 'Closed today',
+                        style: t.head(),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(who, style: t.sec()),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SectionHead('Everyone'),
+        RowGroup(
+          indent: 78,
+          children: [
+            for (final (i, r) in sorted.indexed)
+              SlideIn(
+                i: i,
+                child: _Member(
+                  row: r,
+                  legs: _legs(r),
+                  opened: r['day'] == today,
+                  me: r['uid'] == me,
+                  week: raceWeekStart(today),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
 class _Member extends StatelessWidget {
-  const _Member({required this.row, required this.legs, required this.me, required this.week});
+  const _Member({
+    required this.row,
+    required this.legs,
+    required this.opened,
+    required this.me,
+    required this.week,
+  });
   final Map<String, dynamic> row;
   final int legs;
-  final bool me;
+  final bool me, opened; // opened: Daur, today
   final String week; // this race week: older rows' extra kcal don't count
 
   @override
   Widget build(BuildContext context) {
     final t = Daur.of(context);
     final name = row['name'] as String? ?? '';
-    final photo = row['photoUrl'] as String?;
-    final streak = row['streak'] as int? ?? 0;
+    final streak = (row['streak'] as num? ?? 0).toInt();
     final extra = row['week'] == week ? (row['extra'] as num? ?? 0).toInt() : 0;
+    final closed = legs >= 4;
+    final left = 4 - legs;
     return Container(
-      constraints: const BoxConstraints(minHeight: 64),
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: t.rule, width: .5)),
-      ),
+      color: me ? t.accentSoft.withValues(alpha: .55) : null,
+      constraints: const BoxConstraints(minHeight: 72),
+      padding: const EdgeInsets.fromLTRB(14, 10, 16, 10),
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 20,
-            backgroundColor: t.infield,
-            foregroundImage: photo == null ? null : NetworkImage(photo),
-            child: Text(name.isEmpty ? '?' : name[0], style: t.body()),
+          Semantics(
+            label: '$legs of 4 meals today',
+            child: Face(
+              name: name,
+              photo: row['photoUrl'] as String?,
+              size: 50,
+              ring: legs / 4,
+              fill: me ? t.card : null,
+            ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(me ? '$name (you)' : name, style: t.body(), maxLines: 1, overflow: TextOverflow.ellipsis),
-                // today's four meals as dots
                 Row(
                   children: [
-                    for (var i = 0; i < 4; i++)
-                      Container(
-                        width: 12,
-                        height: 12,
-                        margin: const EdgeInsets.only(right: 4, top: 4),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: i < legs ? (legs == 4 ? t.accent : t.ink) : null,
-                          border: Border.all(color: i < legs ? (legs == 4 ? t.accent : t.ink) : t.lane, width: 1.5),
-                        ),
+                    Flexible(
+                      child: Text(
+                        me ? '$name (you)' : name,
+                        style: t.body(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                    if (row['perfect'] == true && legs == 4) ...[
+                    ),
+                    if (row['perfect'] == true && closed) ...[
                       const SizedBox(width: 4),
-                      Icon(Icons.star_rounded, size: 16, color: t.accent),
-                    ],
-                    // kcal over their own target this week
-                    if (extra > 0) ...[
-                      const SizedBox(width: 8),
-                      Icon(Icons.local_fire_department_rounded, size: 14, color: t.accent),
-                      Flexible(
-                        child: Text(
-                          '+${thousands(extra)} kcal this week',
-                          style: t.meta(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                      Icon(
+                        Icons.star_rounded,
+                        size: 18,
+                        color: t.accent,
+                        semanticLabel: 'Perfect day',
                       ),
                     ],
                   ],
                 ),
+                Text(
+                  closed
+                      ? 'Closed today'
+                      : !opened
+                      ? 'Not opened Daur today'
+                      : '$left ${left == 1 ? 'meal' : 'meals'} to go',
+                  style: closed
+                      ? t.meta(t.accent).copyWith(fontWeight: FontWeight.w700)
+                      : t.meta(),
+                ),
+                // kcal over their own target this week
+                if (extra > 0)
+                  Text(
+                    '+${thousands(extra)} kcal extra this week',
+                    style: t.meta(t.alert),
+                  ),
               ],
             ),
           ),
-          Icon(Icons.local_fire_department_rounded, color: streak > 0 ? t.accent : t.faint),
-          const SizedBox(width: 2),
-          Text('$streak', style: t.x(20)),
+          const SizedBox(width: 8),
+          Semantics(
+            label: '$streak day streak',
+            excludeSemantics: true,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.local_fire_department_rounded,
+                  size: 22,
+                  color: streak > 0 ? t.accent : t.outline,
+                ),
+                const SizedBox(width: 2),
+                Text('$streak', style: t.x(19)),
+              ],
+            ),
+          ),
         ],
       ),
     );

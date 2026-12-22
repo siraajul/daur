@@ -131,7 +131,7 @@ Invite a trainer and a family member with a code each. The trainer follows every
 | **AI estimates** | Type *"2 parathas, dim bhaji and milk tea"* and get each item with kcal, protein and category, grounded in the Dhaka food list · saved estimates reused with no AI · free-tier counter shows uses left today |
 | **Search** | English, every Banglish spelling and Bangla script (448 researched word groups) · typos forgiven · "fish" finds rui and ilish, but "rui" doesn't find ilish |
 | **Gym** | Push / pull / legs rotation · tap a set circle to log it · rest timer on the lock screen · automatic step-ups when every rep is hit, a 10% deload after two short sessions · stop early when strength runs out |
-| **Burn** | Eaten against what your body and exercise burned · what's left to burn to stay on plan, as minutes of walking, treadmill, cycling, stairs, badminton or swimming at your weight · gaining instead gets **Fuel**: kcal still to eat, with easy foods · shown on Today, the 21:15 reminder and the widget |
+| **Burn** | Over the target (by 100 kcal or more), Today adds a step: burn it off, at most 300 kcal a day, with a pick of ways and the minutes each takes · cycling, stairs, badminton and swimming are logged by hand and count · or let it go · Eaten against what your body and exercise burned · what's left to burn to stay on plan, as minutes of walking, treadmill, cycling, stairs, badminton or swimming at your weight · gaining instead gets **Fuel**: kcal still to eat, with easy foods · shown on Today, the 21:15 reminder and the widget |
 | **Walk · Water · Sleep** | Each a page with a ring to the day's goal, tiles, the week, and (Walk) steps hour by hour from Health Connect |
 | **Progress** | Weight chart with the 7-day average and month targets · pace gauge for your goal · stall detection · this week's calories, protein, gym, sleep · overall strength rings · every lift start → now |
 | **Habits** | Streak with freezes · "streak ends at midnight" reminder · perfect days (meals + water + steps) · medals · Sunday recap · family board |
@@ -146,7 +146,7 @@ Invite a trainer and a family member with a code each. The trainer follows every
 | **Money** | Spending by category against a monthly budget |
 | **Glanceable** | Five widgets drawn to the same design on Android and iPhone · Live Activities for rest, treadmill and the running fast · reminders with their own icons, the plan day, progress bars, an evening list of what's still open and a Sunday recap picture |
 | **Native feel** | One look, two sets of controls: iPhone gets a glass tab bar, a More page, action sheets, iOS alerts and pickers; Android keeps Material |
-| **Dau** | The runner dot as a mascot: cheers a closed day, waits on empty screens, looks tired on Ma's page when meals are missing · decoration only |
+| **Dau** | A doel (magpie-robin), Bangladesh's national bird, as the mascot: sings on a closed day, waits on empty screens and by the greeting, looks tired on Ma's page when meals are missing · decoration only |
 | **Data** | Works offline · Google sign-in backs up to Firestore · export as JSON · delete cloud data and account · erase the phone |
 
 ## Who uses Daur

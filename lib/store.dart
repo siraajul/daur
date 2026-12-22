@@ -96,6 +96,15 @@ class Cardio {
   );
 }
 
+/// Moving that no counter sees (cycling, stairs, badminton, swimming), logged by hand.
+class Move {
+  final String name;
+  final int minutes, kcal;
+  const Move(this.name, this.minutes, this.kcal);
+  Map<String, Object> toJson() => {'n': name, 'm': minutes, 'k': kcal};
+  static Move from(Map j) => Move(j['n'] as String, (j['m'] as num).toInt(), (j['k'] as num).toInt());
+}
+
 /// Money spent on the diet and fitness, in taka.
 class Expense {
   final String day, cat, note;
@@ -130,6 +139,13 @@ class Store extends ChangeNotifier {
   String? pausedDay; // "pause for today"
   int cutRound = 1; // 2 after "another 12 weeks"
   String? maintenanceUntil; // 2 weeks at maintenance after the cut
+  String? pushKind; // 'kcal' or 'steps': the answer to two flat weeks
+  String? pushFrom, pushUntil; // first and last day of it
+  Set<String> askedKg = {}; // exercises whose first weight the person gave, not the plan
+  Set<int> gymDays = {DateTime.saturday, DateTime.monday, DateTime.wednesday}; // training weekdays
+  int gymHour = 18; // when a training day's session sits in the day
+  String? passedDay; // the day [passed] is about
+  Set<String> passed = {}; // steps let go today: 'weigh', 'sleep', 'gym', 'walk'
   String? finishChoice; // 'again' | 'maintenance' | 'keep'
   double startKg = startWeightKg; // weight on day 1
   Map<String, String> done = {}; // meal id -> "HH:mm" eaten today
@@ -149,7 +165,11 @@ class Store extends ChangeNotifier {
   String? routinePickDate, routinePick; // a day chosen by hand for today
   Map<String, (String, SetLog)> strengthFirst = {}; // exercise -> (day, best set) of the first session
   List<Cardio> cardio = []; // today's treadmill sessions
+  List<Move> moves = []; // today's cycling, stairs, badminton, swimming
   double treadSpeed = 5.8, treadIncline = 6;
+  /// What each planned meal eaten today counted for when it was logged. A new target or a fast
+  /// started later changes the meals still to come, never food already eaten.
+  Map<String, (int, int)> ate = {};
   Map<String, double> portion = {}; // meal id -> ½, 1, 1½, 2 of the planned option (today)
   Map<String, List<Eaten>> other = {}; // meal id -> what was eaten instead of the plan (today)
   Set<String> skipped = {}; // meals skipped today
@@ -226,6 +246,16 @@ class Store extends ChangeNotifier {
     healthAsked = j['healthAsked'] as bool? ?? false;
     cutRound = j['cutRound'] as int? ?? 1;
     maintenanceUntil = j['maintenanceUntil'] as String?;
+    pushKind = j['pushKind'] as String?;
+    pushFrom = j['pushFrom'] as String?;
+    pushUntil = j['pushUntil'] as String?;
+    askedKg = Set<String>.from(j['askedKg'] ?? []);
+    gymDays = j['gymDays'] == null
+        ? {DateTime.saturday, DateTime.monday, DateTime.wednesday}
+        : Set<int>.from(j['gymDays'] as List);
+    gymHour = j['gymHour'] as int? ?? 18;
+    passedDay = j['passedDay'] as String?;
+    passed = Set<String>.from(j['passed'] ?? []);
     finishChoice = j['finishChoice'] as String?;
     startKg = (j['startKg'] as num?)?.toDouble() ?? startWeightKg;
     today = j['today'] as String? ?? now;
@@ -256,6 +286,7 @@ class Store extends ChangeNotifier {
         },
     };
     cardio = [for (final c in (j['cardio'] as List? ?? [])) Cardio.from(Map<String, dynamic>.from(c as Map))];
+    moves = [for (final m in (j['moves'] as List? ?? [])) Move.from(m as Map)];
     routine = {
       for (final e in (j['routine'] as Map? ?? {}).entries) e.key as String: List<String>.from(e.value as List),
     };
@@ -271,6 +302,10 @@ class Store extends ChangeNotifier {
     treadIncline = (j['treadIncline'] as num?)?.toDouble() ?? 6;
     List<Eaten> eaten(Object? l) => [for (final x in (l as List? ?? [])) Eaten.from(x as Map)];
     portion = {for (final e in (j['portion'] as Map? ?? {}).entries) e.key as String: (e.value as num).toDouble()};
+    ate = {
+      for (final e in (j['ate'] as Map? ?? {}).entries)
+        e.key as String: (((e.value as List)[0] as num).toInt(), (e.value[1] as num).toInt()),
+    };
     other = {for (final e in (j['other'] as Map? ?? {}).entries) e.key as String: eaten(e.value)};
     skipped = Set<String>.from(j['skipped'] ?? []);
     extras = eaten(j['extras']);
@@ -336,6 +371,10 @@ class Store extends ChangeNotifier {
     for (final m in meals) {
       if (done.containsKey(m.id)) option.putIfAbsent(m.id, () => 0);
     }
+    // logged by a version that didn't keep it: what it counts for now
+    for (final m in _eatenMeals) {
+      if (!ateOther(m)) ate.putIfAbsent(m.id, () => _planned(m));
+    }
   }
 
   Map<String, Object?> _toJson() => {
@@ -352,6 +391,14 @@ class Store extends ChangeNotifier {
     'healthAsked': healthAsked,
     'cutRound': cutRound,
     'maintenanceUntil': maintenanceUntil,
+    'pushKind': pushKind,
+    'pushFrom': pushFrom,
+    'pushUntil': pushUntil,
+    'askedKg': askedKg.toList(),
+    'gymDays': gymDays.toList(),
+    'gymHour': gymHour,
+    'passedDay': passedDay,
+    'passed': passed.toList(),
     'finishChoice': finishChoice,
     'startKg': startKg,
     'today': today,
@@ -377,6 +424,7 @@ class Store extends ChangeNotifier {
         },
     },
     'cardio': [for (final c in cardio) c.toJson()],
+    'moves': [for (final m in moves) m.toJson()],
     'routine': routine,
     'routineLog': routineLog,
     'routinePickDate': routinePickDate,
@@ -387,6 +435,9 @@ class Store extends ChangeNotifier {
     'treadSpeed': treadSpeed,
     'treadIncline': treadIncline,
     'portion': portion,
+    'ate': {
+      for (final e in ate.entries) e.key: [e.value.$1, e.value.$2],
+    },
     'skipped': skipped.toList(),
     'other': {
       for (final e in other.entries) e.key: [for (final x in e.value) x.toJson()],
@@ -495,11 +546,12 @@ class Store extends ChangeNotifier {
 
   void restore(String snap) {
     _read(jsonDecode(snap) as Map<String, dynamic>);
+    rollover(); // an Undo tapped after midnight
     _save();
   }
 
-  /// New local day: clear today's ticks. Called on launch and whenever the app resumes,
-  /// so a phone left open overnight still resets.
+  /// New local day: clear today's ticks. Called on launch, whenever the app resumes, and every
+  /// minute or two while it's open, so a phone left open overnight still resets.
   void rollover() {
     final now = dayKey(DateTime.now());
     if (now == today) return;
@@ -509,7 +561,9 @@ class Store extends ChangeNotifier {
     manualSteps = null;
     gymTicks = {};
     cardio = [];
+    moves = [];
     portion = {};
+    ate = {};
     other = {};
     skipped = {};
     extras = [];
@@ -546,8 +600,8 @@ class Store extends ChangeNotifier {
     _save();
   }
 
-  /// Day of the cut, 1-based ("Lap 23 of 84").
-  int get lap => _date(today).difference(_date(startDay)).inDays + 1;
+  /// Day of the cut, 1-based ("Lap 23 of 84"). Never below 1: flying west can put today before day 1.
+  int get lap => math.max(1, _date(today).difference(_date(startDay)).inDays + 1);
 
   MealOption chosen(Meal m) => m.options[(option[m.id] ?? defaultOption[m.id] ?? 0).clamp(0, m.options.length - 1)];
   int get mealsDone => meals.where((m) => done.containsKey(m.id)).length;
@@ -573,7 +627,7 @@ class Store extends ChangeNotifier {
   List<(String, String, int)> get targets => profile?.targets(startKg) ?? milestones;
 
   /// Planned portions scale with the calorie target (the menu is written for 1,800).
-  double get planScale => baseKcal / kcalTarget;
+  double get planScale => (baseKcal - kcalCutToday) / kcalTarget;
 
   /// Portion scale for one meal: the target's scale, and when fasting, the meals inside the
   /// window grow to carry the day (a skipped breakfast's calories and protein move to lunch on).
@@ -596,7 +650,8 @@ class Store extends ChangeNotifier {
   /// How much bigger the in-window meals get so the planned day stays the same size.
   double get fastBoost {
     if (fastPlan == null) return 1;
-    final all = meals.fold(0, (a, m) => a + chosen(m).kcal);
+    // a breakfast eaten before the fast was turned on isn't there to move
+    final all = meals.where((m) => !fasted(m) || !done.containsKey(m.id)).fold(0, (a, m) => a + chosen(m).kcal);
     final inside = meals.where((m) => !fasted(m)).fold(0, (a, m) => a + chosen(m).kcal);
     return inside == 0 ? 1 : all / inside;
   }
@@ -745,13 +800,14 @@ class Store extends ChangeNotifier {
 
   /// Exercise burned today, above resting (the day job's walking is already in [bodyBurn]):
   /// steps beyond 3,000 at ≈0.5 kcal per kg per km, treadmill as measured, gym sets at ≈3 min each
-  /// of strength work (5 MET).
-  ({int walk, int treadmill, int gym}) get moved => (
+  /// of strength work (5 MET), and whatever was logged by hand.
+  ({int walk, int treadmill, int gym, int other}) get moved => (
     walk: ((stepsToday - 3000).clamp(0, 100000) / 1350 * .5 * bodyKg).round(),
     treadmill: cardio.fold(0.0, (a, c) => a + c.kcal).round(),
     gym: (setsDoneToday * 3 / 60 * (5 - 1) * bodyKg).round(),
+    other: moves.fold(0, (a, m) => a + m.kcal),
   );
-  int get movedKcal => moved.walk + moved.treadmill + moved.gym;
+  int get movedKcal => moved.walk + moved.treadmill + moved.gym + moved.other;
 
   /// 0 lose, 1 keep, 2 gain (the original plan, without a profile, is a loss plan).
   int get goal => profile?.goal ?? 0;
@@ -760,6 +816,31 @@ class Store extends ChangeNotifier {
   /// Still to burn today to stay on plan: eaten over the target, less what's already been moved.
   /// Not for a gain: going over is the point.
   int get burnLeft => gaining ? 0 : (kcal - kcalGoal - movedKcal).clamp(0, 1 << 30);
+
+  /// Over by enough to say something about: a few bites more are inside the estimate's own error.
+  bool get overToday => !gaining && kcal - kcalGoal >= 100;
+
+  /// The most a day asks to burn off. A feast isn't walked off in one evening.
+  static const burnMost = 300;
+
+  /// What today still asks to burn: [burnLeft], but never more than [burnMost] in a day.
+  int get burnAsk {
+    final ask = overToday ? math.min(burnLeft, burnMost - movedKcal) : 0;
+    return ask < 20 ? 0 : ask; // the last few kcal are nothing to go out for
+  }
+
+  /// Above-resting kcal that [minutes] of an activity of [met] burn at this body weight.
+  int kcalFor(int minutes, double met) => ((met - 1) * bodyKg * minutes / 60).round();
+
+  void addMove(Move m) {
+    moves.add(m);
+    _save();
+  }
+
+  void removeMove(int i) {
+    moves.removeAt(i);
+    _save();
+  }
 
   /// Gain: still to eat today to reach the target, plus whatever exercise burned on top.
   int get eatLeft => gaining ? (kcalGoal + movedKcal - kcal).clamp(0, 1 << 30) : 0;
@@ -807,10 +888,17 @@ class Store extends ChangeNotifier {
 
   /// What this meal counts for: the swapped-in foods, or the planned option × portion.
   int mealKcal(Meal m) =>
-      ateOther(m) ? other[m.id]!.fold(0, (a, e) => a + e.totalKcal) : (optKcal(m, chosen(m)) * portionOf(m)).round();
+      ateOther(m) ? other[m.id]!.fold(0, (a, e) => a + e.totalKcal) : ate[m.id]?.$1 ?? _planned(m).$1;
   int mealProtein(Meal m) => ateOther(m)
       ? other[m.id]!.fold(0, (a, e) => a + e.totalProtein)
-      : (optProtein(m, chosen(m)) * portionOf(m)).round();
+      : ate[m.id]?.$2 ?? _planned(m).$2;
+
+  /// The planned option × portion, at today's scale: kcal and protein.
+  (int, int) _planned(Meal m) => (
+    (optKcal(m, chosen(m)) * portionOf(m)).round(),
+    (optProtein(m, chosen(m)) * portionOf(m)).round(),
+  );
+
   String mealLabel(Meal m) {
     if (skipped.contains(m.id)) return 'Skipped';
     if (ateOther(m)) return other[m.id]!.map((e) => e.qty == 1 ? e.name : '${_q(e.qty)} × ${e.name}').join(', ');
@@ -886,6 +974,7 @@ class Store extends ChangeNotifier {
 
   void choose(Meal m, int i) {
     option[m.id] = i;
+    if (ate.containsKey(m.id)) ate[m.id] = _planned(m);
     _save();
   }
 
@@ -899,6 +988,7 @@ class Store extends ChangeNotifier {
     portionX == 1 ? portion.remove(m.id) : portion[m.id] = portionX;
     instead == null || instead.isEmpty ? other.remove(m.id) : other[m.id] = instead;
     option.putIfAbsent(m.id, () => m.options.indexOf(chosen(m))); // keeps the option it was logged as
+    ateOther(m) ? ate.remove(m.id) : ate[m.id] = _planned(m);
     _noteRecent(instead ?? const []);
     _save();
   }
@@ -908,6 +998,7 @@ class Store extends ChangeNotifier {
     skipped.remove(m.id);
     other.remove(m.id);
     portion.remove(m.id);
+    ate.remove(m.id);
     _save();
   }
 
@@ -978,8 +1069,44 @@ class Store extends ChangeNotifier {
     return [for (var i = n - 1; i >= 0; i--) dayKey(t.subtract(Duration(days: i)))];
   }
 
-  /// Step target on a given day of the cut (7k → 8k → 10k build-up).
-  int stepTargetOn(String day) => stepTargetForDay(_date(day).difference(_date(startDay)).inDays + 1);
+  /// Step target on a given day of the cut (7k → 8k → 10k build-up, and any two-week push).
+  int stepTargetOn(String day) =>
+      stepTargetForDay(_date(day).difference(_date(startDay)).inDays + 1) + (_pushedOn('steps', day) ? pushSteps : 0);
+
+  // ---- the day as steps (day.dart) ----
+
+  bool isPassed(String step) => passedDay == today && passed.contains(step);
+
+  /// Let a step go for today (or [on] = false: bring it back). Tomorrow it's there again.
+  void pass(String step, {bool on = true}) {
+    if (passedDay != today) passed = {};
+    passedDay = today;
+    on ? passed.add(step) : passed.remove(step);
+    _save();
+  }
+
+  bool get gymDayToday => gymDays.contains(_date(today).weekday);
+
+  void setGymDay(int weekday, bool on) {
+    on ? gymDays.add(weekday) : gymDays.remove(weekday);
+    _save();
+  }
+
+  void setGymHour(int h) {
+    gymHour = h;
+    _save();
+  }
+
+  /// How full a week of the plan was, 0..1: meals logged out of the 28.
+  double weekFull(int week) {
+    final from = _date(startDay);
+    var n = 0;
+    for (var i = 0; i < 7; i++) {
+      final d = dayKey(DateTime(from.year, from.month, from.day + (week - 1) * 7 + i));
+      n += d == today ? legsDone : lapHistory[d] ?? 0;
+    }
+    return n / 28;
+  }
 
   void toggleGym(String ex) {
     if (!gymTicks.remove(ex)) {
@@ -1070,6 +1197,16 @@ class Store extends ChangeNotifier {
   ExPlan plan(String ex) => plans[ex] ?? gymPlans[ex] ?? planForNew(ex);
   List<SetLog> setsToday(String ex) => setLog[ex]?[today] ?? const [];
 
+  /// First time on a weighted exercise and nobody has set a weight: ask, don't guess.
+  bool needsWeight(String ex) =>
+      !plans.containsKey(ex) && plan(ex).kg > 0 && (setLog[ex]?.values.every((x) => x.isEmpty) ?? true);
+
+  void setStartWeight(String ex, double kg) {
+    plans[ex] = plan(ex).copyWith(kg: kg);
+    askedKg.add(ex);
+    _save();
+  }
+
   /// Done = ticked by hand, or every planned set logged.
   bool exerciseDone(String ex) => gymTicks.contains(ex) || setsToday(ex).length >= plan(ex).sets;
   int get setsDoneToday => exercises.fold(0, (a, e) => a + setsToday(e).length.clamp(0, plan(e).sets));
@@ -1088,7 +1225,7 @@ class Store extends ChangeNotifier {
   /// Logs a set. When the last planned set is in, sets the next session's plan and says how.
   String? logSet(String ex, int reps, double kg) {
     final days = setLog.putIfAbsent(ex, () => {});
-    final p = plan(ex);
+    var p = plan(ex);
     routineLog[today] = splitDayOf(ex); // what was trained today sets what comes next
     final sets = days[today] = [...days[today] ?? const <SetLog>[], SetLog(reps, kg)];
     // keep the last 10 sessions per exercise
@@ -1099,10 +1236,15 @@ class Store extends ChangeNotifier {
     // keep the last 60 sessions per exercise (about 6 months at 2–3 a week)
     if (days.length > 60) days.remove((days.keys.toList()..sort()).first);
     String? msg;
+    // a first session finds the weight: if the guess was off, the plan follows what was lifted
+    if (sets.length == p.sets && askedKg.contains(ex) && lastSession(ex) == null) {
+      _planBefore[ex] = p;
+      plans[ex] = p = p.copyWith(kg: sets.map((x) => x.kg).reduce(math.min));
+    }
     final next = sets.length == p.sets ? progress(p, sets) : null;
     if (sets.length == p.sets && next == null) msg = _deloadIfShortTwice(ex, p, sets);
     if (next != null) {
-      _planBefore[ex] = p;
+      _planBefore.putIfAbsent(ex, () => p);
       plans[ex] = next;
       final kgS = next.kg == next.kg.roundToDouble() ? '${next.kg.toInt()}' : '${next.kg}';
       msg = p.timed
@@ -1234,6 +1376,12 @@ class Store extends ChangeNotifier {
     setLog[ex]![today] = sets.sublist(0, sets.length - 1);
     final before = _planBefore.remove(ex);
     if (before != null) plans[ex] = before;
+    // back to before the first set ever: a mistyped weight can be given again
+    if (askedKg.contains(ex) && setLog[ex]!.values.every((x) => x.isEmpty)) {
+      askedKg.remove(ex);
+      plans.remove(ex);
+      strengthFirst.remove(ex);
+    }
     _save();
   }
 
@@ -1263,12 +1411,9 @@ class Store extends ChangeNotifier {
     _save();
   }
 
-  // ---- hints: one coach card a day, each shown once; the first-meal tip doesn't count ----
+  // ---- hints: one coach card a day, each shown once ----
 
   static const cardHints = ['reminders', 'backup', 'widget', 'pace', 'junk-rule'];
-
-  /// True on day 1 until the first meal is logged: "tap a meal, the runner runs 100 m".
-  bool get showFirstWin => onboarded && !seenHints.contains('first-win') && mealsDone == 0 && lapHistory.isEmpty;
 
   /// Which card hint is eligible today (order = priority), ignoring the once-a-day limit.
   String? get _eligibleHint {
@@ -1295,7 +1440,7 @@ class Store extends ChangeNotifier {
     if (h == null) return null;
     hintDay = today;
     hintToday = h;
-    _save();
+    Future.microtask(_save); // asked for while Today is being built: save once that's over
     return h;
   }
 
@@ -1311,8 +1456,6 @@ class Store extends ChangeNotifier {
     seenHints.add(h);
     _save();
   }
-
-  bool get drawerDot => onboarded && lap >= 3 && !seenHints.contains('drawer');
 
   /// Days since the app was last opened (for "welcome back"); records today as opened.
   int markOpened() {
@@ -1358,12 +1501,52 @@ class Store extends ChangeNotifier {
   bool get inMaintenance => maintenanceUntil != null && today.compareTo(maintenanceUntil!) <= 0;
 
   /// The day's kcal goal: the cut's 1,800, or ~2,300 during a planned 2-week maintenance break.
-  int get kcalGoal => inMaintenance ? baseKcal + 500 : baseKcal;
+  int get kcalGoal => inMaintenance ? baseKcal + 500 : baseKcal - kcalCutToday;
+
+  // ---- two flat weeks: eat a little less or walk a little more, for two weeks ----
+
+  static const pushSteps = 2000;
+
+  /// Up to 150 kcal off a day, never below the floor the targets keep to (0 = already there).
+  int get kcalCut => (baseKcal - (profile?.kcalFloor ?? 1500)).clamp(0, 150);
+
+  bool _pushedOn(String kind, String day) =>
+      pushKind == kind &&
+      pushFrom != null &&
+      pushUntil != null &&
+      day.compareTo(pushFrom!) >= 0 &&
+      day.compareTo(pushUntil!) <= 0;
+
+  int get kcalCutToday => goal == 0 && !inMaintenance && _pushedOn('kcal', today) ? kcalCut : 0;
+
+  /// The push that is on, or starts tomorrow.
+  String? get push =>
+      pushKind != null && pushUntil != null && !inMaintenance && goal == 0 && today.compareTo(pushUntil!) <= 0
+      ? pushKind
+      : null;
+
+  /// Two weeks of it. Steps start today; calories start tomorrow once a planned meal is logged,
+  /// because a smaller plan would shrink what was already eaten.
+  void startPush(String kind) {
+    final t = _date(today);
+    final wait = kind == 'kcal' && done.isNotEmpty ? 1 : 0;
+    pushKind = kind;
+    pushFrom = dayKey(DateTime(t.year, t.month, t.day + wait));
+    pushUntil = dayKey(DateTime(t.year, t.month, t.day + wait + 13));
+    seenHints.add('stall-$cutWeek');
+    _save();
+  }
+
+  void stopPush() {
+    pushKind = pushFrom = pushUntil = null;
+    _save();
+  }
 
   bool get needsFinishChoice => onboarded && lap >= laps && finishChoice == null;
 
   void chooseFinish(String choice) {
     finishChoice = choice;
+    pushKind = pushFrom = pushUntil = null;
     if (choice == 'again') {
       cutRound++;
       startDay = today;
@@ -1629,6 +1812,7 @@ class Store extends ChangeNotifier {
     exercises = [for (final l in days.values) ...l];
     routine = days;
     plans.addAll(next);
+    askedKg.removeAll(next.keys);
     gymTicks.removeWhere((e) => !exercises.contains(e));
     gymBy = by;
     gymChanges = changes;

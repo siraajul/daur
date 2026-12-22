@@ -230,6 +230,8 @@ class Profile {
   /// Maintenance calories: Mifflin–St Jeor × activity.
   double tdee(double kg) => (10 * kg + 6.25 * heightCm - 5 * age + (male ? 5 : -161)) * _factor[activity.clamp(0, 2)];
 
+  int get kcalFloor => male ? 1500 : 1200;
+
   /// Lose: about 0.5 kg a week, 500 under maintenance, never more than a quarter, never below a
   /// floor. Keep: maintenance. Gain: 300 over, a slow gain that stays mostly muscle with training.
   int kcal(double kg) {
@@ -238,7 +240,7 @@ class Profile {
       1 => m,
       2 => m + 300,
       _ => m - (m * .25).clamp(0, 500),
-    }.clamp(male ? 1500.0 : 1200.0, 4500.0);
+    }.clamp(kcalFloor.toDouble(), 4500.0);
     return (k / 50).round() * 50;
   }
 

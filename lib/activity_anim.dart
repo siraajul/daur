@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
@@ -66,20 +66,30 @@ class _PlayState extends State<Play> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: _c,
     child: widget.child,
-    builder: (context, child) => widget.builder(context, widget.curve.transform(_c.value), child),
+    builder: (context, child) =>
+        widget.builder(context, widget.curve.transform(_c.value), child),
   );
 }
 
 /// Slides a row in from below, a beat after the one before it, when its screen shows.
 class SlideIn extends StatelessWidget {
-  const SlideIn({super.key, required this.i, required this.child, this.after = const Duration(milliseconds: 250)});
+  const SlideIn({
+    super.key,
+    required this.i,
+    required this.child,
+    this.after = const Duration(milliseconds: 250),
+  });
   final int i;
   final Widget child;
   final Duration after; // before the first row
 
   @override
   Widget build(BuildContext context) => Play(
-    delay: after + Duration(milliseconds: 70 * math.min(i, 8)), // a long list doesn't keep you waiting
+    delay:
+        after +
+        Duration(
+          milliseconds: 70 * math.min(i, 8),
+        ), // a long list doesn't keep you waiting
     duration: const Duration(milliseconds: 520),
     child: child,
     builder: (context, v, child) => Opacity(
@@ -91,7 +101,12 @@ class SlideIn extends StatelessWidget {
 
 /// A tile in the shape of [Tiles]' (icon, value, label) with something alive behind it.
 class _TileFrame extends StatelessWidget {
-  const _TileFrame({required this.icon, required this.value, required this.label, this.back});
+  const _TileFrame({
+    required this.icon,
+    required this.value,
+    required this.label,
+    this.back,
+  });
   final IconData icon;
   final String value, label;
   final Widget? back; // painted behind the text, clipped to the tile
@@ -103,7 +118,7 @@ class _TileFrame extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
       child: Container(
-        color: t.infield,
+        color: t.card,
         child: Stack(
           children: [
             if (back != null) Positioned.fill(child: back!),
@@ -119,7 +134,12 @@ class _TileFrame extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     child: Text(value, style: t.x(22)),
                   ),
-                  Text(label, style: t.meta(), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(
+                    label,
+                    style: t.meta(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ],
               ),
             ),
@@ -141,7 +161,10 @@ class Liquid extends StatefulWidget {
 
 class _LiquidState extends State<Liquid> with TickerProviderStateMixin {
   late final _level = AnimationController.unbounded(vsync: this, value: 0);
-  late final _wave = AnimationController(vsync: this, duration: const Duration(milliseconds: 5200));
+  late final _wave = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 5200),
+  );
   bool _started = false;
 
   double get _to => widget.frac.clamp(0, 1).toDouble();
@@ -151,7 +174,9 @@ class _LiquidState extends State<Liquid> with TickerProviderStateMixin {
       _level.value = _to;
       return;
     }
-    _level.animateWith(SpringSimulation(Springs.liquid, _level.value, _to, _level.velocity));
+    _level.animateWith(
+      SpringSimulation(Springs.liquid, _level.value, _to, _level.velocity),
+    );
     _wave.forward(from: 0);
   }
 
@@ -182,8 +207,10 @@ class _LiquidState extends State<Liquid> with TickerProviderStateMixin {
     return IgnorePointer(
       child: AnimatedBuilder(
         animation: Listenable.merge([_level, _wave]),
-        builder: (context, _) =>
-            CustomPaint(painter: _LiquidPainter(_level.value, _wave.value, t), size: Size.infinite),
+        builder: (context, _) => CustomPaint(
+          painter: _LiquidPainter(_level.value, _wave.value, t),
+          size: Size.infinite,
+        ),
       ),
     );
   }
@@ -201,22 +228,33 @@ class _LiquidPainter extends CustomPainter {
     for (final (shift, alpha) in const [(0.0, .16), (2.2, .10)]) {
       final surface = size.height * (1 - level.clamp(0, 1.08));
       final path = Path()..moveTo(0, size.height);
-      for (var x = 0.0; x <= size.width; x += 4) {
-        path.lineTo(x, surface + math.sin(x / size.width * 2 * math.pi * 1.3 + wave * 14 + shift) * amp);
+      for (var x = 0.0; x <= size.width + 4; x += 4) {
+        path.lineTo(
+          x,
+          surface +
+              math.sin(x / size.width * 2 * math.pi * 1.3 + wave * 14 + shift) *
+                  amp,
+        );
       }
       path
-        ..lineTo(size.width, size.height)
+        ..lineTo(size.width + 8, size.height)
         ..close();
-      canvas.drawPath(path, Paint()..color = t.ink.withValues(alpha: alpha));
+      canvas.drawPath(path, Paint()..color = t.accent.withValues(alpha: alpha));
     }
   }
 
   @override
-  bool shouldRepaint(_LiquidPainter old) => old.level != level || old.wave != wave;
+  bool shouldRepaint(_LiquidPainter old) =>
+      old.level != level || old.wave != wave;
 }
 
 class WaterTile extends StatelessWidget {
-  const WaterTile({super.key, required this.frac, required this.value, required this.label});
+  const WaterTile({
+    super.key,
+    required this.frac,
+    required this.value,
+    required this.label,
+  });
   final double frac; // of the day's goal
   final String value, label;
 
@@ -239,8 +277,12 @@ class Footprints extends StatefulWidget {
   State<Footprints> createState() => _FootprintsState();
 }
 
-class _FootprintsState extends State<Footprints> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
+class _FootprintsState extends State<Footprints>
+    with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1600),
+  );
   bool _started = false;
 
   @override
@@ -276,8 +318,10 @@ class _FootprintsState extends State<Footprints> with SingleTickerProviderStateM
     return IgnorePointer(
       child: AnimatedBuilder(
         animation: _c,
-        builder: (context, _) =>
-            CustomPaint(painter: _Prints(_c.value, widget.frac.clamp(0, 1).toDouble(), t), size: Size.infinite),
+        builder: (context, _) => CustomPaint(
+          painter: _Prints(_c.value, widget.frac.clamp(0, 1).toDouble(), t),
+          size: Size.infinite,
+        ),
       ),
     );
   }
@@ -320,15 +364,23 @@ class _Prints extends CustomPainter {
     // as many prints as the day's share of the target, left foot, right foot
     final n = (frac * 9).ceil(); // none until there's a step
     for (var i = 0; i < n; i++) {
-      final at = (v * (n + 2) - i).clamp(0, 1).toDouble(); // each one lands after the last
+      final at = (v * (n + 2) - i)
+          .clamp(0, 1)
+          .toDouble(); // each one lands after the last
       if (at <= 0) break;
       final left = i.isEven;
-      final c = Offset(size.width - 14 - (n - 1 - i) * (size.width - 28) / 8, size.height - (left ? 16 : 26));
+      final c = Offset(
+        size.width - 14 - (n - 1 - i) * (size.width - 28) / 8,
+        size.height - (left ? 16 : 26),
+      );
       canvas.save();
       canvas.translate(c.dx, c.dy);
       canvas.rotate(math.pi / 2 + (left ? -.15 : .15));
       final p = Paint()..color = t.ink.withValues(alpha: .22 * at);
-      canvas.drawOval(Rect.fromCenter(center: Offset.zero, width: 11, height: 6), p);
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset.zero, width: 11, height: 6),
+        p,
+      );
       canvas.drawCircle(const Offset(8, 0), 2.4, p);
       canvas.restore();
     }
@@ -348,7 +400,10 @@ class Zzz extends StatefulWidget {
 }
 
 class _ZzzState extends State<Zzz> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400));
+  late final _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2400),
+  );
   bool _started = false;
 
   @override
@@ -379,13 +434,19 @@ class _ZzzState extends State<Zzz> with SingleTickerProviderStateMixin {
               for (var i = 0; i < 3; i++)
                 Builder(
                   builder: (context) {
-                    final k = ((v - i * .22) % 1 + 1) % 1; // each z a little behind the last
+                    final k =
+                        ((v - i * .22) % 1 + 1) %
+                        1; // each z a little behind the last
                     return Positioned(
-                      left: widget.at.dx + i * 9 + 6 * math.sin(k * math.pi * 2),
+                      left:
+                          widget.at.dx + i * 9 + 6 * math.sin(k * math.pi * 2),
                       top: widget.at.dy - k * 26,
                       child: Opacity(
                         opacity: math.sin(k * math.pi).clamp(0, 1).toDouble(),
-                        child: Text('z', style: t.x(9.0 + i * 3, color: t.ink2)),
+                        child: Text(
+                          'z',
+                          style: t.x(9.0 + i * 3, color: t.ink2),
+                        ),
                       ),
                     );
                   },
@@ -403,8 +464,12 @@ class SleepTile extends StatelessWidget {
   final String value, label;
 
   @override
-  Widget build(BuildContext context) =>
-      _TileFrame(icon: Icons.bedtime_outlined, value: value, label: label, back: const Zzz());
+  Widget build(BuildContext context) => _TileFrame(
+    icon: Icons.bedtime_outlined,
+    value: value,
+    label: label,
+    back: const Zzz(),
+  );
 }
 
 // ---- a stamp: when something gets done, its mark lands like a rubber stamp ----
@@ -418,7 +483,11 @@ class Stamp extends StatefulWidget {
 }
 
 class _StampState extends State<Stamp> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 650), value: 1);
+  late final _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 650),
+    value: 1,
+  );
 
   @override
   void didUpdateWidget(Stamp old) {
@@ -453,16 +522,26 @@ class _StampState extends State<Stamp> with SingleTickerProviderStateMixin {
 // ---- confetti: a burst of the app's colours, drawn in code, when [burst] turns true ----
 
 class Confetti extends StatefulWidget {
-  const Confetti({super.key, required this.burst, required this.child, this.onShow = false});
+  const Confetti({
+    super.key,
+    required this.burst,
+    required this.child,
+    this.onShow = false,
+  });
   final bool burst;
-  final bool onShow; // also burst the first time it shows, if [burst] is already true
+  final bool
+  onShow; // also burst the first time it shows, if [burst] is already true
   final Widget child;
   @override
   State<Confetti> createState() => _ConfettiState();
 }
 
-class _ConfettiState extends State<Confetti> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200));
+class _ConfettiState extends State<Confetti>
+    with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2200),
+  );
   bool _started = false;
   int _seed = 0;
 
@@ -508,8 +587,9 @@ class _ConfettiState extends State<Confetti> with SingleTickerProviderStateMixin
           child: IgnorePointer(
             child: AnimatedBuilder(
               animation: _c,
-              builder: (context, _) =>
-                  _c.isAnimating ? CustomPaint(painter: _ConfettiPainter(_c.value, _seed, t)) : const SizedBox.shrink(),
+              builder: (context, _) => _c.isAnimating
+                  ? CustomPaint(painter: _ConfettiPainter(_c.value, _seed, t))
+                  : const SizedBox.shrink(),
             ),
           ),
         ),
@@ -534,12 +614,20 @@ class _ConfettiPainter extends CustomPainter {
       final a = -math.pi / 2 + (r.nextDouble() - .5) * 2.4;
       final speed = 260 + r.nextDouble() * 320;
       final time = v * 2.2;
-      final p = origin + Offset(math.cos(a) * speed * time * .55, math.sin(a) * speed * time * .55 + 340 * time * time);
+      final p =
+          origin +
+          Offset(
+            math.cos(a) * speed * time * .55,
+            math.sin(a) * speed * time * .55 + 340 * time * time,
+          );
       final spin = r.nextDouble() * 12 * time + r.nextDouble() * math.pi;
       canvas.save();
       canvas.translate(p.dx, p.dy);
       canvas.rotate(spin);
-      final paint = Paint()..color = colors[i % colors.length].withValues(alpha: (1 - v).clamp(0, 1) * .95);
+      final paint = Paint()
+        ..color = colors[i % colors.length].withValues(
+          alpha: (1 - v).clamp(0, 1) * .95,
+        );
       i % 3 == 0
           ? canvas.drawCircle(Offset.zero, 3.2, paint)
           : canvas.drawRRect(
@@ -560,11 +648,20 @@ class _ConfettiPainter extends CustomPainter {
 // ---- a card: weight on a bathroom-scale dial; gym with a lifting dumbbell and session dots ----
 
 class ActivityCard extends StatelessWidget {
-  const ActivityCard.weight({super.key, required this.big, required this.small, required this.kg, this.locked = false})
-    : dots = null;
-  const ActivityCard.gym({super.key, required this.big, required this.small, required this.dots})
-    : kg = null,
-      locked = false;
+  const ActivityCard.weight({
+    super.key,
+    required this.big,
+    required this.small,
+    required this.kg,
+    this.locked = false,
+  }) : dots = null;
+  const ActivityCard.gym({
+    super.key,
+    required this.big,
+    required this.small,
+    required this.dots,
+  }) : kg = null,
+       locked = false;
   final String big, small;
   final bool locked;
   final double? kg; // weight: change since day 1, the needle's swing
@@ -578,10 +675,15 @@ class ActivityCard extends StatelessWidget {
       duration: const Duration(milliseconds: 1400),
       curve: Curves.linear,
       builder: (context, v, _) {
-        final lift = dots != null ? -6 * math.sin(math.pi * 2 * (v * 1.4).clamp(0, 1)).abs() : 0.0;
+        final lift = dots != null
+            ? -6 * math.sin(math.pi * 2 * (v * 1.4).clamp(0, 1)).abs()
+            : 0.0;
         return Container(
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-          decoration: BoxDecoration(color: t.infield, borderRadius: BorderRadius.circular(16)),
+          decoration: BoxDecoration(
+            color: t.card,
+            borderRadius: BorderRadius.circular(16),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -604,7 +706,9 @@ class ActivityCard extends StatelessWidget {
                     for (var i = 0; i < of; i++)
                       Builder(
                         builder: (context) {
-                          final pop = Curves.elasticOut.transform(((v - .35 - i * .14) / .4).clamp(0, 1));
+                          final pop = Curves.elasticOut.transform(
+                            ((v - .35 - i * .14) / .4).clamp(0, 1),
+                          );
                           final full = i < on;
                           return Container(
                             width: 10,
@@ -615,14 +719,20 @@ class ActivityCard extends StatelessWidget {
                                 Container(
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
-                                    border: Border.all(color: t.lane, width: 1.5),
+                                    border: Border.all(
+                                      color: t.outline,
+                                      width: 1.5,
+                                    ),
                                   ),
                                 ),
                                 if (full)
                                   Transform.scale(
                                     scale: pop,
                                     child: Container(
-                                      decoration: BoxDecoration(color: t.accent, shape: BoxShape.circle),
+                                      decoration: BoxDecoration(
+                                        color: t.accent,
+                                        shape: BoxShape.circle,
+                                      ),
                                     ),
                                   ),
                               ],
@@ -631,7 +741,11 @@ class ActivityCard extends StatelessWidget {
                         },
                       ),
                   if (kg case final kg? when !locked)
-                    SizedBox(width: 44, height: 24, child: CustomPaint(painter: _Dial(kg, v, t))),
+                    SizedBox(
+                      width: 44,
+                      height: 24,
+                      child: CustomPaint(painter: _Dial(kg, v, t)),
+                    ),
                 ],
               ),
               const SizedBox(height: 6),
@@ -640,7 +754,12 @@ class ActivityCard extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: Text(big, style: t.x(22)),
               ),
-              Text(small, style: t.meta(), maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text(
+                small,
+                style: t.meta(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ],
           ),
         );
@@ -662,11 +781,21 @@ class _Dial extends CustomPainter {
     final stroke = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2
-      ..color = t.lane;
-    canvas.drawArc(Rect.fromCircle(center: c, radius: r), math.pi, math.pi, false, stroke);
+      ..color = t.outline;
+    canvas.drawArc(
+      Rect.fromCircle(center: c, radius: r),
+      math.pi,
+      math.pi,
+      false,
+      stroke,
+    );
     for (var i = 0; i <= 4; i++) {
       final a = math.pi + i * math.pi / 4;
-      canvas.drawLine(c + Offset.fromDirection(a, r - 4), c + Offset.fromDirection(a, r), stroke);
+      canvas.drawLine(
+        c + Offset.fromDirection(a, r - 4),
+        c + Offset.fromDirection(a, r),
+        stroke,
+      );
     }
     final target = (kg.clamp(-5, 5) / 5) * (math.pi / 2 - .2);
     final swing = target * Curves.elasticOut.transform(v.clamp(0, 1));
@@ -688,7 +817,13 @@ class _Dial extends CustomPainter {
 // ---- the streak: a flame that flickers for a moment and a count that runs up ----
 
 class FlameCount extends StatefulWidget {
-  const FlameCount({super.key, required this.count, required this.color, this.size = 20, this.textSize = 18});
+  const FlameCount({
+    super.key,
+    required this.count,
+    required this.color,
+    this.size = 20,
+    this.textSize = 18,
+  });
   final int count;
   final Color color;
   final double size, textSize;
@@ -696,8 +831,12 @@ class FlameCount extends StatefulWidget {
   State<FlameCount> createState() => _FlameCountState();
 }
 
-class _FlameCountState extends State<FlameCount> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600));
+class _FlameCountState extends State<FlameCount>
+    with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2600),
+  );
   bool _started = false;
 
   @override
@@ -727,9 +866,16 @@ class _FlameCountState extends State<FlameCount> with SingleTickerProviderStateM
           children: [
             Transform(
               alignment: Alignment.bottomCenter,
-              transform: Matrix4.diagonal3Values(1 - .06 * f, 1 + .14 * f.abs(), 1)
-                ..rotateZ(.08 * math.sin(v * 23) * calm),
-              child: Icon(Icons.local_fire_department_rounded, color: widget.color, size: widget.size),
+              transform: Matrix4.diagonal3Values(
+                1 - .06 * f,
+                1 + .14 * f.abs(),
+                1,
+              )..rotateZ(.08 * math.sin(v * 23) * calm),
+              child: Icon(
+                Icons.local_fire_department_rounded,
+                color: widget.color,
+                size: widget.size,
+              ),
             ),
             const SizedBox(width: 4),
             Text(
@@ -746,7 +892,12 @@ class _FlameCountState extends State<FlameCount> with SingleTickerProviderStateM
 // ---- a heart that pops and throws little hearts when tapped ----
 
 class LoveButton extends StatefulWidget {
-  const LoveButton({super.key, required this.loved, required this.onTap, this.tooltip = 'Love it'});
+  const LoveButton({
+    super.key,
+    required this.loved,
+    required this.onTap,
+    this.tooltip = 'Love it',
+  });
   final bool loved;
   final VoidCallback? onTap;
   final String tooltip;
@@ -754,13 +905,18 @@ class LoveButton extends StatefulWidget {
   State<LoveButton> createState() => _LoveButtonState();
 }
 
-class _LoveButtonState extends State<LoveButton> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+class _LoveButtonState extends State<LoveButton>
+    with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
 
   @override
   void didUpdateWidget(LoveButton old) {
     super.didUpdateWidget(old);
-    if (widget.loved && !old.loved && !reduceMotion(context)) _c.forward(from: 0);
+    if (widget.loved && !old.loved && !reduceMotion(context))
+      _c.forward(from: 0);
   }
 
   @override
@@ -776,10 +932,12 @@ class _LoveButtonState extends State<LoveButton> with SingleTickerProviderStateM
       animation: _c,
       builder: (context, _) {
         final v = _c.value;
-        final pop = widget.loved ? 1 + .45 * math.sin(math.pi * (v / .35).clamp(0, 1)) : 1.0;
+        final pop = widget.loved
+            ? 1 + .45 * math.sin(math.pi * (v / .35).clamp(0, 1))
+            : 1.0;
         return SizedBox(
-          width: 44,
-          height: 40,
+          width: 48,
+          height: 48,
           child: Stack(
             clipBehavior: Clip.none,
             alignment: Alignment.center,
@@ -795,7 +953,11 @@ class _LoveButtonState extends State<LoveButton> with SingleTickerProviderStateM
                         offset: Offset.fromDirection(a, d) + Offset(0, -10 * v),
                         child: Opacity(
                           opacity: (1 - v).clamp(0, 1),
-                          child: Icon(Icons.favorite_rounded, size: 9 + (i % 3) * 2, color: t.accent),
+                          child: Icon(
+                            Icons.favorite_rounded,
+                            size: 9 + (i % 3) * 2,
+                            color: t.accent,
+                          ),
                         ),
                       );
                     },
@@ -803,7 +965,6 @@ class _LoveButtonState extends State<LoveButton> with SingleTickerProviderStateM
               IconButton(
                 tooltip: widget.tooltip,
                 padding: EdgeInsets.zero,
-                visualDensity: VisualDensity.compact,
                 onPressed: widget.onTap == null
                     ? null
                     : () {
@@ -813,7 +974,9 @@ class _LoveButtonState extends State<LoveButton> with SingleTickerProviderStateM
                 icon: Transform.scale(
                   scale: pop,
                   child: Icon(
-                    widget.loved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                    widget.loved
+                        ? Icons.favorite_rounded
+                        : Icons.favorite_border_rounded,
                     color: widget.loved ? t.accent : t.ink2,
                     size: 22,
                   ),

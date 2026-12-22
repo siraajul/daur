@@ -1,16 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Daur mark as a vector, so the Android 12+ splash icon stays sharp (the PNG gets
-     resampled and goes soft). Same geometry as design/app-icon.html "fg" and lib/splash.dart. -->
+<!-- The Daur mark as a vector, so the Android 12+ splash icon stays sharp (the PNG gets resampled and
+     goes soft). Same geometry as design/app-icon.html and lib/splash.dart. The bowl stops short of the
+     runner to leave the gap the icon cuts out: butt end at 26° past the right, not at the runner. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="288dp" android:height="288dp"
-    android:viewportWidth="516" android:viewportHeight="516">
-    <group android:translateX="86" android:translateY="86">
-        <path android:strokeColor="#FFF8F3" android:strokeWidth="13"
-            android:pathData="M126,86 H218 A86,86 0 0 1 218,258 H126 A86,86 0 0 1 126,86 Z" />
-        <path android:strokeColor="#FFF8F3" android:strokeAlpha="0.55" android:strokeWidth="13"
-            android:pathData="M126,120 H218 A52,52 0 0 1 218,224 H126 A52,52 0 0 1 126,120 Z" />
-        <path android:strokeColor="#FFF8F3" android:strokeWidth="7" android:pathData="M214,224 V258" />
-        <path android:fillColor="#FFD23F" android:strokeColor="#AD3B26" android:strokeWidth="9"
-            android:pathData="M71,113 A27,27 0 1 0 125,113 A27,27 0 1 0 71,113 Z" />
+    android:viewportWidth="464" android:viewportHeight="464">
+    <group android:translateX="60" android:translateY="60">
+        <path android:strokeColor="@color/mark_track" android:strokeWidth="38"
+            android:pathData="M180.2,257.6 A88,88 0 0 1 156,260 H132 A24,24 0 0 1 108,236" />
+        <path android:strokeColor="@color/mark_run" android:strokeWidth="38" android:strokeLineCap="round"
+            android:pathData="M108,236 V108 A24,24 0 0 1 132,84 H156" />
+        <path android:strokeColor="@color/mark_run" android:strokeWidth="38"
+            android:pathData="M155,84 H156 A88,88 0 0 1 238.7,202.1" />
+        <path android:fillColor="@color/mark_runner"
+            android:pathData="M191.2,234.2 a27,27 0 1 0 54,0 a27,27 0 1 0 -54,0 Z" />
     </group>
 </vector>

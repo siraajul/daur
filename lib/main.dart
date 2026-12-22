@@ -1,53 +1,58 @@
-import 'package:flutter/cupertino.dart' show CupertinoIcons, CupertinoPageRoute;
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:home_widget/home_widget.dart';
 
 import 'adaptive.dart';
+import 'add_sheet.dart';
 import 'badges.dart' show checkBadges;
 import 'burn.dart';
 import 'cloud.dart';
 import 'coaching.dart';
-import 'couple.dart';
-import 'friends.dart';
 import 'firebase_options.dart';
-import 'family.dart';
 import 'fasting.dart' show FastingScreen;
-import 'food.dart' show FoodScreen;
-import 'food_db.dart';
-import 'gym.dart';
+import 'journey.dart';
 import 'live.dart';
 import 'onboarding.dart';
+import 'opening.dart';
 import 'plan.dart';
 import 'progress.dart';
 import 'coach.dart' show welcomeBack;
 import 'meal_ai.dart';
+import 'settings.dart';
 import 'meal_sheet.dart' show showMealSheet;
 import 'reminders.dart';
-import 'reminders_screen.dart';
 import 'steps.dart';
 import 'splash.dart';
-import 'spending.dart';
 import 'store.dart';
 import 'streak.dart' show RecapScreen;
-import 'targets.dart';
 import 'theme.dart';
+import 'together.dart';
 import 'today.dart';
-import 'visuals.dart';
+import 'ui.dart';
 import 'water_walk.dart';
 import 'widget_sync.dart';
-import 'your_data.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  GoogleFonts.config.allowRuntimeFetching =
+      false; // every weight used is in assets/fonts
+  await loadFonts();
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks([
+      'Figtree',
+    ], await rootBundle.loadString('assets/fonts/OFL.txt'));
+  });
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  SystemChrome.setSystemUIOverlayStyle(_bars);
+  SystemChrome.setSystemUIOverlayStyle(
+    _bars(PlatformDispatcher.instance.platformBrightness),
+  );
   // Firebase talks to native code, so it starts after ensureInitialized and before runApp.
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await MealAi.activateAppCheck(); // guards the AI meal estimate (Firebase AI Logic)
@@ -57,19 +62,26 @@ Future<void> main() async {
   scheduleBackgroundRefresh(); // steps + widgets every ~30 min, app closed (Android)
   Reminders.bind(store);
   Reminders.attach(store); // local reminders reschedule on every change
-  Live.watchFast(store); // the running fast, live on the lock screen and status bar
-  Cloud.instance.attach(store); // Google sign-in + Firestore backup, when signed in
+  Live.watchFast(
+    store,
+  ); // the running fast, live on the lock screen and status bar
+  Cloud.instance.attach(
+    store,
+  ); // Google sign-in + Firestore backup, when signed in
 }
 
-/// Light status-bar and nav-bar icons over the red track (set at start and on every frame below,
-/// because iOS otherwise falls back to dark icons).
-const _bars = SystemUiOverlayStyle(
-  statusBarColor: Colors.transparent,
-  statusBarIconBrightness: Brightness.light,
-  statusBarBrightness: Brightness.dark, // iOS
-  systemNavigationBarColor: Colors.transparent,
-  systemNavigationBarIconBrightness: Brightness.light,
-);
+/// Status-bar and nav-bar icons that read on the page: dark by day, light at night (set at start
+/// and on every frame below, because iOS otherwise picks its own).
+SystemUiOverlayStyle _bars(Brightness b) {
+  final icons = b == Brightness.dark ? Brightness.light : Brightness.dark;
+  return SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: icons,
+    statusBarBrightness: b, // iOS
+    systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarIconBrightness: icons,
+  );
+}
 
 class DaurApp extends StatelessWidget {
   const DaurApp({super.key, required this.store});
@@ -81,8 +93,8 @@ class DaurApp extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     theme: buildTheme(Brightness.light),
     darkTheme: buildTheme(Brightness.dark),
-    builder: (_, child) => AnnotatedRegion(
-      value: _bars,
+    builder: (context, child) => AnnotatedRegion(
+      value: _bars(Theme.of(context).brightness),
       child: SplashIntro(child: child!),
     ),
     home: ListenableBuilder(
@@ -98,7 +110,7 @@ class DaurApp extends StatelessWidget {
   );
 }
 
-/// Core on the navbar (Today · Gym · Progress); everything else in the drawer.
+/// Today · Plan · + · Together · You. The + logs anything from any tab; there is no menu.
 class Shell extends StatefulWidget {
   const Shell({super.key, required this.store});
   final Store store;
@@ -110,15 +122,14 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   int _tab = 0;
   late int _meals = widget.store.legsDone; // to notice the lap closing
   StreamSubscription<Uri?>? _links;
-  bool _drawerOpen = false;
-  final _scaffold = GlobalKey<ScaffoldState>();
   int? _steps;
+  final _opening = GlobalKey<DayOpeningState>();
+  DateTime? _leftAt;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    menuOpener = openMenu;
     Cloud.instance.planEvents.addListener(_planEvent);
     _refreshSteps();
     _startStepsTimer();
@@ -135,7 +146,10 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   /// 2+ days away → a calm "welcome back, today is lap N" with a weigh-in.
   void _checkWelcomeBack() {
     final days = widget.store.markOpened();
-    if (days >= 2 && mounted && widget.store.onboarded) welcomeBack(context, widget.store, days);
+    if (days >= 2 && mounted && widget.store.onboarded) {
+      _opening.currentState?.skip(); // one hello is enough
+      welcomeBack(context, widget.store, days);
+    }
   }
 
   /// The 4th meal closes the lap: once the track's light-up has played, mint any medals earned
@@ -163,23 +177,36 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     final r = Reminders.route.value;
     if (r == null || !mounted) return;
     Reminders.route.value = null;
+    _opening.currentState?.skip();
     final s = widget.store;
-    void push(Widget w) => Navigator.push(context, MaterialPageRoute(builder: (_) => w));
+    void push(Widget w) =>
+        Navigator.push(context, MaterialPageRoute(builder: (_) => w));
     if (r.startsWith('meal:')) {
       final m = meals.where((m) => m.id == r.substring(5)).firstOrNull;
       setState(() => _tab = 0);
-      if (m != null) showMealSheet(context, s, meal: m, n: (meals.indexOf(m) + 1) * 100);
+      if (m != null)
+        showMealSheet(context, s, meal: m, n: (meals.indexOf(m) + 1) * 100);
     } else if (r == 'weigh') {
-      setState(() => _tab = 2);
+      setState(() => _tab = 0);
       ProgressScreen.logWeight(context, s);
     } else if (r == 'water') {
       push(WaterScreen(store: s));
     } else if (r == 'walk') {
       push(WalkScreen(store: s, steps: _steps, onRefresh: _refreshSteps));
     } else if (r == 'students') {
-      if (s.helps) setState(() => _tab = 3);
+      if (s.helps) {
+        setState(() => _tab = 2);
+        push(PeopleScreen(store: s));
+      }
     } else if (r == 'burn') {
-      push(BurnScreen(store: s));
+      push(
+        BurnScreen(
+          store: s,
+          onWalk: () => push(
+            WalkScreen(store: s, steps: _steps, onRefresh: _refreshSteps),
+          ),
+        ),
+      );
     } else if (r == 'fasting') {
       push(FastingScreen(store: s));
     } else if (r == 'recap') {
@@ -192,11 +219,21 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      // hours later is a new visit: say hello again, unless they left in the middle of something
+      final away = _leftAt == null
+          ? Duration.zero
+          : DateTime.now().difference(_leftAt!);
+      if (away.inHours >= 4 &&
+          _tab == 0 &&
+          (ModalRoute.of(context)?.isCurrent ?? false)) {
+        _opening.currentState?.greet();
+      }
       // a widget button may have changed data meanwhile; reload also rolls over to a new day
       widget.store.reload().then((_) => _checkWelcomeBack());
       _refreshSteps();
       _startStepsTimer();
     } else if (state == AppLifecycleState.paused) {
+      _leftAt = DateTime.now();
       _stepsTimer?.cancel();
     }
   }
@@ -205,17 +242,25 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   Timer? _stepsTimer;
   void _startStepsTimer() {
     _stepsTimer?.cancel();
-    _stepsTimer = Timer.periodic(const Duration(minutes: 2), (_) => _refreshSteps());
+    _stepsTimer = Timer.periodic(const Duration(minutes: 2), (_) {
+      widget.store.rollover(); // past midnight on any tab
+      _refreshSteps();
+    });
   }
 
   Future<void> _refreshSteps() async {
     final v = await Steps.today();
     WidgetSync.steps = v;
-    if (v != null) widget.store.noteSteps(v); // kept per day: perfect days, the weekly recap
+    if (v != null)
+      widget.store.noteSteps(v); // kept per day: perfect days, the weekly recap
     WidgetSync.schedule(widget.store);
-    Reminders.schedule(widget.store); // the evening-walk reminder depends on steps
+    Reminders.schedule(
+      widget.store,
+    ); // the evening-walk reminder depends on steps
     // iOS hides read access: 0 steps by 15:00 usually means Health sharing is off
-    if (defaultTargetPlatform == TargetPlatform.iOS && v == 0 && DateTime.now().hour >= 15) {
+    if (defaultTargetPlatform == TargetPlatform.iOS &&
+        v == 0 &&
+        DateTime.now().hour >= 15) {
       widget.store.showHintNow('steps-ios');
     }
     if (mounted) setState(() => _steps = v);
@@ -231,6 +276,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   void _widgetLink(Uri? uri) {
     final s = widget.store;
     if (uri == null || !mounted) return;
+    _opening.currentState?.skip();
     final snap = s.snapshot();
     switch (uri.host) {
       case 'water':
@@ -240,7 +286,11 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         final m = s.nextMeal;
         if (m == null) return;
         s.logMeal(m);
-        undoToast(context, '${m.name} logged: ${s.chosen(m).name}', () => s.restore(snap));
+        undoToast(
+          context,
+          '${m.name} logged: ${s.chosen(m).name}',
+          () => s.restore(snap),
+        );
     }
     setState(() => _tab = 0);
   }
@@ -251,14 +301,10 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     _links?.cancel();
     Reminders.route.removeListener(_notificationRoute);
     widget.store.removeListener(_watchLap);
-    menuOpener = null;
     Cloud.instance.planEvents.removeListener(_planEvent);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
-
-  /// The tab on screen: the People tab can go away (left the last person), so fall back to Today.
-  int get _shown => _tab < (widget.store.helps ? 4 : 3) ? _tab : 0;
 
   /// A new diet chart from the trainer, or a helper's cooking picks, just applied: say so, with Undo.
   void _planEvent() {
@@ -270,40 +316,6 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       s.restore(e.undo);
       s.markPlanSeen(e.kind, e.at); // undone stays undone, even after a restart
     });
-  }
-
-  /// What isn't on the bottom bar or Today, in groups. Android shows it as the drawer; iPhone,
-  /// which has no drawers, as a More page opened from the profile button.
-  List<List<(IconData, String, Widget Function())>> get _pages {
-    final s = widget.store;
-    return [
-      [
-        (Icons.restaurant_outlined, 'Food guide', () => FoodScreen(store: s)),
-        (Icons.menu_book_outlined, 'Food database', () => FoodDbScreen(store: s)),
-      ],
-      [
-        (Icons.flag_outlined, 'Your targets', () => TargetsScreen(store: s)),
-        (Icons.local_fire_department_outlined, 'Burn', () => BurnScreen(store: s)),
-        (Icons.hourglass_bottom_rounded, 'Fasting', () => FastingScreen(store: s)),
-        (Icons.account_balance_wallet_outlined, 'Spending', () => SpendingScreen(store: s)),
-        (Icons.groups_outlined, 'Family', () => FamilyScreen(store: s)),
-        (Icons.favorite_outline_rounded, 'Couple', () => CoupleScreen(store: s)),
-        (Icons.emoji_events_outlined, 'Friends', () => FriendsScreen(store: s)),
-        (Icons.family_restroom_rounded, 'Coaches', () => CoachesScreen(store: s)),
-        (Icons.shield_outlined, 'Your data', () => DataScreen(store: s)),
-        (Icons.notifications_outlined, 'Reminders', () => RemindersScreen(store: s)),
-      ],
-    ];
-  }
-
-  /// The drawer on Android, the More page on iPhone (called from [MenuButton]).
-  void openMenu() {
-    if (!isIOS(context)) {
-      _scaffold.currentState?.openDrawer();
-      return;
-    }
-    if (widget.store.drawerDot) widget.store.dismissHint('drawer');
-    Navigator.push(context, CupertinoPageRoute(builder: (_) => _MorePage(shell: this)));
   }
 
   Future<void> _addWidget(BuildContext context) async {
@@ -318,23 +330,43 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     }
     await showModalBottomSheet(
       context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final (cls, name, sub) in WidgetSync.catalog)
-              ListTile(
-                leading: const Icon(Icons.add_to_home_screen),
-                title: Text(name),
-                subtitle: Text(sub),
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  await WidgetSync.pin(cls);
-                },
-              ),
-          ],
-        ),
-      ),
+      isScrollControlled: true,
+      builder: (ctx) {
+        final t = Daur.of(ctx);
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                  child: Text('Add a widget', style: t.title()),
+                ),
+                for (final (cls, name, sub) in WidgetSync.catalog)
+                  RowLine(
+                    leading: SizedBox(
+                      width: 92,
+                      height: 72,
+                      child: Image.asset(
+                        'assets/widgets/$cls${t.isDark ? '-dark' : ''}.png',
+                        excludeFromSemantics: true,
+                      ),
+                    ),
+                    title: name,
+                    sub: sub,
+                    trailing: Icon(Icons.add_rounded, color: t.accent),
+                    onTap: () async {
+                      Navigator.pop(ctx);
+                      await WidgetSync.pin(cls);
+                    },
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -350,299 +382,76 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     if (d != null) s.setStartDay(d);
   }
 
-  Widget _drawer(BuildContext context) {
-    final t = Daur.of(context), s = widget.store;
-    final pages = _pages.expand((g) => g).toList();
-    return NavigationDrawer(
-      backgroundColor: t.sheet,
-      selectedIndex: null, // Today, Gym and Progress live on the bottom bar only
-      onDestinationSelected: (i) {
-        Navigator.pop(context); // close the drawer
-        Navigator.push(context, MaterialPageRoute(builder: (_) => pages[i].$3()));
-      },
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(28, 24, 16, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Daur', style: t.x(28, color: t.sheetRed)),
-              const SizedBox(height: 4),
-              Text('Day ${s.lap} of $laps · week ${s.cutWeek}', style: t.sec(t.sheetInk2)),
-            ],
-          ),
-        ),
-        const _AccountTile(),
-        for (final (i, group) in _pages.indexed) ...[
-          if (i > 0) const Divider(indent: 28, endIndent: 28),
-          for (final (icon, label, _) in group) NavigationDrawerDestination(icon: Icon(icon), label: Text(label)),
-        ],
-        const Divider(indent: 28, endIndent: 28),
-        ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 28),
-          leading: const Icon(Icons.widgets_outlined),
-          title: const Text('Add home-screen widget'),
-          subtitle: const Text('Meals, kcal, water, steps'),
-          onTap: () {
-            Navigator.pop(context);
-            _addWidget(context);
-          },
-        ),
-        ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 28),
-          leading: const Icon(Icons.flag_outlined),
-          title: const Text('Plan start date'),
-          subtitle: Text('${niceDate(DateTime.parse(s.startDay))} · today is day ${s.lap}'),
-          onTap: () => _pickStart(context),
-        ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.store,
-    // Back: close the drawer first, then return to Today, and only then leave the app.
+    // Back returns to Today first, and only then leaves the app.
     builder: (context, _) => PopScope(
-      canPop: _tab == 0 && !_drawerOpen,
+      canPop: _tab == 0,
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        _drawerOpen ? _scaffold.currentState?.closeDrawer() : setState(() => _tab = 0);
+        if (!didPop) setState(() => _tab = 0);
       },
-      child: Scaffold(
-        key: _scaffold,
-        onDrawerChanged: (open) {
-          setState(() => _drawerOpen = open);
-          if (open && widget.store.drawerDot) widget.store.dismissHint('drawer');
-        },
-        drawer: isIOS(context) ? null : _drawer(context),
-        body: IndexedStack(
-          index: _shown,
-          children: [
-            TodayScreen(store: widget.store, steps: _steps, onRefreshSteps: _refreshSteps),
-            GymScreen(store: widget.store),
-            ProgressScreen(store: widget.store),
-            if (widget.store.helps) PeopleScreen(store: widget.store),
-          ],
-        ),
-        extendBody: isIOS(context), // pages run under the floating glass tab bar
-        bottomNavigationBar: Tabs(
-          index: _shown,
-          onTap: (i) => setState(() => _tab = i),
-          items: [
-            (Icons.track_changes_outlined, Icons.track_changes, 'Today'),
-            (Icons.fitness_center_outlined, Icons.fitness_center, 'Gym'),
-            (Icons.show_chart_outlined, Icons.show_chart, 'Progress'),
-            // trainers and family helpers: the people they follow, a tap away
-            if (widget.store.helps)
-              (
-                Icons.groups_outlined,
-                Icons.groups,
-                widget.store.role == 'trainer'
-                    ? 'Students'
-                    : widget.store.role == 'family'
-                    ? 'Family'
-                    : 'People',
+      child: DayOpening(
+        key: _opening,
+        store: widget.store,
+        steps: _steps,
+        child: Scaffold(
+          body: FadeTabs(
+            index: _tab,
+            children: [
+              TodayScreen(
+                store: widget.store,
+                steps: _steps,
+                onRefreshSteps: _refreshSteps,
+                onOpenPlan: () => setState(() => _tab = 1),
               ),
-          ],
+              PlanScreen(
+                store: widget.store,
+                onPickStart: () => _pickStart(context),
+              ),
+              // its boards are live: only while it's on screen
+              _tab == 2
+                  ? TogetherScreen(store: widget.store)
+                  : const SizedBox.shrink(),
+              ProgressScreen(
+                store: widget.store,
+                onSettings: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => SettingsScreen(
+                      store: widget.store,
+                      onAddWidget: _addWidget,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          extendBody: isIOS(
+            context,
+          ), // pages run under the floating glass tab bar
+          bottomNavigationBar: Tabs(
+            index: _tab,
+            onTap: (i) {
+              if (i != _tab)
+                ScaffoldMessenger.of(context).hideCurrentSnackBar();
+              setState(() => _tab = i);
+            },
+            onAdd: () => showAddSheet(
+              context,
+              widget.store,
+              steps: _steps,
+              onRefreshSteps: _refreshSteps,
+            ),
+            items: const [
+              (Icons.today_outlined, Icons.today_rounded, 'Today'),
+              (Icons.route_outlined, Icons.route_rounded, 'Plan'),
+              (Icons.group_outlined, Icons.group_rounded, 'Together'),
+              (Icons.person_outline_rounded, Icons.person_rounded, 'You'),
+            ],
+          ),
         ),
       ),
     ),
   );
-}
-
-/// iPhone's More page: the drawer's contents as grouped rows in Daur's colours, chevrons on the right.
-class _MorePage extends StatelessWidget {
-  const _MorePage({required this.shell});
-  final _ShellState shell;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Daur.of(context), s = shell.widget.store;
-    Widget group(List<(IconData, String, String?, VoidCallback)> rows) => Container(
-      margin: const EdgeInsets.only(bottom: 20),
-      decoration: BoxDecoration(color: t.infield, borderRadius: BorderRadius.circular(14)),
-      child: Column(
-        children: [
-          for (final (i, (icon, label, sub, onTap)) in rows.indexed)
-            InkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(14),
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 50),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(
-                  border: i == 0 ? null : Border(top: BorderSide(color: t.rule, width: .5)),
-                ),
-                child: Row(
-                  children: [
-                    Icon(icon, size: 22, color: t.ink),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(label, style: t.body(weight: FontWeight.w500)),
-                          if (sub != null) Text(sub, style: t.meta()),
-                        ],
-                      ),
-                    ),
-                    Icon(CupertinoIcons.chevron_forward, size: 16, color: t.ink2),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-    void open(Widget Function() page) => Navigator.push(context, CupertinoPageRoute(builder: (_) => page()));
-    return Scaffold(
-      body: SafeArea(
-        child: ListenableBuilder(
-          listenable: s,
-          builder: (context, _) => ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-            children: [
-              PageHeader('More', sub: 'Day ${s.lap} of $laps · week ${s.cutWeek}'),
-              const SizedBox(height: 16),
-              Container(
-                margin: const EdgeInsets.only(bottom: 20),
-                padding: const EdgeInsets.only(top: 12),
-                decoration: BoxDecoration(color: t.sheet, borderRadius: BorderRadius.circular(14)),
-                child: const _AccountTile(),
-              ),
-              for (final g in shell._pages)
-                group([for (final (icon, label, page) in g) (icon, label, null, () => open(page))]),
-              group([
-                (
-                  Icons.widgets_outlined,
-                  'Add home-screen widget',
-                  'Meals, kcal, water, steps',
-                  () => shell._addWidget(context),
-                ),
-                (
-                  Icons.flag_outlined,
-                  'Plan start date',
-                  '${niceDate(DateTime.parse(s.startDay))} · today is day ${s.lap}',
-                  () => shell._pickStart(context),
-                ),
-              ]),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Drawer: Google account and backup status. Signed out it's a "Continue with Google" button.
-class _AccountTile extends StatelessWidget {
-  const _AccountTile();
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Daur.of(context);
-    return ListenableBuilder(
-      listenable: Cloud.instance,
-      builder: (context, _) {
-        final c = Cloud.instance, u = c.user;
-        if (u == null) {
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                GoogleButton(
-                  busy: c.busy,
-                  onPressed: () async {
-                    final msg = await c.signInWithGoogle();
-                    if (msg != null && context.mounted) {
-                      ScaffoldMessenger.of(context)
-                          .showSnackBar(SnackBar(behavior: SnackBarBehavior.floating, content: Text(msg)));
-                    }
-                  },
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                  child: Row(
-                    children: [
-                      Icon(Icons.cloud_upload_outlined, size: 16, color: t.sheetInk2),
-                      const SizedBox(width: 6),
-                      Expanded(child: Text(c.error ?? 'Back up and sync your data', style: t.meta(t.sheetInk2))),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          );
-        }
-        final synced = c.lastSync != null;
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-          child: Material(
-            color: t.sheetRule.withValues(alpha: .6),
-            borderRadius: BorderRadius.circular(16),
-            child: ListTile(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              leading: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  u.photoURL != null
-                      ? CircleAvatar(backgroundImage: NetworkImage(u.photoURL!))
-                      : CircleAvatar(
-                          backgroundColor: t.sheet,
-                          child: Icon(Icons.person_outline, color: t.sheetInk),
-                        ),
-                  const Positioned(
-                    right: -4,
-                    bottom: -4,
-                    child: CircleAvatar(radius: 10, backgroundColor: Colors.white, child: GoogleG(size: 13)),
-                  ),
-                ],
-              ),
-              title: Text(u.displayName ?? u.email ?? 'Signed in', maxLines: 1, overflow: TextOverflow.ellipsis),
-              subtitle: Row(
-                children: [
-                  Icon(
-                    c.error != null
-                        ? Icons.cloud_off_outlined
-                        : synced
-                        ? Icons.cloud_done_outlined
-                        : Icons.cloud_sync_outlined,
-                    size: 16,
-                    color: c.error != null ? t.sheetRed : t.sheetInk2,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      c.error ?? (synced ? TimeOfDay.fromDateTime(c.lastSync!).format(context) : 'Syncing…'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: c.error != null ? t.sheetRed : null),
-                    ),
-                  ),
-                ],
-              ),
-              trailing: IconButton(
-                icon: const Icon(Icons.logout),
-                tooltip: 'Sign out',
-                onPressed: () => _signOut(context),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Future<void> _signOut(BuildContext context) async {
-    final ok = await confirmPop(
-      context,
-      'Sign out?',
-      'Your data stays here and in the cloud.',
-      'Sign out',
-      destructive: true,
-    );
-    if (ok) await Cloud.instance.signOut();
-  }
 }

@@ -1,15 +1,21 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'activity_anim.dart' show SlideIn;
+import 'adaptive.dart' show Segments;
 import 'food_search.dart';
 import 'foods.dart';
+import 'motion.dart' show reduceMotion;
 import 'store.dart';
 import 'theme.dart';
-import 'today.dart' show thousands;
+import 'targets.dart' show groundChip;
+import 'today.dart' show Cta, thousands, undoToast;
+import 'ui.dart';
 import 'visuals.dart';
 
-/// Food database (drawer): browse by category tiles, then roomy food tiles with an icon, kcal and
-/// a "share of the day" bar. Tap a food for its detail: add it to today, or edit it if it's yours.
+/// Food database (drawer): search first, then your last few foods and the categories as tiles. In a
+/// category or the results, every food is a row with a + that adds it to today. Tap the row for its
+/// detail: its share of the day, and edit or delete when it's yours.
 class FoodDbScreen extends StatefulWidget {
   const FoodDbScreen({super.key, required this.store});
   final Store store;
@@ -25,20 +31,58 @@ class _Item {
   final int kcal, protein;
   final bool rare;
   final Eaten? mine; // non-null for your own foods
-  const _Item(this.name, this.sub, this.cat, this.kcal, this.protein, this.rare, [this.mine]);
-  static _Item of(Food f) => _Item(f.name, f.portion, f.cat, f.kcal, f.protein, f.rare);
-  static _Item yours(Eaten e) => _Item(e.name, e.portion, e.cat, e.kcal, e.protein, e.rare, e);
+  const _Item(
+    this.name,
+    this.sub,
+    this.cat,
+    this.kcal,
+    this.protein,
+    this.rare, [
+    this.mine,
+  ]);
+  static _Item of(Food f) =>
+      _Item(f.name, f.portion, f.cat, f.kcal, f.protein, f.rare);
+  static _Item yours(Eaten e) =>
+      _Item(e.name, e.portion, e.cat, e.kcal, e.protein, e.rare, e);
 }
 
 class _FoodDbScreenState extends State<FoodDbScreen> {
   final _search = TextEditingController();
   String? _cat; // null = browse tiles, 'mine' = yours only, else a category key
   _Sort _sort = _Sort.light;
+  // as they were when the start page opened, so a row doesn't jump away as you tap its +
+  late List<String> _lately = [...widget.store.recentFoods];
+  final _chipKey = GlobalKey(); // the picked category's chip
 
   @override
   void dispose() {
     _search.dispose();
     super.dispose();
+  }
+
+  void _leave() => setState(() {
+    _search.clear();
+    _cat = null;
+    _lately = [...widget.store.recentFoods];
+  });
+
+  void _open(String? cat) {
+    HapticFeedback.selectionClick();
+    setState(() => _cat = cat);
+    // slide its chip into the middle of the strip (only the strip, not the page)
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final c = _chipKey.currentContext;
+      final box = c?.findRenderObject();
+      if (c == null || box == null) return;
+      Scrollable.of(c).position.ensureVisible(
+        box,
+        alignment: .5,
+        duration: reduceMotion(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
+    });
   }
 
   @override
@@ -50,46 +94,52 @@ class _FoodDbScreenState extends State<FoodDbScreen> {
         final s = widget.store;
         final q = _search.text.trim().toLowerCase();
         final browsing = q.isEmpty && _cat == null;
-        return Scaffold(
-          body: SafeArea(
-            child: CustomScrollView(
-              slivers: [
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                  sliver: SliverToBoxAdapter(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        PageHeader(
-                          browsing ? 'Food database' : _title(q),
-                          onBack: () =>
-                              _cat != null && q.isEmpty ? setState(() => _cat = null) : Navigator.pop(context),
-                          actions: [
-                            IconButton.filledTonal(
-                              onPressed: () => editFood(context, s),
-                              icon: Icon(Icons.add, color: t.ink),
-                              tooltip: 'Add your own food',
-                              style: IconButton.styleFrom(backgroundColor: t.ink.withValues(alpha: .18)),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Row(
-                          children: [
-                            Stat(Icons.restaurant_menu_rounded, '${foods.length + s.customFoods.length} foods'),
-                            const SizedBox(width: 14),
-                            Stat(Icons.local_fire_department_outlined, 'kcal per serving'),
-                          ],
-                        ),
-                        const SizedBox(height: 18),
-                        _searchBox(t),
-                      ],
+        // back from a category or a search returns to the start, the header's and Android's alike
+        return PopScope(
+          canPop: browsing,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _leave();
+          },
+          child: Scaffold(
+            body: SafeArea(
+              bottom: false,
+              child: CustomScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    sliver: SliverToBoxAdapter(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          PageHeader(
+                            browsing ? 'Food database' : _title(q),
+                            onBack: browsing
+                                ? () => Navigator.pop(context)
+                                : _leave,
+                            actions: [
+                              RoundAction(
+                                onTap: () => editFood(context, s),
+                                icon: Icons.add_rounded,
+                                label: 'Add your own food',
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          _searchBox(t),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                if (browsing) ..._browse(t, s) else ..._list(t, s, q),
-                const SliverToBoxAdapter(child: SizedBox(height: 40)),
-              ],
+                  if (browsing) ..._browse(t, s) else ..._list(t, s, q),
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: 32 + MediaQuery.paddingOf(context).bottom,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -103,71 +153,126 @@ class _FoodDbScreenState extends State<FoodDbScreen> {
       ? 'Your foods'
       : foodCategories.where((c) => c.$1 == _cat).firstOrNull?.$2 ?? 'Foods';
 
-  Widget _searchBox(Daur t) => TextField(
-    controller: _search,
-    onChanged: (_) => setState(() {}),
-    style: t.body(weight: FontWeight.w400),
-    textInputAction: TextInputAction.search,
-    decoration: InputDecoration(
-      hintText: 'Search in English or বাংলা',
-      hintStyle: t.sec(),
-      prefixIcon: Icon(Icons.search_rounded, color: t.ink2),
-      suffixIcon: _search.text.isEmpty
-          ? null
-          : IconButton(
-              icon: Icon(Icons.close_rounded, color: t.ink2),
-              tooltip: 'Clear',
-              onPressed: () => setState(_search.clear),
-            ),
-      filled: true,
-      fillColor: t.infield,
-      contentPadding: const EdgeInsets.symmetric(vertical: 16),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+  Widget _searchBox(Daur t) => DecoratedBox(
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(Daur.rCard),
+      boxShadow: t.lift,
+    ),
+    child: TextField(
+      controller: _search,
+      onChanged: (_) => setState(() {}),
+      style: t.body(weight: FontWeight.w500),
+      cursorColor: t.accent,
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        hintText: 'Search in English or বাংলা',
+        hintStyle: t.body(color: t.ink2, weight: FontWeight.w400),
+        prefixIcon: Padding(
+          padding: const EdgeInsets.only(left: 6),
+          child: Icon(Icons.search_rounded, color: t.accent, size: 26),
+        ),
+        suffixIcon: _search.text.isEmpty
+            ? null
+            : IconButton(
+                icon: Icon(Icons.close_rounded, color: t.ink2),
+                tooltip: 'Clear',
+                onPressed: () => setState(_search.clear),
+              ),
+        filled: true,
+        fillColor: t.card,
+        contentPadding: const EdgeInsets.symmetric(vertical: 18),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(Daur.rCard),
+          borderSide: BorderSide.none,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(Daur.rCard),
+          borderSide: BorderSide(color: t.accent, width: 2),
+        ),
+      ),
     ),
   );
 
-  // ---- browse: category tiles ----
+  // ---- browse: the last few foods, then category tiles ----
+
+  /// The foods you added most recently that are still in the database, yours or researched.
+  List<_Item> _recent(Store s) {
+    final out = <_Item>[];
+    for (final name in _lately) {
+      if (out.length == 3) break;
+      final own = [
+        ...s.customFoods,
+        ...s.aiFoods,
+      ].where((e) => e.name == name).firstOrNull;
+      final f = foods.where((f) => f.name == name).firstOrNull;
+      if (own != null) {
+        out.add(_Item.yours(own));
+      } else if (f != null) {
+        out.add(_Item.of(f));
+      }
+    }
+    return out;
+  }
 
   List<Widget> _browse(Daur t, Store s) {
     final tiles = <(String, String, int, int, int)>[
-      if (s.customFoods.isNotEmpty) ('mine', 'Yours', s.customFoods.length, 0, 0),
-      for (final (k, label) in foodCategories) (k, label, foods.where((f) => f.cat == k).length, _min(k), _max(k)),
+      if (s.customFoods.isNotEmpty)
+        ('mine', 'Yours', s.customFoods.length, 0, 0),
+      for (final (k, label) in foodCategories)
+        (k, label, foods.where((f) => f.cat == k).length, _min(k), _max(k)),
     ];
+    final recent = _recent(s);
     return [
+      if (recent.isNotEmpty) ...[
+        const SliverPadding(
+          padding: EdgeInsets.symmetric(horizontal: 16),
+          sliver: SliverToBoxAdapter(child: SectionHead('Added lately')),
+        ),
+        _rows(s, recent),
+      ],
       SliverPadding(
-        padding: const EdgeInsets.fromLTRB(20, 28, 20, 0),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        sliver: SliverToBoxAdapter(
+          child: SectionHead(
+            'Categories',
+            side: '${foods.length + s.customFoods.length} foods',
+          ),
+        ),
+      ),
+      SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         sliver: SliverGrid.builder(
-          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
             maxCrossAxisExtent: 220,
-            mainAxisSpacing: 14,
-            crossAxisSpacing: 14,
-            mainAxisExtent: 148,
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            // the two lines of text grow with the phone's text size
+            mainAxisExtent: 88 + MediaQuery.textScalerOf(context).scale(42),
           ),
           itemCount: tiles.length,
           itemBuilder: (context, i) {
             final (k, label, n, lo, hi) = tiles[i];
-            return Material(
-              color: t.infield,
-              borderRadius: BorderRadius.circular(24),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(24),
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  setState(() => _cat = k);
-                },
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(categoryIcon(k), size: 34, color: t.ink),
-                      const Spacer(),
-                      Text(label, style: t.body(), maxLines: 1, overflow: TextOverflow.ellipsis),
-                      const SizedBox(height: 4),
-                      Stat(Icons.restaurant_menu_rounded, k == 'mine' ? '$n added' : '$n · $lo–$hi kcal', size: 12),
-                    ],
+            return Panel(
+              padding: const EdgeInsets.all(14),
+              onTap: () => _open(k),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  IconDisc(categoryIcon(k), size: 42),
+                  const Spacer(),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(label, style: t.body()),
                   ),
-                ),
+                  const SizedBox(height: 2),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      k == 'mine' ? '$n added' : '$n foods · $lo–$hi kcal',
+                      style: t.meta(),
+                    ),
+                  ),
+                ],
               ),
             );
           },
@@ -176,8 +281,33 @@ class _FoodDbScreenState extends State<FoodDbScreen> {
     ];
   }
 
-  int _min(String k) => foods.where((f) => f.cat == k).map((f) => f.kcal).fold(1 << 30, (a, b) => b < a ? b : a);
-  int _max(String k) => foods.where((f) => f.cat == k).map((f) => f.kcal).fold(0, (a, b) => b > a ? b : a);
+  /// The categories as chips above the list, so changing one doesn't mean going back.
+  Widget _chips(Store s) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    child: Row(
+      children: [
+        for (final (k, label) in [
+          if (s.customFoods.isNotEmpty) ('mine', 'Yours'),
+          ...foodCategories,
+        ])
+          Padding(
+            key: _cat == k ? _chipKey : null,
+            padding: const EdgeInsets.only(right: 8),
+            child: groundChip(context, label, _cat == k, () => _open(k)),
+          ),
+      ],
+    ),
+  );
+
+  int _min(String k) => foods
+      .where((f) => f.cat == k)
+      .map((f) => f.kcal)
+      .fold(1 << 30, (a, b) => b < a ? b : a);
+  int _max(String k) => foods
+      .where((f) => f.cat == k)
+      .map((f) => f.kcal)
+      .fold(0, (a, b) => b > a ? b : a);
 
   // ---- list: roomy food tiles ----
 
@@ -185,14 +315,18 @@ class _FoodDbScreenState extends State<FoodDbScreen> {
     bool hit(String name) => q.isEmpty || foodMatches(name, '', q);
     final items = <_Item>[
       for (final e in s.customFoods)
-        if (hit(e.name) && (q.isNotEmpty || _cat == 'mine' || e.cat == _cat)) _Item.yours(e),
+        if (hit(e.name) && (q.isNotEmpty || _cat == 'mine' || e.cat == _cat))
+          _Item.yours(e),
       // foods the AI estimated, under the category it picked (editable like your own)
       for (final e in s.aiFoods)
-        if (!s.customFoods.any((c) => c.name == e.name) && hit(e.name) && (q.isNotEmpty || e.cat == _cat))
+        if (!s.customFoods.any((c) => c.name == e.name) &&
+            hit(e.name) &&
+            (q.isNotEmpty || e.cat == _cat))
           _Item.yours(e),
       if (_cat != 'mine')
         for (final f in foods)
-          if ((q.isNotEmpty && f.matches(q)) || (q.isEmpty && f.cat == _cat)) _Item.of(f),
+          if ((q.isNotEmpty && f.matches(q)) || (q.isEmpty && f.cat == _cat))
+            _Item.of(f),
     ];
     items.sort(switch (_sort) {
       _Sort.light => (a, b) => a.kcal.compareTo(b.kcal),
@@ -201,280 +335,367 @@ class _FoodDbScreenState extends State<FoodDbScreen> {
     });
 
     return [
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
-        sliver: SliverToBoxAdapter(
-          child: Row(
-            children: [
-              Text('${items.length} foods', style: t.meta()),
-              const Spacer(),
-              SegmentedButton<_Sort>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(
-                    value: _Sort.light,
-                    icon: Icon(Icons.local_fire_department_outlined),
-                    tooltip: 'Lightest first',
-                  ),
-                  ButtonSegment(
-                    value: _Sort.protein,
-                    icon: Icon(Icons.fitness_center_rounded),
-                    tooltip: 'Most protein first',
-                  ),
-                  ButtonSegment(value: _Sort.az, icon: Icon(Icons.sort_by_alpha_rounded), tooltip: 'A to Z'),
-                ],
-                selected: {_sort},
-                onSelectionChanged: (v) => setState(() => _sort = v.first),
-                style: SegmentedButton.styleFrom(
-                  foregroundColor: t.ink,
-                  selectedForegroundColor: t.onAccent,
-                  selectedBackgroundColor: t.accent,
-                  side: BorderSide(color: t.lane),
-                  visualDensity: VisualDensity.compact,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-      if (items.isEmpty)
-        SliverToBoxAdapter(child: _empty(t, s, q))
-      else
+      // a search looks through everything, so the categories only show without one
+      if (q.isEmpty)
         SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          sliver: SliverList.separated(
-            itemCount: items.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 10),
-            itemBuilder: (context, i) =>
-                _FoodTile(item: items[i], goal: s.kcalGoal, onTap: () => _detail(context, s, items[i])),
+          padding: const EdgeInsets.only(top: 10),
+          sliver: SliverToBoxAdapter(child: _chips(s)),
+        ),
+      if (items.isEmpty)
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          sliver: SliverToBoxAdapter(child: _empty(t, s, q)),
+        )
+      else ...[
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+          sliver: SliverToBoxAdapter(
+            child: Segments<_Sort>(
+              items: const [
+                (_Sort.light, 'Lightest', null),
+                (_Sort.protein, 'Most protein', null),
+                (_Sort.az, 'A to Z', null),
+              ],
+              value: _sort,
+              onChanged: (v) => setState(() => _sort = v),
+            ),
           ),
         ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+          sliver: SliverToBoxAdapter(
+            child: Text(
+              items.length == 1 ? '1 food' : '${items.length} foods',
+              style: t.meta(),
+            ),
+          ),
+        ),
+        _rows(s, items),
+      ],
     ];
   }
 
-  Widget _empty(Daur t, Store s, String q) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 40, 20, 0),
-    child: Column(
-      children: [
-        Icon(Icons.no_food_outlined, size: 56, color: t.ink2),
-        const SizedBox(height: 12),
-        Text(q.isEmpty ? 'Nothing here yet' : 'No "${_search.text.trim()}" yet', style: t.body()),
-        const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed: () => editFood(context, s, name: _search.text.trim()),
-          icon: Icon(Icons.add, color: t.onAccent),
-          label: Text(
-            'Add it with its kcal',
-            style: TextStyle(color: t.onAccent, fontWeight: FontWeight.w700),
-          ),
-          style: FilledButton.styleFrom(
-            backgroundColor: t.accent,
-            minimumSize: const Size(0, 48),
-            shape: const StadiumBorder(),
-          ),
-        ),
-      ],
+  Widget _rows(Store s, List<_Item> items) => SliverPadding(
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    sliver: SliverList.separated(
+      itemCount: items.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 8),
+      itemBuilder: (context, i) {
+        final row = _FoodRow(
+          key: ValueKey(items[i].name),
+          item: items[i],
+          onTap: () => _detail(context, s, items[i]),
+          onAdd: () => _add(s, items[i]),
+        );
+        // a category's first screenful comes in; search results change too fast for that
+        return i < 8 && _search.text.isEmpty
+            ? SlideIn(
+                key: ValueKey('$_cat${_sort.name}${items[i].name}'),
+                i: i,
+                after: Duration.zero,
+                child: row,
+              )
+            : row;
+      },
     ),
   );
 
-  Future<void> _detail(BuildContext context, Store s, _Item f) => showModalBottomSheet(
-    context: context,
-    builder: (ctx) {
-      final t = Daur.of(ctx);
-      final share = f.kcal / s.kcalGoal;
-      final ratio = f.kcal == 0 ? 0.0 : f.protein / f.kcal * 100;
-      return SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+  /// Adds one serving to today, with an undo.
+  void _add(Store s, _Item f) {
+    HapticFeedback.mediumImpact();
+    final snap = s.snapshot();
+    s.addExtras([
+      Eaten(
+        f.name,
+        f.kcal,
+        f.protein,
+        rare: f.rare,
+        portion: f.sub,
+        cat: f.cat,
+      ),
+    ]);
+    undoToast(
+      context,
+      '${f.name} added to today · ${f.kcal} kcal',
+      () => s.restore(snap),
+    );
+  }
+
+  Widget _empty(Daur t, Store s, String q) => Intro(
+    icon: Icons.no_food_outlined,
+    title: q.isEmpty ? 'Nothing here yet' : 'No "${_search.text.trim()}" yet',
+    actions: [
+      Cta(
+        label: 'Add it with its kcal',
+        onTap: () => editFood(context, s, name: _search.text.trim()),
+      ),
+    ],
+  );
+
+  Future<void> _detail(BuildContext context, Store s, _Item f) =>
+      showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (ctx) {
+          final t = Daur.of(ctx);
+          final share = f.kcal / s.kcalGoal;
+          final ratio = f.kcal == 0 ? 0.0 : f.protein / f.kcal * 100;
+          final heavy = share > .4;
+          return SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  IconDisc(foodIcon(f.name, f.cat), size: 64, onSheet: true, rare: f.rare),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  Row(
+                    children: [
+                      IconDisc(
+                        foodIcon(f.name, f.cat),
+                        size: 56,
+                        onSheet: true,
+                        rare: f.rare,
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(f.name, style: t.x(20, color: t.sheetInk)),
+                            if (f.sub.isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              Text(f.sub, style: t.sec(t.sheetInk2)),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 22),
+                  // the serving as a slice of the day
+                  Row(
+                    children: [
+                      SizedBox.square(
+                        dimension: 124,
+                        child: SpringValue(
+                          value: share.clamp(0, 1).toDouble(),
+                          delay: const Duration(milliseconds: 160),
+                          builder: (context, v) => CustomPaint(
+                            painter: RingPainter(
+                              v,
+                              t,
+                              stroke: 11,
+                              color: heavy ? t.alert : t.accent,
+                            ),
+                            child: Center(
+                              child: MediaQuery.withClampedTextScaling(
+                                maxScaleFactor: 1.15, // it has to fit the ring
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      thousands(f.kcal),
+                                      style: t.x(28, color: t.sheetInk),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text('kcal', style: t.meta(t.sheetInk2)),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 24),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Figure(
+                              '${(share * 100).round()}%',
+                              'of your day',
+                              color: heavy ? t.alert : null,
+                              size: 26,
+                            ),
+                            const SizedBox(height: 16),
+                            Figure('${f.protein} g', 'protein', size: 26),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (ratio >= 8 || f.rare || f.mine != null) ...[
+                    const SizedBox(height: 18),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
                       children: [
-                        Text(f.name, style: t.body(color: t.sheetInk)),
-                        if (f.sub.isNotEmpty) Text(f.sub, style: t.sec(t.sheetInk2)),
+                        if (ratio >= 8)
+                          _chip(
+                            t,
+                            Icons.thumb_up_alt_outlined,
+                            'High protein for the kcal',
+                          ),
+                        if (f.rare)
+                          _chip(
+                            t,
+                            Icons.local_fire_department_rounded,
+                            'Junk food · counts to the junk rule',
+                            clay: true,
+                          ),
+                        if (f.mine != null)
+                          _chip(t, Icons.edit_note_rounded, 'Your food'),
                       ],
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              Row(
-                children: [
-                  _bigStat(t, Icons.local_fire_department_outlined, thousands(f.kcal), 'kcal'),
-                  _bigStat(t, Icons.fitness_center_rounded, '${f.protein}', 'g protein'),
-                  _bigStat(t, Icons.pie_chart_outline_rounded, '${(share * 100).round()}%', 'of your day'),
-                ],
-              ),
-              const SizedBox(height: 16),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: LinearProgressIndicator(
-                  value: share.clamp(0, 1).toDouble(),
-                  minHeight: 10,
-                  backgroundColor: t.sheetRule,
-                  color: share > .4 ? t.sheetRed : t.sheetInk,
-                ),
-              ),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  if (ratio >= 8) _chip(t, Icons.thumb_up_alt_outlined, 'High protein for the kcal'),
-                  if (f.rare) _chip(t, Icons.local_fire_department_rounded, 'Junk food · counts to the junk rule'),
-                  if (f.mine != null) _chip(t, Icons.edit_note_rounded, 'Your food'),
-                ],
-              ),
-              const SizedBox(height: 22),
-              Row(
-                children: [
-                  if (f.mine != null) ...[
-                    IconButton.outlined(
-                      tooltip: 'Delete',
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        s.removeCustomFood(f.name);
-                      },
-                      icon: Icon(Icons.delete_outline_rounded, color: t.sheetInk),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton.outlined(
-                      tooltip: 'Edit',
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        editFood(context, s, existing: f.mine);
-                      },
-                      icon: Icon(Icons.edit_outlined, color: t.sheetInk),
-                    ),
-                    const SizedBox(width: 12),
                   ],
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: () {
-                        HapticFeedback.mediumImpact();
-                        s.addExtras([Eaten(f.name, f.kcal, f.protein, rare: f.rare, portion: f.sub, cat: f.cat)]);
-                        Navigator.pop(ctx);
-                        ScaffoldMessenger.of(context)
-                          ..hideCurrentSnackBar()
-                          ..showSnackBar(
-                            SnackBar(
-                              behavior: SnackBarBehavior.floating,
-                              content: Text('${f.name} added to today · ${f.kcal} kcal'),
-                            ),
-                          );
-                      },
-                      icon: Icon(Icons.add_rounded, color: t.onAccent),
-                      label: Text(
-                        'Add to today',
-                        style: TextStyle(color: t.onAccent, fontSize: 16, fontWeight: FontWeight.w700),
+                  const SizedBox(height: 22),
+                  Row(
+                    children: [
+                      if (f.mine != null) ...[
+                        RoundAction(
+                          size: 52,
+                          label: 'Delete',
+                          icon: Icons.delete_outline_rounded,
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            final snap = s.snapshot();
+                            s.removeCustomFood(f.name);
+                            undoToast(
+                              context,
+                              '${f.name} deleted',
+                              () => s.restore(snap),
+                            );
+                          },
+                        ),
+                        const SizedBox(width: 8),
+                        RoundAction(
+                          size: 52,
+                          label: 'Edit',
+                          icon: Icons.edit_outlined,
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            editFood(context, s, existing: f.mine);
+                          },
+                        ),
+                        const SizedBox(width: 12),
+                      ],
+                      Expanded(
+                        child: Cta(
+                          label: 'Add to today',
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            _add(s, f);
+                          },
+                        ),
                       ),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: t.accent,
-                        minimumSize: const Size.fromHeight(54),
-                        shape: const StadiumBorder(),
-                      ),
-                    ),
+                    ],
                   ),
                 ],
               ),
-            ],
-          ),
+            ),
+          );
+        },
+      );
+
+  Widget _chip(Daur t, IconData icon, String text, {bool clay = false}) =>
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: ShapeDecoration(
+          color: clay ? t.alertSoft : t.accentSoft,
+          shape: const StadiumBorder(),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: clay ? t.alert : t.accent),
+            const SizedBox(width: 6),
+            Flexible(child: Text(text, style: t.meta(t.sheetInk))),
+          ],
         ),
       );
-    },
-  );
-
-  Widget _bigStat(Daur t, IconData icon, String value, String label) => Expanded(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, color: t.sheetInk2, size: 20),
-        const SizedBox(height: 6),
-        Text(value, style: t.x(24, color: t.sheetInk)),
-        Text(label, style: t.meta(t.sheetInk2)),
-      ],
-    ),
-  );
-
-  Widget _chip(Daur t, IconData icon, String text) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-    decoration: BoxDecoration(color: t.sheetRule, borderRadius: BorderRadius.circular(99)),
-    child: Stat(icon, text, color: t.sheetInk),
-  );
 }
 
-/// A roomy food tile: icon disc, name and serving, a "share of the day" bar, kcal on the right.
-class _FoodTile extends StatelessWidget {
-  const _FoodTile({required this.item, required this.goal, required this.onTap});
+/// A food as a row: icon disc, name, kcal and protein, its serving, and a + that turns to a tick
+/// for a moment once it's in today.
+class _FoodRow extends StatefulWidget {
+  const _FoodRow({
+    super.key,
+    required this.item,
+    required this.onTap,
+    required this.onAdd,
+  });
   final _Item item;
-  final int goal; // the day's kcal, for the share-of-day bar
-  final VoidCallback onTap;
+  final VoidCallback onTap, onAdd;
+  @override
+  State<_FoodRow> createState() => _FoodRowState();
+}
+
+class _FoodRowState extends State<_FoodRow> {
+  int _ticks = 0; // adds whose tick is still showing
+
+  void _tap() {
+    widget.onAdd();
+    setState(() => _ticks++);
+    Future.delayed(const Duration(milliseconds: 1400), () {
+      if (mounted) setState(() => _ticks--);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final t = Daur.of(context);
-    final f = item;
-    final share = (f.kcal / goal).clamp(0, 1).toDouble();
-    return Material(
-      color: t.infield.withValues(alpha: .55),
-      borderRadius: BorderRadius.circular(22),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(22),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 14, 16, 14),
-          child: Row(
-            children: [
-              IconDisc(foodIcon(f.name, f.cat), size: 48, rare: f.rare),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(f.name, style: t.body(), maxLines: 1, overflow: TextOverflow.ellipsis),
-                    const SizedBox(height: 2),
-                    Text(f.sub, style: t.meta(), maxLines: 1, overflow: TextOverflow.ellipsis),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(4),
-                            child: LinearProgressIndicator(
-                              value: share,
-                              minHeight: 5,
-                              backgroundColor: t.faint,
-                              color: t.ink,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Stat(Icons.fitness_center_rounded, '${f.protein} g', size: 12),
-                      ],
-                    ),
-                  ],
+    final f = widget.item;
+    return Panel(
+      padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+      onTap: widget.onTap,
+      child: Row(
+        children: [
+          IconDisc(foodIcon(f.name, f.cat), size: 44, rare: f.rare),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  f.name,
+                  style: t.body(),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
-              ),
-              const SizedBox(width: 16),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(thousands(f.kcal), style: t.x(20)),
-                  const SizedBox(height: 2),
-                  Text('kcal', style: t.meta()),
-                ],
-              ),
-            ],
+                const SizedBox(height: 2),
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: '${thousands(f.kcal)} kcal',
+                        style: t
+                            .meta(t.ink)
+                            .copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      TextSpan(text: ' · ${f.protein} g protein'),
+                    ],
+                  ),
+                  style: t.meta(),
+                ),
+                if (f.sub.isNotEmpty)
+                  Text(
+                    f.sub,
+                    style: t.meta(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+              ],
+            ),
           ),
-        ),
+          const SizedBox(width: 10),
+          RoundAction(
+            icon: _ticks > 0 ? Icons.check_rounded : Icons.add_rounded,
+            primary: _ticks > 0,
+            label: 'Add ${f.name} to today',
+            onTap: _tap,
+          ),
+        ],
       ),
     );
   }
@@ -482,13 +703,17 @@ class _FoodTile extends StatelessWidget {
 
 /// Add or edit one of your foods. Shared by the database screen and the meal sheet.
 /// Returns the saved food, or null if cancelled.
-Future<Eaten?> editFood(BuildContext context, Store s, {Eaten? existing, String name = ''}) =>
-    showModalBottomSheet<Eaten>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => _FoodForm(store: s, existing: existing, name: name),
-    );
+Future<Eaten?> editFood(
+  BuildContext context,
+  Store s, {
+  Eaten? existing,
+  String name = '',
+}) => showModalBottomSheet<Eaten>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  builder: (_) => _FoodForm(store: s, existing: existing, name: name),
+);
 
 class _FoodForm extends StatefulWidget {
   const _FoodForm({required this.store, this.existing, this.name = ''});
@@ -500,11 +725,19 @@ class _FoodForm extends StatefulWidget {
 }
 
 class _FoodFormState extends State<_FoodForm> {
-  late final _name = TextEditingController(text: widget.existing?.name ?? widget.name);
-  late final _portion = TextEditingController(text: widget.existing?.portion ?? '');
-  late final _kcal = TextEditingController(text: widget.existing?.kcal.toString() ?? '');
+  late final _name = TextEditingController(
+    text: widget.existing?.name ?? widget.name,
+  );
+  late final _portion = TextEditingController(
+    text: widget.existing?.portion ?? '',
+  );
+  late final _kcal = TextEditingController(
+    text: widget.existing?.kcal.toString() ?? '',
+  );
   late final _protein = TextEditingController(
-    text: widget.existing == null || widget.existing!.protein == 0 ? '' : widget.existing!.protein.toString(),
+    text: widget.existing == null || widget.existing!.protein == 0
+        ? ''
+        : widget.existing!.protein.toString(),
   );
   late String _cat = widget.existing?.cat ?? '';
   late bool _rare = widget.existing?.rare ?? false;
@@ -522,13 +755,17 @@ class _FoodFormState extends State<_FoodForm> {
     final name = _name.text.trim();
     final kcal = int.tryParse(_kcal.text.trim());
     if (name.isEmpty) return setState(() => _error = 'Give it a name');
-    if (kcal == null || kcal <= 0 || kcal > 3000) return setState(() => _error = 'kcal per serving, 1–3000');
+    if (kcal == null || kcal <= 0 || kcal > 3000)
+      return setState(() => _error = 'kcal per serving, 1–3000');
     final clash =
         foods.any((f) => f.name.toLowerCase() == name.toLowerCase()) ||
         widget.store.customFoods.any(
-          (c) => c.name.toLowerCase() == name.toLowerCase() && c.name != widget.existing?.name,
+          (c) =>
+              c.name.toLowerCase() == name.toLowerCase() &&
+              c.name != widget.existing?.name,
         );
-    if (clash) return setState(() => _error = 'A food called "$name" exists already');
+    if (clash)
+      return setState(() => _error = 'A food called "$name" exists already');
     final e = Eaten(
       name,
       kcal,
@@ -545,16 +782,26 @@ class _FoodFormState extends State<_FoodForm> {
   @override
   Widget build(BuildContext context) {
     final t = Daur.of(context);
-    InputDecoration dec(String label, {String? hint, String? suffix}) => InputDecoration(
-      labelText: label,
-      hintText: hint,
-      suffixText: suffix,
-      labelStyle: t.sec(t.sheetInk2),
-      hintStyle: t.sec(t.sheetInk2),
-      enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: t.sheetRule)),
-      focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: t.sheetInk)),
+    OutlineInputBorder edge(Color c, double w) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(Daur.rInner),
+      borderSide: w == 0 ? BorderSide.none : BorderSide(color: c, width: w),
     );
-    final style = t.body(color: t.sheetInk, weight: FontWeight.w400);
+    InputDecoration dec(String label, {String? hint, String? suffix}) =>
+        InputDecoration(
+          labelText: label,
+          hintText: hint,
+          suffixText: suffix,
+          labelStyle: t.sec(t.sheetInk2),
+          floatingLabelStyle: t.sec(t.accent),
+          hintStyle: t.sec(t.sheetInk2),
+          filled: true,
+          fillColor: t.ground,
+          border: edge(t.ground, 0),
+          enabledBorder: edge(t.ground, 0),
+          focusedBorder: edge(t.accent, 2),
+        );
+    const gap = SizedBox(height: 10);
+    final style = t.body(color: t.sheetInk, weight: FontWeight.w500);
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(
@@ -563,9 +810,16 @@ class _FoodFormState extends State<_FoodForm> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(widget.existing == null ? 'Add a food' : 'Edit food', style: t.title(t.sheetInk)),
+            Text(
+              widget.existing == null ? 'Add a food' : 'Edit food',
+              style: t.title(t.sheetInk),
+            ),
             const SizedBox(height: 4),
-            Text('Per serving, the way you usually eat it.', style: t.sec(t.sheetInk2)),
+            Text(
+              'Per serving, the way you usually eat it.',
+              style: t.sec(t.sheetInk2),
+            ),
+            const SizedBox(height: 16),
             TextField(
               controller: _name,
               autofocus: widget.existing == null && widget.name.isEmpty,
@@ -573,11 +827,13 @@ class _FoodFormState extends State<_FoodForm> {
               textCapitalization: TextCapitalization.sentences,
               decoration: dec('Name', hint: 'e.g. Beef khichuri'),
             ),
+            gap,
             TextField(
               controller: _portion,
               style: style,
               decoration: dec('Serving', hint: 'e.g. 1 plate, 1 piece, 1 cup'),
             ),
+            gap,
             Row(
               children: [
                 Expanded(
@@ -589,7 +845,7 @@ class _FoodFormState extends State<_FoodForm> {
                     decoration: dec('kcal', suffix: 'kcal'),
                   ),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 10),
                 Expanded(
                   child: TextField(
                     controller: _protein,
@@ -609,18 +865,15 @@ class _FoodFormState extends State<_FoodForm> {
               runSpacing: 8,
               children: [
                 for (final (key, label) in foodCategories)
-                  ChoiceChip(
-                    label: Text(label),
-                    selected: _cat == key,
-                    showCheckmark: false,
-                    onSelected: (v) => setState(() => _cat = v ? key : ''),
-                    selectedColor: t.accent,
-                    backgroundColor: t.sheet,
-                    side: BorderSide(color: t.sheetRule),
-                    labelStyle: TextStyle(color: _cat == key ? t.onAccent : t.sheetInk, fontWeight: FontWeight.w600),
+                  groundChip(
+                    context,
+                    label,
+                    _cat == key,
+                    () => setState(() => _cat = _cat == key ? '' : key),
                   ),
               ],
             ),
+            const SizedBox(height: 8),
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
               value: _rare,
@@ -634,24 +887,12 @@ class _FoodFormState extends State<_FoodForm> {
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: Text(_error!, style: t.sec(t.sheetRed)),
+                child: Text(_error!, style: t.sec(t.alert)),
               ),
             const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              height: 54,
-              child: FilledButton(
-                onPressed: _save,
-                style: FilledButton.styleFrom(
-                  backgroundColor: t.accent,
-                  foregroundColor: t.onAccent,
-                  shape: const StadiumBorder(),
-                ),
-                child: Text(
-                  widget.existing == null ? 'Add food' : 'Save',
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-                ),
-              ),
+            Cta(
+              label: widget.existing == null ? 'Add food' : 'Save',
+              onTap: _save,
             ),
           ],
         ),

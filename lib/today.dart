@@ -1,626 +1,1290 @@
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
-import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'dau.dart';
 import 'activity_anim.dart';
-import 'adaptive.dart';
 import 'burn.dart';
 import 'coach.dart';
 import 'coaching.dart' show NoteCard;
+import 'day.dart';
 import 'fasting.dart';
 import 'meal_sheet.dart';
 import 'plan.dart';
+import 'progress.dart' show ProgressScreen;
+import 'session.dart';
 import 'steps.dart';
 import 'streak.dart';
 import 'store.dart';
 import 'theme.dart';
+import 'moments.dart';
 import 'motion.dart';
-import 'track.dart';
+import 'ui.dart';
 import 'visuals.dart';
 import 'water_walk.dart';
 
-const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const _months = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
 const _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-String niceDate(DateTime d) => '${_days[d.weekday - 1]} ${d.day} ${_months[d.month - 1]}';
-String thousands(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');
+String niceDate(DateTime d) =>
+    '${_days[d.weekday - 1]} ${d.day} ${_months[d.month - 1]}';
+String thousands(int n) =>
+    n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');
 
 /// "Junk this week" line, shared by Today, the meal sheet and the Food tab.
 (String, String) junkStatus(Store s, {int adding = 0}) {
   final n = s.junkThisWeek + adding, a = s.junkAllowance;
   final resets = 'resets ${niceDate(s.weekResets)}';
   if (a == 0) {
-    return (n == 0 ? 'No junk this week' : 'Junk this week: $n', 'Month 1: keep junk to a minimum · $resets');
+    return (
+      n == 0 ? 'No junk this week' : 'Junk this week: $n',
+      'Month 1: keep junk to a minimum · $resets',
+    );
   }
   return (
-    n > a ? 'Junk this week: $n, over the 1 allowed' : 'Junk this week: $n of 1',
+    n > a
+        ? 'Junk this week: $n, over the 1 allowed'
+        : 'Junk this week: $n of 1',
     '1 controlled meal a week · $resets',
   );
 }
 
-/// Opens the app drawer from any tab's header.
-class MenuButton extends StatelessWidget {
-  const MenuButton({super.key, this.dot = false});
-  final bool dot; // a one-time hint that the drawer holds more (day 3)
-  @override
-  Widget build(BuildContext context) => IconButton(
-    onPressed: () => openMenu(context),
-    icon: Badge(
-      isLabelVisible: dot,
-      backgroundColor: Daur.of(context).accent,
-      smallSize: 9,
-      // Android: the drawer's ≡; iPhone: a profile button that opens the More page
-      child: Icon(isIOS(context) ? CupertinoIcons.person_crop_circle : Icons.menu, color: Daur.of(context).ink),
-    ),
-    tooltip: dot ? 'Menu: Food guide, Reminders and more' : 'Menu',
-  );
-}
-
-void undoToast(BuildContext context, String msg, VoidCallback undo) => ScaffoldMessenger.of(context)
-  ..hideCurrentSnackBar()
-  ..showSnackBar(
-    SnackBar(
-      content: Text(msg),
-      behavior: SnackBarBehavior.floating,
-      action: SnackBarAction(label: 'Undo', onPressed: undo),
-    ),
-  );
+void undoToast(BuildContext context, String msg, VoidCallback undo) =>
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(msg),
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.fromLTRB(16, 0, 88, 12),
+          duration: const Duration(seconds: 5),
+          persist: false, // with an action it would otherwise stay until tapped
+          action: SnackBarAction(label: 'Undo', onPressed: undo),
+        ),
+      );
 
 /// Open the logging sheet; whatever it changes can be undone exactly from the snackbar.
-Future<void> openMeal(BuildContext context, Store s, {Meal? meal, int n = 0}) async {
+Future<void> openMeal(
+  BuildContext context,
+  Store s, {
+  Meal? meal,
+  int n = 0,
+  bool other = false, // start on "Something else"
+}) async {
   final snap = s.snapshot();
   final junkBefore = s.rareToday;
-  final msg = await showMealSheet(context, s, meal: meal, n: n);
-  if (msg != null && context.mounted) undoToast(context, msg, () => s.restore(snap));
+  final msg = await showMealSheet(context, s, meal: meal, n: n, other: other);
+  if (msg != null && context.mounted)
+    undoToast(context, msg, () => s.restore(snap));
   // first junk meal in month 1: one gentle pointer to the rule
-  if (s.rareToday > junkBefore && s.junkAllowance == 0) s.showHintNow('junk-first');
+  if (s.rareToday > junkBefore && s.junkAllowance == 0)
+    s.showHintNow('junk-first');
 }
 
-/// One impact controller for Today: the track nudges the screen when the runner lands.
-final _impact = ImpactController();
+/// Log [meal] as planned, with Undo.
+void logPlanned(BuildContext context, Store s, Meal meal) {
+  final snap = s.snapshot();
+  s.logMeal(meal);
+  s.legsDone == 4
+      ? HapticFeedback.heavyImpact()
+      : HapticFeedback.mediumImpact();
+  undoToast(
+    context,
+    '${meal.name} logged: ${s.chosen(meal).name}',
+    () => s.restore(snap),
+  );
+}
 
-class TodayScreen extends StatelessWidget {
-  const TodayScreen({super.key, required this.store, required this.steps, required this.onRefreshSteps});
+/// Lets one step go for today, with Undo.
+void _letGo(BuildContext context, Store s, DayStep x) {
+  final snap = s.snapshot();
+  x.meal == null ? s.pass(x.id) : s.skipMeal(x.meal!);
+  HapticFeedback.selectionClick();
+  undoToast(
+    context,
+    x.id == 'burn'
+        ? 'Let go. Tomorrow is a normal day'
+        : x.id != 'gym'
+        ? '${x.title}: skipped today'
+        : s.gymToday
+        ? 'Session ended, your sets are kept'
+        : 'Rest day today',
+    () => s.restore(snap),
+  );
+}
+
+/// Opens today's gym session, led one set at a time.
+Future<void> openSession(BuildContext context, Store s) => Navigator.push(
+  context,
+  MaterialPageRoute(
+    fullscreenDialog: true,
+    builder: (_) => SessionScreen(store: s),
+  ),
+);
+
+/// Sleep in one tap, or by hand.
+void logSleep(BuildContext context, Store s, int minutes) {
+  final snap = s.snapshot();
+  s.setSleep(minutes);
+  HapticFeedback.mediumImpact();
+  undoToast(
+    context,
+    'Slept ${minutes ~/ 60} h${minutes % 60 == 0 ? '' : ' ${minutes % 60} min'}',
+    () => s.restore(snap),
+  );
+}
+
+void addGlass(BuildContext context, Store s) {
+  s.setWater(s.water + 1);
+  HapticFeedback.lightImpact();
+}
+
+/// Steps typed in by hand, or the way to connect Health.
+Future<void> enterSteps(
+  BuildContext context,
+  Store store,
+  Future<void> Function() refresh,
+) async {
+  final v = await askNumber(
+    context,
+    'Steps today',
+    initial: store.manualSteps?.toString(),
+    hint: 'From your step counter',
+    max: 100000,
+    side: Steps.supported
+        ? (
+            'Connect Health',
+            () async {
+              // Health Connect missing (Android 9–13): open its store page; otherwise ask for access
+              await Steps.available()
+                  ? await Steps.today(ask: true)
+                  : await Steps.installHealthConnect();
+              await refresh();
+            },
+          )
+        : null,
+  );
+  if (v != null) store.setManualSteps(v.round());
+}
+
+/// Today as one path from waking to sleep. On top, the single thing to do now, with what it needs
+/// to be done right there; under it the day's balance, then every step in the order it happens.
+class TodayScreen extends StatefulWidget {
+  const TodayScreen({
+    super.key,
+    required this.store,
+    required this.steps,
+    required this.onRefreshSteps,
+    this.onOpenPlan,
+    this.now,
+  });
   final Store store;
   final int? steps;
   final Future<void> Function() onRefreshSteps;
-
+  final VoidCallback? onOpenPlan;
+  final DateTime Function()? now; // tests set the clock
   @override
-  Widget build(BuildContext context) {
-    final t = Daur.of(context);
-    final s = store;
-    final next = s.nextMeal;
-    final stepTarget = stepTargetForDay(s.lap);
-    final walked = steps ?? s.manualSteps ?? 0;
-    final fastedLeft = meals.where((m) => s.fasted(m) && !s.done.containsKey(m.id)).length;
-
-    return Impact(
-      controller: _impact,
-      child: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      MenuButton(dot: s.drawerDot),
-                      Text('DAY ${s.lap}', style: t.x(22)),
-                      const SizedBox(width: 8),
-                      Text('of $laps', style: t.meta()),
-                      const Spacer(),
-                      // the flame opens the streak: calendar of full days, best run, medals
-                      InkWell(
-                        borderRadius: BorderRadius.circular(20),
-                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => StreakScreen(store: s))),
-                        child: StreakFlame(streak: s.streak),
-                      ),
-                      const SizedBox(width: 10),
-                      Text(niceDate(DateTime.now()), style: t.sec()),
-                    ],
-                  ),
-                  CoachCard(store: s),
-                  NoteCard(store: s),
-                  if (s.fastPlan != null || s.ramadan) FastBar(store: s),
-                  const SizedBox(height: 8),
-                  Track(
-                    impact: _impact,
-                    meters: s.legsDone * 100,
-                    // fasted meals move the runner but aren't meals: "1 of 3", not "2 of 4"
-                    count: s.legsDone - fastedLeft,
-                    of: 4 - fastedLeft,
-                    caption: s.legsDone == 4
-                        ? 'Done for today\n${thousands(s.kcal)} kcal · ${s.protein} g protein'
-                        : '${thousands(s.kcal)} of ${thousands(s.kcalGoal)} kcal\n${s.protein} of ${s.proteinText} g protein',
-                  ),
-                  if (s.kcal > 0)
-                    Center(
-                      child: Pop(
-                        trigger: s.kcal,
-                        amount: .12,
-                        child: _BurnPill(store: s),
-                      ),
-                    ),
-                  // the lap is run: Dau cheers (decoration; the caption already says it)
-                  if (s.legsDone == 4) const Center(child: Dau(mood: DauMood.cheer, size: 96)),
-                  const SizedBox(height: 8),
-                  // the day's legs slide in one after another when Today opens
-                  for (final (i, m) in meals.indexed)
-                    SlideIn(
-                      i: i,
-                      child: _Leg(store: s, meal: m, n: (i + 1) * 100, isNext: m == next),
-                    ),
-                  for (final (i, e) in s.extras.indexed)
-                    _Line(
-                      lead: IconDisc(foodIcon(e.name, e.cat), size: 36, rare: e.rare),
-                      title: e.qty == 1 ? e.name : '${qtyText(e.qty)} × ${e.name}',
-                      sub: 'Extra · ${e.totalKcal} kcal',
-                      right: '',
-                      action: IconButton(
-                        tooltip: 'Remove ${e.name}',
-                        icon: Icon(Icons.close_rounded, color: t.ink2),
-                        onPressed: () {
-                          final snap = s.snapshot();
-                          s.removeExtra(i);
-                          undoToast(context, '${e.name} removed', () => s.restore(snap));
-                        },
-                      ),
-                    ),
-                  InkWell(
-                    onTap: () => openMeal(context, s),
-                    child: _Line(
-                      lead: Icon(Icons.add_circle_outline, color: t.ink),
-                      title: 'Ate something extra?',
-                      sub: 'Tea with sugar, a singara…',
-                      right: '',
-                    ),
-                  ),
-                  // the junk count only when there is junk to count
-                  if (s.junkThisWeek > 0)
-                    Builder(
-                      builder: (_) {
-                        final (title, sub) = junkStatus(s);
-                        final over = s.junkThisWeek > s.junkAllowance;
-                        return _Line(
-                          lead: Icon(
-                            over ? Icons.warning_amber_rounded : Icons.fastfood_outlined,
-                            color: over ? t.ink : t.ink2,
-                          ),
-                          title: title,
-                          sub: sub,
-                          right: '',
-                        );
-                      },
-                    ),
-                  // over the day's target: how much is left to burn, and the plainest way to do it
-                  if (s.burnLeft > 0)
-                    InkWell(
-                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => BurnScreen(store: s))),
-                      child: _Line(
-                        lead: Icon(Icons.local_fire_department_rounded, color: t.accent),
-                        title: '${thousands(s.kcal - s.kcalGoal)} kcal over',
-                        sub:
-                            'Burn ${thousands(s.burnLeft)} more · ${hoursMinutes(s.minutesFor(s.burnLeft, burnWays.first.$4))} brisk walk',
-                        right: '',
-                      ),
-                    ),
-                  const SizedBox(height: 24),
-                  // water, walk, sleep: three tiles, each opens its screen; water adds a glass in one tap
-                  IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch, // three tiles, one height
-                      children: [
-                        Expanded(
-                          child: _Tile(
-                            icon: Icons.water_drop_outlined,
-                            label: 'Water',
-                            value: '${litres(s.water)} L',
-                            sub: 'of ${litres(s.waterGoal)} L',
-                            frac: s.water / s.waterGoal,
-                            back: Liquid(frac: s.water / s.waterGoal),
-                            onOpen: () =>
-                                Navigator.push(context, MaterialPageRoute(builder: (_) => WaterScreen(store: s))),
-                            action: s.water >= s.waterGoal
-                                ? null
-                                : () {
-                                    s.setWater(s.water + 1);
-                                    HapticFeedback.lightImpact();
-                                  },
-                            actionIcon: Icons.add,
-                            actionLabel: 'Add a glass',
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _Tile(
-                            icon: Icons.directions_walk_rounded,
-                            label: 'Walk',
-                            value: thousands(walked),
-                            sub: 'of ${thousands(stepTarget)}',
-                            frac: walked / stepTarget,
-                            back: Footprints(frac: walked / stepTarget, delay: const Duration(milliseconds: 400)),
-                            action: steps != null ? onRefreshSteps : () => _enterSteps(context),
-                            actionIcon: steps != null ? Icons.refresh_rounded : Icons.edit_rounded,
-                            actionLabel: steps != null ? 'Refresh steps' : 'Enter steps',
-                            onOpen: steps == null && !Steps.supported
-                                ? () => _enterSteps(context)
-                                : () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => WalkScreen(store: s, steps: steps, onRefresh: onRefreshSteps),
-                                    ),
-                                  ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _Tile(
-                            icon: Icons.bedtime_outlined,
-                            label: 'Sleep',
-                            value: s.sleepMin == null
-                                ? 'Add'
-                                : '${s.sleepMin! ~/ 60}h ${(s.sleepMin! % 60).toString().padLeft(2, '0')}',
-                            sub: 'of 7–8 h',
-                            frac: (s.sleepMin ?? 0) / 450,
-                            back: s.sleepMin == null ? null : const Zzz(at: Offset(44, 20)),
-                            action: () => _enterSleep(context),
-                            actionIcon: Icons.edit_rounded,
-                            actionLabel: 'Enter sleep',
-                            onOpen: () => _enterSleep(context),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-              child: next == null
-                  ? Cta(label: 'All meals logged · see you tomorrow', muted: true)
-                  : Cta(
-                      label: 'Log ${next.name.toLowerCase()}',
-                      trailing: '${s.mealKcal(next)} kcal',
-                      onTap: () {
-                        final snap = s.snapshot();
-                        s.logMeal(next);
-                        s.legsDone == 4 ? HapticFeedback.heavyImpact() : HapticFeedback.mediumImpact();
-                        undoToast(context, '${next.name} logged: ${s.chosen(next).name}', () => s.restore(snap));
-                      },
-                      onLongPress: () => openMeal(context, s, meal: next, n: (meals.indexOf(next) + 1) * 100),
-                    ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _enterSleep(BuildContext context) =>
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => SleepScreen(store: store)));
-
-  Future<void> _enterSteps(BuildContext context) async {
-    final v = await askNumber(
-      context,
-      'Steps today',
-      initial: store.manualSteps?.toString(),
-      hint: 'From your step counter',
-      side: Steps.supported
-          ? (
-              'Connect Health',
-              () async {
-                // Health Connect missing (Android 9–13): open its store page; otherwise ask for access
-                await Steps.available() ? await Steps.today(ask: true) : await Steps.installHealthConnect();
-                await onRefreshSteps();
-              },
-            )
-          : null,
-    );
-    if (v != null) store.setManualSteps(v.round());
-  }
+  State<TodayScreen> createState() => _TodayScreenState();
 }
 
-/// Under the track: yellow "72 to burn · 13 min walk" once over today's target, a quiet
-/// "1,398 kcal left today" before. Either way it opens Burn.
-class _BurnPill extends StatelessWidget {
-  const _BurnPill({required this.store});
-  final Store store;
+class _TodayScreenState extends State<TodayScreen> {
+  Timer?
+  _clock; // the step to do now changes with the hour, not only with a tap
 
   @override
-  Widget build(BuildContext context) {
-    final t = Daur.of(context), s = store, left = s.burnLeft;
-    // Gain: what's still to eat, in yellow from 18:00 when the day is running out
-    final over = s.gaining ? s.eatLeft > 0 && DateTime.now().hour >= 18 : left > 0;
-    final text = s.gaining
-        ? (s.eatLeft > 0 ? '${thousands(s.eatLeft)} kcal still to eat' : 'Today\'s target eaten')
-        : over
-        ? '${thousands(left)} to burn · ${hoursMinutes(s.minutesFor(left, burnWays.first.$4))} walk'
-        : '${thousands((s.kcalGoal - s.kcal).clamp(0, 1 << 30))} kcal left today';
-    return Semantics(
-      button: true,
-      label: '$text. Opens ${s.gaining ? 'Fuel' : 'Burn'}',
-      excludeSemantics: true,
-      child: Material(
-        color: over ? t.accent : t.infield,
-        shape: const StadiumBorder(),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => BurnScreen(store: s))),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 14, 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  over ? Icons.local_fire_department_rounded : Icons.local_fire_department_outlined,
-                  size: 18,
-                  color: over ? t.onAccent : t.ink,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  text,
-                  style: t.body(color: over ? t.onAccent : t.ink, weight: FontWeight.w700),
-                ),
-                const SizedBox(width: 2),
-                Icon(Icons.chevron_right_rounded, size: 18, color: over ? t.onAccent : t.ink2),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+  void initState() {
+    super.initState();
+    _clock = Timer.periodic(const Duration(minutes: 1), (_) {
+      widget.store.rollover(); // left open past midnight: a new day
+      if (mounted) setState(() {});
+    });
   }
-}
-
-class _Leg extends StatelessWidget {
-  const _Leg({required this.store, required this.meal, required this.n, required this.isNext});
-  final Store store;
-  final Meal meal;
-  final int n;
-  final bool isNext;
 
   @override
-  Widget build(BuildContext context) {
-    final t = Daur.of(context);
-    final eaten = store.done[meal.id];
-    final skipped = store.skipped.contains(meal.id);
-    final fasting = eaten == null && store.fasted(meal); // outside the eating window
-    final rare = store.mealRare(meal);
-    return InkWell(
-      onTap: () => openMeal(context, store, meal: meal, n: n),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 58),
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: n == 100 ? Colors.transparent : t.rule, width: .5)),
-        ),
-        child: Row(
-          children: [
-            // status, not a distance: ✓ eaten, – skipped, yellow ring = next
-            SizedBox(
-              width: 52,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Semantics(
-                  label: eaten != null
-                      ? 'eaten'
-                      : fasting
-                      ? 'fasting'
-                      : skipped
-                      ? 'skipped'
-                      : isNext
-                      ? 'next'
-                      : 'not logged yet',
-                  // logging a meal stamps its tick down
-                  child: Stamp(
-                    on: eaten != null || skipped,
-                    child: Container(
-                      width: 30,
-                      height: 30,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: eaten != null ? t.ink : null,
-                        border: Border.all(
-                          color: eaten != null
-                              ? t.ink
-                              : isNext
-                              ? t.accent
-                              : t.lane,
-                          width: isNext ? 2.5 : 1.5,
-                        ),
-                      ),
-                      child: eaten != null
-                          ? Icon(Icons.check_rounded, size: 18, color: t.ground)
-                          : fasting
-                          ? Icon(Icons.hourglass_bottom_rounded, size: 16, color: t.ink2)
-                          : skipped
-                          ? Icon(Icons.remove_rounded, size: 18, color: t.ink2)
-                          : null,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(mealIcon(meal.id), size: 18, color: skipped ? t.ink2 : t.ink),
-                      const SizedBox(width: 6),
-                      Text(meal.name, style: t.body(color: skipped ? t.ink2 : t.ink)),
-                    ],
-                  ),
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          fasting ? 'Fasting' : store.mealLabel(meal),
-                          style: t.meta(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      if (rare) ...[
-                        const SizedBox(width: 6),
-                        Tooltip(
-                          message: 'Junk food',
-                          child: Icon(Icons.local_fire_department_rounded, size: 16, color: t.ink),
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Row(
-                  children: [
-                    if (isNext) ...[CircleAvatar(radius: 4, backgroundColor: t.accent), const SizedBox(width: 6)],
-                    Text(eaten ?? (skipped || fasting ? '—' : meal.window), style: t.sec(t.ink)),
-                  ],
-                ),
-                if (!skipped && !fasting) Text('${store.mealKcal(meal)} kcal', style: t.meta()),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
+  void dispose() {
+    _clock?.cancel();
+    super.dispose();
   }
-}
 
-class _Line extends StatelessWidget {
-  const _Line({required this.lead, required this.title, required this.sub, required this.right, this.action});
-  final Widget lead;
-  final String title, sub, right;
-  final Widget? action;
+  void _open(Widget page) =>
+      Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+
+  /// What tapping a step on the path opens.
+  void _openStep(DayStep x) {
+    final s = widget.store;
+    if (x.meal != null) {
+      openMeal(context, s, meal: x.meal, n: (meals.indexOf(x.meal!) + 1) * 100);
+      return;
+    }
+    switch (x.id) {
+      case 'sleep':
+        _open(SleepScreen(store: s));
+      case 'weigh':
+        ProgressScreen.logWeight(context, s);
+      case 'gym':
+        openSession(context, s);
+      case 'burn':
+        _openBurn();
+      case 'walk':
+        _openWalk();
+    }
+  }
+
+  void _openBurn() => _open(BurnScreen(store: widget.store, onWalk: _openWalk));
+
+  void _openWalk() {
+    final s = widget.store;
+    widget.steps == null && !Steps.supported
+        ? enterSteps(context, s, widget.onRefreshSteps)
+        : _open(
+            WalkScreen(
+              store: s,
+              steps: widget.steps,
+              onRefresh: widget.onRefreshSteps,
+            ),
+          );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final t = Daur.of(context);
-    return Container(
-      constraints: const BoxConstraints(minHeight: 52),
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: t.rule, width: .5)),
-      ),
-      child: Row(
+    final t = Daur.of(context), s = widget.store;
+    final now = widget.now?.call() ?? DateTime.now();
+    final day = dayPlan(s, now, steps: widget.steps);
+    final step = nowStep(day, now);
+    final done = day.where((x) => x.state == DayState.done).length;
+    final counted = day.where((x) => x.state != DayState.passed).length;
+    return SafeArea(
+      bottom: false,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          8,
+          16,
+          24 + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
-          SizedBox(
-            width: 52,
-            child: Align(alignment: Alignment.centerLeft, child: lead),
+          Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(Daur.rInner),
+                  onTap: widget.onOpenPlan,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 4,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Day ${s.lap}', style: t.title()),
+                        Text(
+                          '${niceDate(now)} · week ${s.cutWeek} of ${laps ~/ 7}',
+                          style: t.meta(),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              // the flame opens the streak: calendar of full days, best run, medals
+              InkWell(
+                borderRadius: BorderRadius.circular(99),
+                onTap: () => _open(StreakScreen(store: s)),
+                child: StreakFlame(streak: s.streak),
+              ),
+            ],
           ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(title, style: t.body(weight: FontWeight.w500)),
-                Text(sub, style: t.meta()),
-              ],
+          const SizedBox(height: 12),
+          Confetti(
+            burst: s.legsDone == 4,
+            // a finished step is stamped and thrown off; the next one is under it
+            child: CardThrow(
+              id: step?.id ?? 'closed',
+              exit: (id) =>
+                  switch (day.where((x) => x.id == id).firstOrNull?.state) {
+                    DayState.done => CardExit.done,
+                    DayState.passed => CardExit.skipped,
+                    _ => CardExit.back,
+                  },
+              child: step == null
+                  ? _Closed(store: s)
+                  : _NowCard(
+                      store: s,
+                      step: step,
+                      now: now,
+                      steps: widget.steps,
+                      onOpen: () => _openStep(step),
+                      onWalk: _openWalk,
+                      onSteps: () =>
+                          enterSteps(context, s, widget.onRefreshSteps),
+                    ),
             ),
           ),
-          Text(right, style: t.meta()),
-          ?action,
+          const SizedBox(height: 10),
+          _Balance(store: s, onFood: _openBurn),
+          CoachCard(store: s),
+          NoteCard(store: s),
+          if (s.fastPlan != null || s.ramadan) FastBar(store: s),
+          SectionHead('Your day', side: '$done of $counted done'),
+          for (final (i, x) in day.indexed)
+            _PathRow(
+              store: s,
+              step: x,
+              current: x.id == step?.id,
+              first: i == 0,
+              before: i > 0 && day[i - 1].state == DayState.done,
+              last: i == day.length - 1,
+              steps: widget.steps,
+              onTap: () => _openStep(x),
+            ),
+          const SizedBox(height: 6),
+          for (final (i, e) in s.extras.indexed)
+            _Line(
+              lead: IconDisc(foodIcon(e.name, e.cat), size: 40, rare: e.rare),
+              title: e.qty == 1 ? e.name : '${qtyText(e.qty)} × ${e.name}',
+              sub: 'Extra · ${e.totalKcal} kcal',
+              action: IconButton(
+                tooltip: 'Remove ${e.name}',
+                icon: Icon(Icons.close_rounded, color: t.ink2),
+                onPressed: () {
+                  final snap = s.snapshot();
+                  s.removeExtra(i);
+                  undoToast(
+                    context,
+                    '${e.name} removed',
+                    () => s.restore(snap),
+                  );
+                },
+              ),
+            ),
+          // the junk count only when there is junk to count
+          if (s.junkThisWeek > 0)
+            Builder(
+              builder: (_) {
+                final (title, sub) = junkStatus(s);
+                final over = s.junkThisWeek > s.junkAllowance;
+                return _Line(
+                  lead: IconDisc(
+                    over
+                        ? Icons.warning_amber_rounded
+                        : Icons.fastfood_outlined,
+                    size: 40,
+                    color: over ? t.alert : t.ink2,
+                  ),
+                  title: title,
+                  sub: sub,
+                );
+              },
+            ),
+          if (!s.gymDayToday && !s.gymToday)
+            Center(
+              child: TextButton(
+                onPressed: () => openSession(context, s),
+                child: Text(
+                  'No gym today · train anyway',
+                  style: t.sec(t.accent).copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
         ],
       ),
     );
   }
 }
 
-/// Water, Walk or Sleep at a glance. All three are built the same, so they line up: label, value,
-/// the target, and a bar with the tile's one-tap action beside it (+ glass, refresh, edit).
-class _Tile extends StatelessWidget {
-  const _Tile({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.sub,
-    required this.frac,
+/// The one thing to do now, on solid green, with everything it takes to do it: a meal shows what is
+/// on the plate and its other choices, sleep is three taps wide, the gym lists the session.
+class _NowCard extends StatelessWidget {
+  const _NowCard({
+    required this.store,
+    required this.step,
+    required this.now,
+    required this.steps,
     required this.onOpen,
-    required this.action,
-    required this.actionIcon,
-    required this.actionLabel,
-    this.back,
+    required this.onWalk,
+    required this.onSteps,
   });
-  final Widget? back; // alive behind the numbers: water sloshing, footprints, z's
-  final IconData icon, actionIcon;
-  final String label, value, sub, actionLabel;
-  final double frac;
-  final VoidCallback onOpen;
-  final VoidCallback? action; // null = done for today (the button dims)
+  final Store store;
+  final DayStep step;
+  final DateTime now;
+  final int? steps;
+  final VoidCallback onOpen, onWalk, onSteps;
+
+  /// "Now", "Next · 13:00", or "Earlier · 08:00" for a meal whose time has gone.
+  String get _when {
+    if (step.state == DayState.later) return 'Next · ${step.time}';
+    final t = now.hour * 60 + now.minute;
+    if (step.end != null && t > step.end! && step.end! > step.at) {
+      return 'Earlier · ${step.time}';
+    }
+    return step.meal == null
+        ? 'Now'
+        : 'Now · until ${step.meal!.window.split('–').last}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Daur.of(context), s = store, m = step.meal;
+    final quiet = t.onAccent.withValues(alpha: .8);
+    final late = step.state == DayState.due && _when.startsWith('Earlier');
+    final List<Widget> body;
+    final String title;
+    switch (step.id) {
+      case 'sleep':
+        title = 'How long did you sleep?';
+        body = [
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              for (final h in const [6, 7, 8]) ...[
+                Expanded(
+                  child: _OnGreen(
+                    label: '$h h',
+                    onTap: () => logSleep(context, s, h * 60),
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
+              Expanded(
+                child: _OnGreen(
+                  label: 'Other',
+                  quiet: true,
+                  onTap: () async {
+                    final m = await askSleep(context);
+                    if (m != null && context.mounted) logSleep(context, s, m);
+                  },
+                ),
+              ),
+            ],
+          ),
+        ];
+      case 'weigh':
+        title = 'Weigh in';
+        body = [
+          Text(
+            s.latestKg == null
+                ? 'After the bathroom, before breakfast'
+                : 'Last ${s.latestKg!.toStringAsFixed(1)} kg · before breakfast',
+            style: t.body(color: quiet, weight: FontWeight.w500),
+          ),
+          const SizedBox(height: 16),
+          _OnGreen(label: 'Enter weight', wide: true, onTap: onOpen),
+        ];
+      case 'gym':
+        final list = s.dayExercises;
+        final sets = s.setsDoneOn(list);
+        title = '${s.gymDay} day';
+        body = [
+          Text(
+            list.join(' · '),
+            style: t.body(color: quiet, weight: FontWeight.w500),
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 16),
+          _OnGreen(
+            wide: true,
+            label: sets == 0 ? 'Start session' : 'Continue session',
+            trailing: sets == 0
+                ? '${s.setsPlannedOn(list)} sets'
+                : '$sets of ${s.setsPlannedOn(list)}',
+            onTap: onOpen,
+          ),
+        ];
+      case 'burn':
+        title = step.title;
+        body = [
+          _BurnBody(
+            store: s,
+            steps: steps,
+            onAll: onOpen,
+            onWalk: onWalk,
+            onSteps: onSteps,
+          ),
+        ];
+      case 'walk':
+        final walked = steps ?? s.stepsToday;
+        final togo = (s.stepTargetOn(s.today) - walked).clamp(0, 1 << 30);
+        title = '${thousands(togo)} steps to go';
+        body = [
+          Text(
+            togo <= 105 * 59
+                ? 'About ${(togo / 105).ceil()} min of walking'
+                : 'About ${hoursMinutes((togo / 105).ceil())} of walking',
+            style: t.body(color: quiet, weight: FontWeight.w500),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              if (steps == null) ...[
+                Expanded(
+                  child: _OnGreen(label: 'Enter steps', onTap: onSteps),
+                ),
+                const SizedBox(width: 8),
+              ],
+              Expanded(
+                child: _OnGreen(
+                  label: 'See the walk',
+                  quiet: steps == null,
+                  onTap: onOpen,
+                ),
+              ),
+            ],
+          ),
+        ];
+      default:
+        final opt = s.chosen(m!);
+        title = late
+            ? 'Did you have ${m.id == 'm3' ? 'a ' : ''}${m.name.toLowerCase()}?'
+            : m.name;
+        body = [
+          Text(
+            opt.items.join(', '),
+            style: t.body(color: quiet, weight: FontWeight.w500),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '${s.optKcal(m, opt)} kcal · ${s.optProtein(m, opt)} g protein',
+            style: t.body(color: t.onAccent),
+          ),
+          const SizedBox(height: 14),
+          if (m.options.length > 1) ...[
+            _Choices(store: s, meal: m),
+            const SizedBox(height: 14),
+          ],
+          Row(
+            children: [
+              Expanded(
+                child: _OnGreen(
+                  label: 'Ate this',
+                  onTap: () => logPlanned(context, s, m),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _OnGreen(
+                  label: 'Something else',
+                  quiet: true,
+                  onTap: () => openMeal(
+                    context,
+                    s,
+                    meal: m,
+                    n: (meals.indexOf(m) + 1) * 100,
+                    other: true,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ];
+    }
+    return Panel(
+      tint: t.accent,
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(step.icon, size: 18, color: t.onAccent),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  _when,
+                  style: t
+                      .sec(t.onAccent)
+                      .copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+              TextButton(
+                onPressed: () => _letGo(context, s, step),
+                style: TextButton.styleFrom(
+                  foregroundColor: t.onAccent,
+                  minimumSize: const Size(48, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                child: Text(
+                  step.id == 'burn'
+                      ? 'Let it go'
+                      : step.id != 'gym'
+                      ? 'Skip'
+                      : s.gymToday
+                      ? 'End here'
+                      : 'Not today',
+                  style: t.sec(t.onAccent),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            title,
+            style: t.x(30, weight: FontWeight.w800, color: t.onAccent),
+          ),
+          const SizedBox(height: 8),
+          ...body,
+        ],
+      ),
+    );
+  }
+}
+
+/// A button on the green card: light and solid, or ([quiet]) an outline.
+class _OnGreen extends StatelessWidget {
+  const _OnGreen({
+    required this.label,
+    required this.onTap,
+    this.trailing,
+    this.quiet = false,
+    this.wide = false,
+  });
+  final bool wide; // alone on its line
+  final String label;
+  final String? trailing;
+  final VoidCallback onTap;
+  final bool quiet;
 
   @override
   Widget build(BuildContext context) {
     final t = Daur.of(context);
-    return Material(
-      color: t.infield,
-      borderRadius: BorderRadius.circular(18),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onOpen,
-        child: Stack(
+    final fg = quiet ? t.onAccent : t.accent;
+    final style = t.body(color: fg, weight: FontWeight.w700);
+    return Press(
+      child: FilledButton(
+        onPressed: onTap,
+        style: FilledButton.styleFrom(
+          backgroundColor: quiet ? Colors.transparent : t.onAccent,
+          foregroundColor: fg,
+          side: quiet
+              ? BorderSide(color: t.onAccent.withValues(alpha: .5))
+              : null,
+          minimumSize: Size(wide ? double.infinity : 0, 52),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          shape: const StadiumBorder(),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            children: [
+              Text(label, style: style),
+              if (trailing != null) ...[
+                const SizedBox(width: 10),
+                Text(
+                  trailing!,
+                  style: style.copyWith(fontWeight: FontWeight.w500),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Over the target: what to do about it. Every way with the time it takes at this weight, one
+/// button to go and do it (or say it's done), and all of them on the Burn page.
+class _BurnBody extends StatefulWidget {
+  const _BurnBody({
+    required this.store,
+    required this.steps,
+    required this.onAll,
+    required this.onWalk,
+    required this.onSteps,
+  });
+  final Store store;
+  final int? steps;
+  final VoidCallback onAll, onWalk, onSteps;
+  @override
+  State<_BurnBody> createState() => _BurnBodyState();
+}
+
+class _BurnBodyState extends State<_BurnBody> {
+  int _i = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Daur.of(context), s = widget.store, ask = s.burnAsk;
+    final way = burnWays[_i], over = s.kcal - s.kcalGoal;
+    final quiet = t.onAccent.withValues(alpha: .8);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          [
+            s.movedKcal < 20
+                ? 'You\'re ${thousands(over)} over.'
+                : 'You\'re ${thousands(over)} over and have moved ${thousands(s.movedKcal)} off.',
+            s.burnLeft > ask
+                ? 'This much is plenty for one day.'
+                : 'Any one of these does it.',
+          ].join(' '),
+          style: t.body(color: quiet, weight: FontWeight.w500),
+        ),
+        const SizedBox(height: 14),
+        _Pills(
+          labels: [
+            for (final (_, name, _, met) in burnWays)
+              '${name.split(',').first} ${hoursMinutes(s.minutesFor(ask, met))}',
+          ],
+          picked: _i,
+          onPick: (i) => setState(() => _i = i),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          _i == 0
+              ? 'About ${thousands(walkSteps(s.minutesFor(ask, way.$4)))} steps, brisk'
+              : way.$3[0].toUpperCase() + way.$3.substring(1),
+          style: t.body(color: t.onAccent),
+        ),
+        const SizedBox(height: 14),
+        Row(
           children: [
-            if (back != null) Positioned.fill(child: back!),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 8, 10),
+            Expanded(
+              child: _OnGreen(
+                label: switch (_i) {
+                  0 => widget.steps == null ? 'Enter steps' : 'See the walk',
+                  1 => 'Start treadmill',
+                  _ => 'I did it',
+                },
+                onTap: () => startWay(
+                  context,
+                  s,
+                  way,
+                  onWalk: widget.steps == null ? widget.onSteps : widget.onWalk,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _OnGreen(
+                label: 'Details',
+                quiet: true,
+                onTap: widget.onAll,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// The meal's planned options side by side: tap one and the plate above changes.
+class _Choices extends StatelessWidget {
+  const _Choices({required this.store, required this.meal});
+  final Store store;
+  final Meal meal;
+
+  @override
+  Widget build(BuildContext context) => _Pills(
+    labels: [for (final o in meal.options) o.name],
+    picked: meal.options.indexOf(store.chosen(meal)),
+    onPick: (i) => store.choose(meal, i),
+  );
+}
+
+/// Choices side by side on the green card, one of them picked.
+class _Pills extends StatelessWidget {
+  const _Pills({
+    required this.labels,
+    required this.picked,
+    required this.onPick,
+  });
+  final List<String> labels;
+  final int picked;
+  final ValueChanged<int> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Daur.of(context);
+    return SizedBox(
+      height: 44,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: labels.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, i) {
+          final on = i == picked;
+          return Semantics(
+            selected: on,
+            button: true,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(99),
+              onTap: () {
+                onPick(i);
+                HapticFeedback.selectionClick();
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                decoration: BoxDecoration(
+                  color: t.onAccent.withValues(alpha: on ? .24 : .08),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Row(
+                  children: [
+                    if (on) ...[
+                      Icon(Icons.check_rounded, size: 16, color: t.onAccent),
+                      const SizedBox(width: 6),
+                    ],
+                    Text(
+                      labels[i],
+                      style: t
+                          .sec(t.onAccent)
+                          .copyWith(
+                            fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+                          ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Every step done or let go: Dau cheers and the day is summed up in one line.
+class _Closed extends StatelessWidget {
+  const _Closed({required this.store});
+  final Store store;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Daur.of(context), s = store;
+    final left = s.kcalGoal - s.kcal;
+    final over = left < 0 && !s.gaining && s.burnLeft > 0;
+    return Panel(
+      padding: const EdgeInsets.fromLTRB(14, 18, 14, 20),
+      child: Column(
+        children: [
+          PopOut(
+            center: const Dau(mood: DauMood.cheer, size: 128),
+            items: [
+              (
+                Icons.local_fire_department_outlined,
+                over
+                    ? '${thousands(-left)} kcal over'
+                    : '${thousands(s.kcal)} kcal',
+              ),
+              (Icons.egg_alt_outlined, '${s.protein} g protein'),
+              (Icons.water_drop_outlined, '${litres(s.water)} L'),
+              if (s.sleepMin != null)
+                (
+                  Icons.bedtime_outlined,
+                  '${(s.sleepMin! / 60).toStringAsFixed(1)} h',
+                ),
+              if (s.gymToday) (Icons.fitness_center_rounded, 'Trained'),
+              if (s.weighedToday)
+                (
+                  Icons.monitor_weight_outlined,
+                  '${s.latestKg!.toStringAsFixed(1)} kg',
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Text(
+            'Day ${s.lap} is done',
+            style: t.x(26, weight: FontWeight.w800),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Always in reach whatever the step: food left today, and water with its glass.
+class _Balance extends StatelessWidget {
+  const _Balance({required this.store, required this.onFood});
+  final Store store;
+  final VoidCallback onFood;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Daur.of(context), s = store;
+    final left = s.kcalGoal - s.kcal;
+    final over = left < 0 && !s.gaining;
+    final settled = s.overToday && s.burnAsk == 0; // moved enough of it off
+    final full = s.water >= s.waterGoal;
+    Widget label(IconData i, String l) => Row(
+      children: [
+        Icon(i, size: 18, color: t.accent),
+        const SizedBox(width: 6),
+        Text(l, style: t.sec(t.ink).copyWith(fontWeight: FontWeight.w600)),
+      ],
+    );
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Panel(
+              semantics: 'Opens ${s.gaining ? 'Fuel' : 'Burn'}',
+              onTap: onFood,
+              padding: const EdgeInsets.all(14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Icon(icon, size: 18, color: t.ink),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(label, style: t.sec(t.ink), overflow: TextOverflow.ellipsis),
-                      ),
-                    ],
-                  ),
+                  label(Icons.local_fire_department_outlined, 'Food'),
                   const SizedBox(height: 8),
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
-                    child: Text(value, style: t.x(22)),
-                  ),
-                  Text(sub, style: t.meta(), maxLines: 1, overflow: TextOverflow.ellipsis),
-                  const Spacer(),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(3),
-                          child: LinearProgressIndicator(
-                            value: frac.clamp(0, 1).toDouble(),
-                            minHeight: 6,
-                            color: frac >= 1 ? t.accent : t.ink,
-                            backgroundColor: t.lane.withValues(alpha: .35),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Odometer(
+                          text: thousands(left.abs()),
+                          style: t.x(
+                            26,
+                            weight: FontWeight.w800,
+                            color: over && !settled ? t.alert : t.ink,
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 6),
-                      IconButton.filled(
-                        onPressed: action,
-                        tooltip: actionLabel,
-                        icon: Icon(actionIcon, size: 16, color: action == null ? t.ink2 : t.onAccent),
-                        style: IconButton.styleFrom(
-                          backgroundColor: t.accent,
-                          disabledBackgroundColor: t.lane.withValues(alpha: .25),
-                          minimumSize: const Size(32, 32),
-                          fixedSize: const Size(32, 32),
-                          padding: EdgeInsets.zero,
+                        const SizedBox(width: 5),
+                        Text(over ? 'kcal over' : 'kcal left', style: t.sec()),
+                      ],
+                    ),
+                  ),
+                  Text(
+                    settled
+                        ? '${thousands(s.movedKcal)} moved off'
+                        : 'Protein ${s.protein} of ${s.proteinRange.$1} g',
+                    style: t.meta(settled ? t.accent : null),
+                  ),
+                  const Spacer(),
+                  const SizedBox(height: 10),
+                  Meter(frac: s.kcal / s.kcalGoal),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Panel(
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => WaterScreen(store: s)),
+              ),
+              padding: EdgeInsets.zero,
+              child: Stack(
+                children: [
+                  Positioned.fill(child: Liquid(frac: s.water / s.waterGoal)),
+                  Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        label(Icons.water_drop_outlined, 'Water'),
+                        const SizedBox(height: 8),
+                        Odometer(
+                          text: '${litres(s.water)} L',
+                          style: t.x(26, weight: FontWeight.w800),
                         ),
-                      ),
-                    ],
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'of ${litres(s.waterGoal)} L',
+                                style: t.meta(),
+                              ),
+                            ),
+                            full
+                                ? const _Tick(on: true)
+                                : RoundAction(
+                                    icon: Icons.add_rounded,
+                                    label: 'Add a glass',
+                                    onTap: () => addGlass(context, s),
+                                  ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One step on the path: its mark on the line, when, what, and how it went.
+class _PathRow extends StatelessWidget {
+  const _PathRow({
+    required this.store,
+    required this.step,
+    required this.current,
+    required this.first,
+    required this.before,
+    required this.last,
+    required this.steps,
+    required this.onTap,
+  });
+  final Store store;
+  final DayStep step;
+  final bool current, first, last;
+  final bool before; // the step above is done: the line reaches down from it
+  final int? steps;
+  final VoidCallback onTap;
+
+  String get _sub {
+    final s = store, m = step.meal;
+    if (m != null) {
+      if (step.state == DayState.passed) {
+        return s.skipped.contains(m.id) ? 'Skipped' : 'Fasting';
+      }
+      return '${s.mealLabel(m)} · ${s.mealKcal(m)} kcal';
+    }
+    if (step.state == DayState.passed && step.id != 'gym') {
+      return step.id == 'burn' ? 'Let go' : 'Skipped';
+    }
+    switch (step.id) {
+      case 'sleep':
+        final min = s.sleepMin;
+        return min == null
+            ? 'Aim for 7–8 hours'
+            : '${min ~/ 60} h ${(min % 60).toString().padLeft(2, '0')} min';
+      case 'weigh':
+        return s.weighedToday
+            ? '${s.latestKg!.toStringAsFixed(1)} kg'
+            : 'Before breakfast';
+      case 'gym':
+        final list = s.dayExercises, n = s.setsDoneOn(list);
+        return step.state == DayState.passed
+            ? 'Resting today'
+            : n > 0
+            ? '$n of ${s.setsPlannedOn(list)} sets'
+            : '${list.length} exercises';
+      case 'burn':
+        return step.state == DayState.done
+            ? '${thousands(s.movedKcal)} kcal moved today'
+            : '${hoursMinutes(s.minutesFor(s.burnAsk, burnWays.first.$4))} of walking, or another way';
+      default:
+        return '${thousands(steps ?? s.stepsToday)} of ${thousands(s.stepTargetOn(s.today))} steps';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Daur.of(context), s = store, m = step.meal;
+    final done = step.state == DayState.done;
+    final off = step.state == DayState.passed;
+    Color line(bool on) => on ? t.accent : t.faint;
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 40,
+            child: Column(
+              children: [
+                Container(
+                  width: 3,
+                  height: 14,
+                  color: first ? null : line(before),
+                ),
+                Stamp(
+                  on: done,
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    margin: const EdgeInsets.symmetric(vertical: 2),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: done
+                          ? t.accent
+                          : off
+                          ? t.faint
+                          : t.accentSoft,
+                      border: current
+                          ? Border.all(color: t.accent, width: 2.5)
+                          : null,
+                    ),
+                    child: Icon(
+                      done
+                          ? Icons.check_rounded
+                          : off
+                          ? Icons.remove_rounded
+                          : step.icon,
+                      size: 19,
+                      color: done
+                          ? t.onAccent
+                          : off
+                          ? t.ink2
+                          : t.accent,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Container(width: 3, color: last ? null : line(done)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(Daur.rInner),
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(6, 10, 4, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  step.title,
+                                  style: t.body(color: off ? t.ink2 : t.ink),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                done && m != null
+                                    ? s.done[m.id]!
+                                    : current
+                                    ? step.state == DayState.due
+                                          ? 'Now'
+                                          : 'Next · ${step.time}'
+                                    : step.time,
+                                style: t.meta(current ? t.accent : null),
+                              ),
+                            ],
+                          ),
+                          Text(
+                            _sub,
+                            style: t.sec(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (off)
+                      TextButton(
+                        onPressed: () => m == null
+                            ? s.pass(step.id, on: false)
+                            : s.skipped.contains(m.id)
+                            ? s.unlogMeal(m)
+                            : onTap(),
+                        child: Text(
+                          m != null && !s.skipped.contains(m.id)
+                              ? 'Open'
+                              : 'Undo',
+                          style: t.sec(t.accent),
+                        ),
+                      )
+                    else if (!done && m != null)
+                      RoundAction(
+                        icon: Icons.add_rounded,
+                        label: 'Log ${m.name.toLowerCase()}',
+                        onTap: () => logPlanned(context, s, m),
+                      )
+                    else
+                      Icon(Icons.chevron_right_rounded, color: t.outline),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A tick that springs in.
+class _Tick extends StatelessWidget {
+  const _Tick({required this.on});
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Daur.of(context);
+    return SizedBox.square(
+      dimension: 44,
+      child: Center(
+        child: SpringValue(
+          value: on ? 1 : 0,
+          spring: Springs.bouncy,
+          builder: (context, v) => Transform.scale(
+            scale: v.clamp(0, 1.3),
+            child: CircleAvatar(
+              radius: 15,
+              backgroundColor: t.accent,
+              child: Icon(Icons.check_rounded, size: 18, color: t.onAccent),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A smaller row under the path: an extra, or the junk count.
+class _Line extends StatelessWidget {
+  const _Line({
+    required this.lead,
+    required this.title,
+    required this.sub,
+    this.action,
+  });
+  final Widget lead;
+  final String title, sub;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Daur.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Panel(
+        padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+        child: Row(
+          children: [
+            SizedBox(width: 46, child: Center(child: lead)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(title, style: t.body()),
+                  Text(sub, style: t.sec()),
+                ],
+              ),
+            ),
+            ?action,
           ],
         ),
       ),
@@ -628,6 +1292,7 @@ class _Tile extends StatelessWidget {
   }
 }
 
+/// The main button of a screen or sheet: a green pill, with an optional figure on the right.
 class Cta extends StatelessWidget {
   const Cta({
     super.key,
@@ -646,29 +1311,48 @@ class Cta extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Daur.of(context);
-    final bg = muted ? (onDark ? t.ink.withValues(alpha: .14) : t.sheetRule) : t.accent;
-    final fg = muted ? (onDark ? t.ink : t.sheetInk) : t.onAccent;
-    return SizedBox(
-      height: 54,
-      width: double.infinity,
-      child: FilledButton(
-        onPressed: onTap,
-        onLongPress: onLongPress,
-        style: FilledButton.styleFrom(
-          backgroundColor: bg,
-          foregroundColor: fg,
-          disabledBackgroundColor: bg,
-          disabledForegroundColor: fg,
-          shape: const StadiumBorder(),
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(label, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-            ),
-            if (trailing != null) Text(trailing!, style: const TextStyle(fontSize: 17)),
-          ],
+    final bg = muted ? t.faint : t.accent;
+    final fg = muted ? t.ink2 : t.onAccent;
+    return Press(
+      enabled: onTap != null,
+      child: SizedBox(
+        height: 56,
+        width: double.infinity,
+        child: FilledButton(
+          onPressed: onTap,
+          onLongPress: onLongPress,
+          style: FilledButton.styleFrom(
+            backgroundColor: bg,
+            foregroundColor: fg,
+            disabledBackgroundColor: bg,
+            disabledForegroundColor: fg,
+            shape: const StadiumBorder(),
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+              if (trailing != null) ...[
+                const SizedBox(width: 8),
+                RowEnd(
+                  child: Text(trailing!, style: const TextStyle(fontSize: 17)),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );

@@ -6,23 +6,26 @@ import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.text.TextPaint
 import android.text.TextUtils
-import com.siraj.daur.TrackArt.INK
-import com.siraj.daur.TrackArt.INK2
-import com.siraj.daur.TrackArt.RUNNER
 
 /**
  * Each widget's face drawn as one image, at the widget's real size, to the same design as the
- * iPhone widgets (ios/DaurWidget/DaurWidget.swift). Launchers ignore an app's own fonts in widget
- * layouts, so drawn text is the only way to get Daur's heavy display numerals on Android; the
- * buttons (+, Log) stay real views on top. Coordinates are in dp; the canvas is scaled to pixels.
+ * iPhone widgets (ios/DaurWidget/DaurWidget.swift): the app's white card, one green, a ring for the
+ * day. Launchers ignore an app's own fonts in widget layouts, so drawn text is the only way to get
+ * Figtree on Android; the buttons (+, Log) stay real views on top. Coordinates are in dp; the canvas
+ * is scaled to pixels. Colours are lib/theme.dart's, by day and by night.
  */
 object WidgetFace {
-    private const val ON_RUNNER = 0xFF3A1208.toInt()
     private const val PAD = 16f
+
+    /** lib/theme.dart's light and dark tokens. The card itself is the view behind (daur_widget_bg). */
+    private class Pal(val ink: Int, val ink2: Int, val faint: Int, val accent: Int, val onAccent: Int, val soft: Int, val alert: Int)
+    private val DAY = Pal(0xFF16211B.toInt(), 0xFF5B6861.toInt(), 0xFFE3E9E4.toInt(), 0xFF1B7A4B.toInt(), 0xFFFFFFFF.toInt(), 0xFFE2F2E8.toInt(), 0xFFB4472E.toInt())
+    private val NIGHT = Pal(0xFFEDF3EF.toInt(), 0xFFA0ADA5.toInt(), 0xFF2B352F.toInt(), 0xFF5ED199.toInt(), 0xFF05281A.toInt(), 0xFF1D3A2B.toInt(), 0xFFF09B82.toInt())
 
     /** The widget's size in dp (portrait: min width × max height), or [def] before the launcher says. */
     fun sizeDp(manager: AppWidgetManager, id: Int, def: Pair<Float, Float>): Pair<Float, Float> {
@@ -32,204 +35,219 @@ object WidgetFace {
         return if (w > 0 && h > 0) w.toFloat() to h.toFloat() else def
     }
 
-    private class Face(val ctx: Context, val w: Float, val h: Float, density: Float = ctx.resources.displayMetrics.density) {
-        val bmp: Bitmap = Bitmap.createBitmap((w * density).toInt().coerceAtLeast(1), (h * density).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp).apply { scale(density, density) }
-        val x: Typeface = runCatching { ctx.resources.getFont(R.font.unbounded_black) }.getOrDefault(Typeface.DEFAULT_BOLD)
-        val medium: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        val bold: Typeface = Typeface.create("sans-serif", Typeface.BOLD)
+    private class Face(ctx: Context, val w: Float, val h: Float, night: Boolean) {
+        val p = if (night) NIGHT else DAY
+        private val px = ctx.resources.displayMetrics.density
+        val bmp: Bitmap = Bitmap.createBitmap((w * px).toInt().coerceAtLeast(1), (h * px).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp).apply { scale(px, px) }
+        private fun font(ctx: Context, id: Int) = runCatching { ctx.resources.getFont(id) }.getOrDefault(Typeface.DEFAULT_BOLD)
+        val heavy: Typeface = font(ctx, R.font.figtree_800)
+        val bold: Typeface = font(ctx, R.font.figtree_700)
+        val medium: Typeface = font(ctx, R.font.figtree_500)
 
-        fun paint(face: Typeface, size: Float, color: Int, spacing: Float = 0f) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = face; textSize = size; this.color = color; letterSpacing = spacing
+        fun paint(face: Typeface, size: Float, color: Int) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = face; textSize = size; this.color = color
+            letterSpacing = if (size >= 18f) -.022f else 0f
+            fontFeatureSettings = "tnum"
         }
 
         /** Text with its top at [top]; shrinks to fit [maxW] (down to 70%), then ellipsizes. Returns its bottom. */
-        fun text(s: String, left: Float, top: Float, p: TextPaint, maxW: Float = w - left - PAD, right: Boolean = false): Float {
+        fun text(s: String, left: Float, top: Float, p: TextPaint, maxW: Float = w - left - PAD, align: Paint.Align = Paint.Align.LEFT): Float {
             val min = p.textSize * .7f
             while (p.measureText(s) > maxW && p.textSize > min) p.textSize -= .5f
             val t = TextUtils.ellipsize(s, p, maxW, TextUtils.TruncateAt.END).toString()
             val fm = p.fontMetrics
-            val xPos = if (right) left - p.measureText(t) else left
-            c.drawText(t, xPos, top - fm.ascent, p)
+            p.textAlign = align
+            c.drawText(t, left, top - fm.ascent, p)
             return top - fm.ascent + fm.descent
         }
 
+        /** Text centred on ([cx], [cy]) by its capitals and figures, so it sits in the middle of a ring. */
+        fun centred(s: String, cx: Float, cy: Float, p: TextPaint, maxW: Float) {
+            val min = p.textSize * .6f
+            while (p.measureText(s) > maxW && p.textSize > min) p.textSize -= .5f
+            p.textAlign = Paint.Align.CENTER
+            c.drawText(s, cx, cy + p.textSize * .355f, p)
+        }
+
         fun fill(color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
-        fun stroke(color: Int, width: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = width; this.color = color }
-
-        fun track(meters: Int, box: RectF, numerals: Boolean = false, centre: String? = null, sub: String? = null) {
-            val d = c.matrix.mapRadius(1f) // px per dp
-            val art = TrackArt.track(ctx, meters, (box.width() * d).toInt(), numerals, centre, sub)
-            // fit inside the box (the art keeps its own aspect ratio)
-            val scale = minOf(box.width() / (art.width / d), box.height() / (art.height / d))
-            val aw = art.width / d * scale; val ah = art.height / d * scale
-            val dst = RectF(box.centerX() - aw / 2, box.centerY() - ah / 2, box.centerX() + aw / 2, box.centerY() + ah / 2)
-            c.drawBitmap(art, null, dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        fun line(color: Int, width: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = width; this.color = color; strokeCap = Paint.Cap.ROUND
         }
 
-        /** A thin rounded progress bar: ink over faint ink. */
-        fun bar(left: Float, top: Float, width: Float, frac: Float) {
-            val r = RectF(left, top, left + width, top + 5f)
-            c.drawRoundRect(r, 2.5f, 2.5f, fill(0x38FFF8F3))
-            if (frac > 0) c.drawRoundRect(RectF(left, top, left + width * frac.coerceIn(0f, 1f), top + 5f), 2.5f, 2.5f, fill(INK))
+        /** The app's ring: [frac] of the way round from the top, or a dial open at the bottom with [gap]. */
+        fun ring(cx: Float, cy: Float, size: Float, width: Float, frac: Float, color: Int = p.accent, gap: Boolean = false) {
+            val r = (size - width) / 2
+            val box = RectF(cx - r, cy - r, cx + r, cy + r)
+            val from = if (gap) 135f else -90f
+            val sweep = if (gap) 270f else 360f
+            c.drawArc(box, from, sweep, false, line(p.faint, width))
+            val f = frac.coerceIn(0f, 1f)
+            if (f > .004f) c.drawArc(box, from, sweep * f, false, line(color, width))
         }
 
-        /** The yellow pill (Log) or disc (+): drawn here, the tappable view sits on top at the same spot. */
-        fun pill(label: String, right: Float, bottom: Float, width: Float = 72f) {
-            val r = RectF(right - width, bottom - 40f, right, bottom)
-            c.drawRoundRect(r, 20f, 20f, fill(RUNNER))
-            val p = paint(bold, 15f, ON_RUNNER).apply { textAlign = Paint.Align.CENTER }
-            c.drawText(label, r.centerX(), r.centerY() - (p.fontMetrics.ascent + p.fontMetrics.descent) / 2, p)
+        /** The day's four meals as steps: done green, the next one outlined, the rest faint. */
+        fun steps(left: Float, top: Float, width: Float, d: SharedPreferences) {
+            val gap = 4f
+            val sw = (width - 3 * gap) / 4
+            for (i in 0 until 4) {
+                val r = RectF(left + i * (sw + gap), top, left + i * (sw + gap) + sw, top + 7f)
+                c.drawRoundRect(r, 3.5f, 3.5f, fill(if (d.str("leg${i + 1}_state") == "done") p.accent else p.faint))
+            }
+        }
+
+        fun button(right: Float, bottom: Float, width: Float) =
+            RectF(right - width, bottom - 44f, right, bottom).also { c.drawRoundRect(it, 22f, 22f, fill(p.accent)) }
+
+        /** The green pill (Log): drawn here, the tappable view sits on top at the same spot. */
+        fun pill(label: String, right: Float, bottom: Float) {
+            val r = button(right, bottom, 76f)
+            centred(label, r.centerX(), r.centerY(), paint(bold, 16f, p.onAccent), 60f)
         }
 
         fun plus(right: Float, bottom: Float) {
-            c.drawCircle(right - 20f, bottom - 20f, 20f, fill(RUNNER))
-            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ON_RUNNER; strokeWidth = 3f; strokeCap = Paint.Cap.ROUND }
-            c.drawLine(right - 27f, bottom - 20f, right - 13f, bottom - 20f, p)
-            c.drawLine(right - 20f, bottom - 27f, right - 20f, bottom - 13f, p)
+            val r = button(right, bottom, 44f)
+            val l = line(p.onAccent, 2.6f)
+            c.drawLine(r.centerX() - 7f, r.centerY(), r.centerX() + 7f, r.centerY(), l)
+            c.drawLine(r.centerX(), r.centerY() - 7f, r.centerX(), r.centerY() + 7f, l)
         }
     }
 
     private fun SharedPreferences.num(key: String, def: Int = 0): Int =
         runCatching { getInt(key, def) }.getOrElse { runCatching { getLong(key, def.toLong()).toInt() }.getOrDefault(def) }
     private fun SharedPreferences.str(key: String, def: String = "") = getString(key, null) ?: def
-    private fun lapLine(d: SharedPreferences, of84: Boolean = true): String {
+    private fun dayLine(d: SharedPreferences): String {
         val s = d.num("streak")
-        return "DAY ${d.num("lap_n", 1)}${if (of84) " OF 84" else ""}${if (s > 0) " · $s-DAY STREAK" else ""}"
+        return "Day ${d.num("lap_n", 1)}${if (s > 1) " · $s-day streak" else ""}"
     }
 
-    /** Today, medium: the track with n/4 on the left; the day, the next meal and kcal on the right. */
-    fun today(ctx: Context, w: Float, h: Float, d: SharedPreferences): Bitmap {
-        val f = Face(ctx, w, h)
-        val meters = d.num("meters")
-        val half = (w - 2 * PAD - 12f) / 2
-        f.track(meters, RectF(PAD, PAD, PAD + half, h - PAD), centre = "${meters / 100}/4")
-        val left = PAD + half + 12f
-        f.text(lapLine(d, of84 = false), left, PAD, f.paint(f.x, 10f, INK2, .06f))
-        var y = h - PAD
-        y -= 15f
-        f.text(d.str("kcal_text"), left, y, f.paint(f.medium, 12f, if (d.num("burn_over") == 1) RUNNER else INK2))
-        y -= 13f
-        f.bar(left, y, w - left - PAD, d.num("kcal_pct") / 100f)
+    /** The calorie ring with what's left (or to burn) in it. */
+    private fun Face.calories(d: SharedPreferences, cx: Float, cy: Float, size: Float) {
+        val over = d.num("burn_over") == 1
+        ring(cx, cy, size, size * .095f, if (over) 1f else d.num("kcal_pct") / 100f, if (over) p.alert else p.accent)
+        centred(d.str("kcal_big", "–"), cx, cy - size * .055f, paint(heavy, size * .235f, if (over) p.alert else p.ink), size * .66f)
+        centred(d.str("kcal_label", "kcal left"), cx, cy + size * .15f, paint(medium, (size * .1f).coerceIn(10f, 14f), p.ink2), size * .62f)
+    }
+
+    /** Today, medium: the calorie ring on the left; the day, the next meal and the four steps on the right. */
+    fun today(ctx: Context, w: Float, h: Float, d: SharedPreferences, night: Boolean): Bitmap {
+        val f = Face(ctx, w, h, night)
+        val size = minOf(h - 2 * PAD, w * .42f)
+        f.calories(d, PAD + size / 2, h / 2, size)
+        val left = PAD + size + 18f
+        f.text(dayLine(d), left, PAD, f.paint(f.medium, 12f, f.p.ink2))
+        var y = h - PAD - 7f
+        f.steps(left, y, w - left - PAD, d)
         y -= 24f
-        f.text(d.str("next_when"), left, y, f.paint(f.medium, 13f, INK))
-        y -= 26f
-        f.text(d.str("next_name", "Open Daur"), left, y, f.paint(f.x, 19f, INK))
+        f.text(d.str("next_when"), left, y, f.paint(f.medium, 13f, f.p.ink2))
+        y -= 25f
+        f.text(d.str("next_name", "Open Daur"), left, y, f.paint(f.heavy, 20f, f.p.ink))
         return f.bmp
     }
 
-    /** Today, large: the whole lap with leg numbers, the day and date on top, the four meals under it. */
-    fun large(ctx: Context, w: Float, h: Float, d: SharedPreferences): Bitmap {
-        val f = Face(ctx, w, h)
-        val meters = d.num("meters")
+    /** Today, large: the ring and the day on top, the four meals as rows under it. */
+    fun large(ctx: Context, w: Float, h: Float, d: SharedPreferences, night: Boolean): Bitmap {
+        val f = Face(ctx, w, h, night)
         val finish = d.num("finish") == 1
-        f.text(lapLine(d), PAD, PAD, f.paint(f.x, 11f, INK2, .06f), maxW = w * .62f)
-        f.text(d.str("date"), w - PAD, PAD, f.paint(f.x, 11f, INK2), maxW = w * .3f, right = true)
-        val gridH = 92f
-        f.track(
-            meters, RectF(PAD, PAD + 20f, w - PAD, h - PAD - gridH - 6f), numerals = true,
-            centre = if (finish) "84/84" else "${meters / 100}/4", sub = if (finish) "DAYS" else "MEALS",
-        )
-        val colW = (w - 2 * PAD - 14f) / 2
+        val rowH = ((h - 2 * PAD) * .13f).coerceIn(34f, 44f)
+        val size = minOf(h - 2 * PAD - 4 * rowH - 14f, w * .46f)
+        f.calories(d, PAD + size / 2, PAD + size / 2, size)
+        val left = PAD + size + 20f
+        val mid = PAD + size / 2
+        val n = d.num("meters") / 100
+        f.text(d.str("date"), left, mid - 48f, f.paint(f.medium, 13f, f.p.ink2))
+        f.text(if (finish) "84 days done" else "$n of 4 meals", left, mid - 30f, f.paint(f.heavy, 21f, f.p.ink))
+        f.steps(left, mid + 3f, w - left - PAD, d)
+        f.text(dayLine(d), left, mid + 19f, f.paint(f.medium, 13f, f.p.ink2))
         for (i in 0 until 4) {
-            val left = PAD + (i % 2) * (colW + 14f)
-            val top = h - PAD - gridH + (i / 2) * 48f
+            val cy = h - PAD - (4 - i) * rowH + rowH / 2
             val state = d.str("leg${i + 1}_state", "todo")
-            f.text("${i + 1}", left, top + 4f, f.paint(f.x, 24f, when (state) { "done" -> INK; "next" -> RUNNER; else -> INK2 }))
-            val b = f.text(d.str("leg${i + 1}_name"), left + 34f, top, f.paint(f.bold, 15f, INK), maxW = colW - 34f)
-            f.text(d.str("leg${i + 1}_sub"), left + 34f, b + 1f, f.paint(f.medium, 12f, INK2), maxW = colW - 34f)
+            val cx = PAD + 11f
+            when (state) {
+                "done" -> {
+                    f.c.drawCircle(cx, cy, 11f, f.fill(f.p.accent))
+                    val tick = Path().apply { moveTo(cx - 4.6f, cy + .4f); lineTo(cx - 1.4f, cy + 3.6f); lineTo(cx + 4.8f, cy - 3.4f) }
+                    f.c.drawPath(tick, f.line(f.p.onAccent, 2.2f).apply { strokeJoin = Paint.Join.ROUND })
+                }
+                "next" -> f.c.drawCircle(cx, cy, 9.8f, f.line(f.p.accent, 2.4f))
+                else -> f.c.drawCircle(cx, cy, 10f, f.line(f.p.faint, 2f))
+            }
+            val name = f.paint(f.bold, 15f, if (state == "skip") f.p.ink2 else f.p.ink)
+            f.text(d.str("leg${i + 1}_name"), PAD + 34f, cy - 9.5f, name, maxW = w * .36f)
+            f.text(d.str("leg${i + 1}_sub"), w - PAD, cy - 8.5f, f.paint(f.medium, 13f, f.p.ink2), maxW = w * .46f, align = Paint.Align.RIGHT)
         }
         return f.bmp
     }
 
-    /** Water: litres big, 14 glasses in two rows, + glass (the button view sits on the drawn disc). */
-    fun water(ctx: Context, w: Float, h: Float, d: SharedPreferences): Bitmap {
-        val f = Face(ctx, w, h)
+    /** Water: litres big, the card filling with water as the day goes, + glass (the button view sits on the drawn disc). */
+    fun water(ctx: Context, w: Float, h: Float, d: SharedPreferences, night: Boolean): Bitmap {
+        val f = Face(ctx, w, h, night)
         val g = d.num("water_glasses")
-        val full = g >= d.num("water_goal", 14)
-        val slots = d.num("water_slots", g)
-        var y = f.text("Water", PAD, PAD, f.paint(f.medium, 13f, INK2))
-        val big = f.paint(f.x, 34f, INK)
-        val litres = if (g % 4 == 0) "${g / 4}" else "${g / 4.0}"
-        val by = f.text(litres, PAD, y + 4f, big)
-        f.text("L", PAD + big.measureText(litres) + 4f, y + 4f + (big.textSize - 15f) * .8f, f.paint(f.x, 15f, INK))
-        if (!full) f.text(d.str("water_goal_text", "of 3.5 L"), PAD, by + 2f, f.paint(f.medium, 12f, INK2))
-        // glasses: 2 rows of 7, full = ink, the next one ringed yellow, the rest outlined
-        val right = if (full) w - PAD else w - PAD - 48f
-        val gap = 3f
-        val gw = (right - PAD - 6 * gap) / 7
-        for (i in 0 until 14) {
-            val col = i % 7; val row = i / 7
-            val top = h - PAD - 38f + row * 21f
-            val r = RectF(PAD + col * (gw + gap), top, PAD + col * (gw + gap) + gw, top + 17f)
-            when {
-                i < slots -> f.c.drawRoundRect(r, 4f, 4f, f.fill(INK))
-                i == slots && !full -> f.c.drawRoundRect(r.apply { inset(1f, 1f) }, 4f, 4f, f.stroke(RUNNER, 2f))
-                else -> f.c.drawRoundRect(r.apply { inset(.75f, .75f) }, 4f, 4f, f.stroke(0x80FFF8F3.toInt(), 1.5f))
+        val goal = d.num("water_goal", 14).coerceAtLeast(1)
+        val full = g >= goal
+        val frac = (g.toFloat() / goal).coerceIn(0f, 1f)
+        if (frac > 0) {
+            // the water line: a slow wave, higher with every glass
+            val top = h - (h * .92f) * frac
+            val a = if (full) 0f else 4f
+            val water = Path().apply {
+                moveTo(0f, top)
+                cubicTo(w * .18f, top - a * 1.6f, w * .32f, top - a * 1.6f, w * .5f, top)
+                cubicTo(w * .68f, top + a * 1.6f, w * .82f, top + a * 1.6f, w, top)
+                lineTo(w, h); lineTo(0f, h); close()
             }
+            f.c.drawPath(water, f.fill(f.p.soft))
         }
+        val y = f.text("Water", PAD, PAD, f.paint(f.bold, 14f, f.p.ink))
+        val big = f.paint(f.heavy, 36f, f.p.ink)
+        val litres = if (g % 4 == 0) "${g / 4}" else "${g / 4.0}"
+        val by = f.text(litres, PAD, y + 2f, big, maxW = w - 2 * PAD - 18f)
+        f.text("L", PAD + big.measureText(litres) + 4f, by - 26f, f.paint(f.bold, 17f, f.p.ink))
+        f.text(if (full) "Done for today" else d.str("water_goal_text", "of 3.5 L"), PAD, by - 3f, f.paint(f.medium, 13f, f.p.ink2))
         if (!full) f.plus(w - PAD, h - PAD)
         return f.bmp
     }
 
-    /** Walk: steps big, the line under it, and the home straight with the runner. */
-    fun walk(ctx: Context, w: Float, h: Float, d: SharedPreferences): Bitmap {
-        val f = Face(ctx, w, h)
+    /** Walk: a dial with the steps in it and what's left in its opening. */
+    fun walk(ctx: Context, w: Float, h: Float, d: SharedPreferences, night: Boolean): Bitmap {
+        val f = Face(ctx, w, h, night)
         val has = d.contains("walk_steps")
         val steps = d.num("walk_steps")
         val target = d.num("walk_target", 7000).coerceAtLeast(1000)
-        var y = f.text("Walk", PAD, PAD, f.paint(f.medium, 13f, INK2))
-        y = f.text(if (has) "%,d".format(steps) else "–", PAD, y + 4f, f.paint(f.x, 32f, INK))
-        f.text(d.str("walk_sub", "steps"), PAD, y + 2f, f.paint(f.medium, 12f, INK2))
-        val dpx = f.c.matrix.mapRadius(1f)
-        val lane = TrackArt.straight(ctx, steps, target, ((w - 2 * PAD) * dpx).toInt())
-        val lh = lane.height / dpx
-        f.c.drawBitmap(lane, null, RectF(PAD, h - PAD - lh, w - PAD, h - PAD), Paint(Paint.FILTER_BITMAP_FLAG))
+        val size = minOf(w, h) - 2 * PAD + 4f
+        val cx = w / 2
+        val cy = h / 2 + 4f
+        f.ring(cx, cy, size, size * .095f, if (has) steps.toFloat() / target else 0f, gap = true)
+        f.centred(if (has) "%,d".format(steps) else "–", cx, cy - size * .06f, f.paint(f.heavy, size * .225f, f.p.ink), size * .68f)
+        f.centred("steps", cx, cy + size * .14f, f.paint(f.medium, 13f, f.p.ink2), size * .6f)
+        f.centred(d.str("walk_sub", "Open Daur"), cx, cy + size * .4f, f.paint(f.bold, 12.5f, f.p.accent), size * .66f)
         return f.bmp
     }
 
-    /** Next meal: n/4 big in yellow, the four-leg strip, the meal and Log (or a slim one-row version). */
-    fun meal(ctx: Context, w: Float, h: Float, d: SharedPreferences, slim: Boolean): Bitmap {
-        val f = Face(ctx, w, h)
+    /** Next meal: when, what and how much, the day's four steps, and Log (or a slim one-row version). */
+    fun meal(ctx: Context, w: Float, h: Float, d: SharedPreferences, slim: Boolean, night: Boolean): Bitmap {
+        val f = Face(ctx, w, h, night)
         val done = d.num("meal_done") == 1
         val leg = d.num("meal_num", 100) / 100
         val btn = d.str("meal_btn", "Log")
-        val numColor = if (done) INK else RUNNER
+        val room = w - 2 * PAD - (if (done) 0f else 90f)
         if (slim) {
             val mid = h / 2
-            val n = f.paint(f.x, 30f, numColor)
-            f.text("$leg/4", PAD, mid - 17f, n)
-            val left = PAD + 92f
-            val maxW = w - left - PAD - (if (done) 0f else 84f)
-            val b = f.text(d.str("meal_title", "Open Daur"), left, mid - 19f, f.paint(f.x, 16f, INK), maxW)
-            f.text(d.str("meal_sub"), left, b + 2f, f.paint(f.medium, 13f, INK2), maxW)
-            if (!done) f.pill(btn, w - PAD, mid + 20f)
+            f.ring(PAD + 22f, mid, 44f, 4.5f, (if (done) 4 else leg - 1) / 4f)
+            f.centred("${if (done) 4 else leg - 1}/4", PAD + 22f, mid, f.paint(f.heavy, 14f, f.p.ink), 34f)
+            val left = PAD + 58f
+            val b = f.text(d.str("meal_title", "Open Daur"), left, mid - 20f, f.paint(f.heavy, 17f, f.p.ink), room - 58f)
+            f.text(d.str("meal_sub"), left, b, f.paint(f.medium, 13f, f.p.ink2), room - 58f)
+            if (!done) f.pill(btn, w - PAD, mid + 22f)
             return f.bmp
         }
-        val n = f.paint(f.x, 52f, numColor)
-        // the display font's descent is deep: lay out from the numeral's baseline, not its box
-        val nb = f.text("$leg/4", PAD, PAD - 6f, n, maxW = w * .55f) - n.fontMetrics.descent
-        val m = f.paint(f.x, 18f, numColor)
-        f.text("m", PAD + n.measureText("$leg/4") + 3f, nb + m.fontMetrics.ascent, m)
-        f.text(lapLine(d, of84 = false), w - PAD, PAD, f.paint(f.x, 11f, INK2, .06f), maxW = w * .4f, right = true)
-        f.text(d.str("meal_when"), w - PAD, PAD + 17f, f.paint(f.medium, 13f, INK2), maxW = w * .4f, right = true)
-        if (done) {
-            f.c.drawCircle(PAD + 4f, nb + 12f, 4f, f.fill(RUNNER))
-            f.text(d.str("meal_cap"), PAD + 14f, nb + 4f, f.paint(f.bold, 13f, INK))
-        } else {
-            val sw = (150f - 3 * 4f) / 4
-            for (i in 1..4) {
-                val r = RectF(PAD + (i - 1) * (sw + 4f), nb + 6f, PAD + (i - 1) * (sw + 4f) + sw, nb + 13f)
-                when {
-                    i < leg -> f.c.drawRoundRect(r, 4f, 4f, f.fill(INK))
-                    i == leg -> f.c.drawRoundRect(r.apply { inset(1f, 1f) }, 4f, 4f, f.stroke(RUNNER, 2f))
-                    else -> f.c.drawRoundRect(r, 4f, 4f, f.fill(0x38FFF8F3))
-                }
-            }
-        }
-        val maxW = w - 2 * PAD - (if (done) 0f else 84f)
-        f.text(d.str("meal_sub"), PAD, h - PAD - 16f, f.paint(f.medium, 13f, INK2), maxW)
-        f.text(d.str("meal_title", "Open Daur"), PAD, h - PAD - 44f, f.paint(f.x, 20f, INK), maxW)
+        val when_ = if (done) d.str("meal_cap") else "Next · ${d.str("meal_when")}"
+        var y = f.text(when_, PAD, PAD, f.paint(f.medium, 13f, f.p.ink2), maxW = w * .55f)
+        f.text(dayLine(d), w - PAD, PAD, f.paint(f.medium, 13f, f.p.ink2), maxW = w * .36f, align = Paint.Align.RIGHT)
+        y = f.text(d.str("meal_title", "Open Daur"), PAD, y + 4f, f.paint(f.heavy, 25f, f.p.ink), w - 2 * PAD)
+        f.text(d.str("meal_sub"), PAD, y, f.paint(f.medium, 14f, f.p.ink2), w - 2 * PAD)
+        // the steps line up with the middle of the button
+        f.steps(PAD, h - PAD - 22f - 3.5f, minOf(room, 190f), d)
         if (!done) f.pill(btn, w - PAD, h - PAD)
         return f.bmp
     }

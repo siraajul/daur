@@ -128,7 +128,7 @@ class Reminders {
         channelDescription: desc,
         importance: channel == 'meals' ? Importance.high : Importance.defaultImportance,
         priority: channel == 'meals' ? Priority.high : Priority.defaultPriority,
-        color: const Color(0xFFAD3B26),
+        color: const Color(0xFF1B7A4B),
         icon: 'ic_stat_daur',
         groupKey: 'daur',
         largeIcon: DrawableResourceAndroidBitmap('notif_$channel'),
@@ -257,15 +257,15 @@ class Reminders {
         }
       }
       if (s.reminderOn('walk')) {
-        final target = stepTargetForDay(lap);
-        if (d == 0 && s.burnLeft > 0) {
+        final target = s.stepTargetOn(dayKey(day));
+        if (d == 0 && s.burnAsk > 0 && !s.isPassed('burn')) {
           // over today's target: the evening walk becomes the way to burn it off
-          final min = s.minutesFor(s.burnLeft, burnWays.first.$4);
+          final min = s.minutesFor(s.burnAsk, burnWays.first.$4);
           add(
             30,
             at(21, 15),
             'walk',
-            'Walk off ${thousands(s.burnLeft)} kcal',
+            'Walk off ${thousands(s.burnAsk)} kcal',
             '${hoursMinutes(min)} brisk walk covers it, about ${thousands((min / 60 * 5.6 * 1350).round())} steps.',
             'burn',
           );
@@ -337,10 +337,10 @@ class Reminders {
                   for (final m in meals)
                     if (!s.fasted(m) && !s.done.containsKey(m.id) && !s.skipped.contains(m.id))
                       '${m.name} · not logged yet',
-                  if (s.burnLeft > 0) 'Burn · ${thousands(s.burnLeft)} kcal over',
+                  if (s.burnAsk > 0 && !s.isPassed('burn')) 'Burn off · ${thousands(s.burnAsk)} kcal',
                   if (s.water < s.waterGoal) 'Water · ${litres(s.waterGoal - s.water)} L to go',
-                  if (steps != null && steps < stepTargetForDay(lap))
-                    'Steps · ${thousands(stepTargetForDay(lap) - steps)} short',
+                  if (steps != null && steps < s.stepTargetOn(dayKey(day)))
+                    'Steps · ${thousands(s.stepTargetOn(dayKey(day)) - steps)} short',
                 ],
         );
       }
@@ -524,15 +524,15 @@ class Planned {
 }
 
 /// The Sunday recap as a picture for the notification: full days big, the week as 7 discs
-/// (yellow = perfect, cream = all 4 meals, an arc for part of a day), the numbers under it.
+/// (green = perfect, soft green = all 4 meals, an arc for part of a day), the numbers under it.
 Future<Uint8List?> recapPicture(Store s) async {
   try {
     const w = 1024.0, h = 512.0;
-    const red = ui.Color(0xFFAD3B26), ink = ui.Color(0xFFFFF8F3), ink2 = ui.Color(0xFFFFD9CC);
-    const yellow = ui.Color(0xFFFFD23F), dark = ui.Color(0xFF3A1208);
+    const page = ui.Color(0xFFFFFFFF), ink = ui.Color(0xFF16211B), ink2 = ui.Color(0xFF5B6861);
+    const green = ui.Color(0xFF1B7A4B), soft = ui.Color(0xFFBFE3CE), faint = ui.Color(0xFFE3E9E4);
     final rec = ui.PictureRecorder();
     final c = ui.Canvas(rec);
-    c.drawRect(const ui.Rect.fromLTWH(0, 0, w, h), ui.Paint()..color = red);
+    c.drawRect(const ui.Rect.fromLTWH(0, 0, w, h), ui.Paint()..color = page);
     void text(String t, double x, double y, double size, ui.Color color, {ui.FontWeight weight = ui.FontWeight.w700}) {
       final b = ui.ParagraphBuilder(ui.ParagraphStyle(fontSize: size, fontWeight: weight))
         ..pushStyle(ui.TextStyle(color: color))
@@ -541,18 +541,18 @@ Future<Uint8List?> recapPicture(Store s) async {
     }
 
     final wk = s.week, days = s.lastDays(7);
-    text('YOUR WEEK', 56, 36, 32, ink2, weight: ui.FontWeight.w600);
+    text('Your week', 56, 36, 32, ink2, weight: ui.FontWeight.w600);
     text('${wk.full} of 7 full days', 56, 76, 84, ink, weight: ui.FontWeight.w900);
     for (final (i, d) in days.indexed) {
       final cx = 56 + 54 + i * 136.0, cy = 296.0, r = 54.0;
       final legs = d == s.today ? s.legsDone : s.lapHistory[d] ?? 0;
       final ring = ui.Paint()
         ..style = ui.PaintingStyle.stroke
-        ..strokeWidth = 6;
+        ..strokeWidth = 8;
       if (s.perfect(d) || legs >= 4) {
-        c.drawCircle(ui.Offset(cx, cy), r, ui.Paint()..color = s.perfect(d) ? yellow : ink);
+        c.drawCircle(ui.Offset(cx, cy), r, ui.Paint()..color = s.perfect(d) ? green : soft);
       } else {
-        c.drawCircle(ui.Offset(cx, cy), r - 3, ring..color = ink.withValues(alpha: .35));
+        c.drawCircle(ui.Offset(cx, cy), r - 3, ring..color = faint);
         if (legs > 0) {
           c.drawArc(
             ui.Rect.fromCircle(center: ui.Offset(cx, cy), radius: r - 3),
@@ -560,13 +560,13 @@ Future<Uint8List?> recapPicture(Store s) async {
             legs / 4 * 6.2832,
             false,
             ring
-              ..color = ink
+              ..color = green
               ..strokeCap = ui.StrokeCap.round,
           );
         }
       }
       final letter = 'MTWTFSS'[DateTime.parse(d).weekday - 1];
-      text(letter, cx - 11, cy - 19, 34, s.perfect(d) || legs >= 4 ? dark : ink);
+      text(letter, cx - 11, cy - 19, 34, s.perfect(d) ? page : ink);
     }
     final kg = wk.kgChange;
     text(

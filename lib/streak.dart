@@ -1,10 +1,13 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'badges.dart';
+import 'motion.dart';
 import 'store.dart';
 import 'today.dart' show thousands;
 import 'theme.dart';
+import 'ui.dart';
 import 'visuals.dart';
+import 'water_walk.dart' show Tiles;
 
 /// Tap the flame on Today: the streak, the best one, a calendar of full days, and the medals.
 class StreakScreen extends StatelessWidget {
@@ -18,100 +21,195 @@ class StreakScreen extends StatelessWidget {
     final todayDone = s.legsDone == 4;
     // 5 weeks, Monday-first rows, ending with this week
     final now = DateTime.now();
-    final monday = DateTime(now.year, now.month, now.day - (now.weekday - 1) - 28);
-    final days = [for (var i = 0; i < 35; i++) DateTime(monday.year, monday.month, monday.day + i)];
+    final monday = DateTime(
+      now.year,
+      now.month,
+      now.day - (now.weekday - 1) - 28,
+    );
+    final days = [
+      for (var i = 0; i < 35; i++)
+        DateTime(monday.year, monday.month, monday.day + i),
+    ];
 
     return Scaffold(
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
             const PageHeader('Streak'),
-            const SizedBox(height: 8),
-
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Icon(Icons.local_fire_department_rounded, size: 72, color: s.streak > 0 ? t.accent : t.faint),
-                const SizedBox(width: 8),
-                Text('${s.streak}', style: t.x(80, weight: FontWeight.w900)),
-                const SizedBox(width: 10),
-                Expanded(child: Text(s.streak == 1 ? 'day in a row' : 'days in a row', style: t.x(20))),
-              ],
-            ),
-            Row(
-              children: [
-                Icon(Icons.emoji_events_outlined, size: 18, color: t.ink2),
-                const SizedBox(width: 6),
-                Text('Best ${s.bestStreak}', style: t.sec()),
-                const SizedBox(width: 16),
-                // a freeze saves the streak on a missed day; one is earned every 7 full days
-                Tooltip(
-                  message: 'A freeze saves the streak on a missed day. Earn one every 7 full days.',
-                  child: Row(
-                    children: [
-                      Icon(Icons.ac_unit_rounded, size: 18, color: s.freezes > 0 ? t.ink : t.faint),
-                      const SizedBox(width: 4),
-                      Text('${s.freezes} ${s.freezes == 1 ? 'freeze' : 'freezes'}', style: t.sec()),
-                    ],
+            const SizedBox(height: 12),
+            // the flame lands, the days count up beside it
+            Panel(
+              padding: const EdgeInsets.fromLTRB(16, 22, 16, 20),
+              child: Column(
+                children: [
+                  SpringValue(
+                    value: 1,
+                    spring: Springs.bouncy,
+                    delay: const Duration(milliseconds: 120),
+                    builder: (context, v) => Transform.scale(
+                      scale: .5 + .5 * v,
+                      child: Container(
+                        width: 92,
+                        height: 92,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: s.streak > 0 ? t.accentSoft : t.faint,
+                        ),
+                        child: Icon(
+                          Icons.local_fire_department_rounded,
+                          size: 56,
+                          color: s.streak > 0 ? t.accent : t.outline,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-                const Spacer(),
-                Icon(todayDone ? Icons.check_circle_rounded : Icons.restaurant_outlined, size: 18, color: t.ink),
-                const SizedBox(width: 6),
-                Text(todayDone ? 'Today counted' : '${4 - s.legsDone} meals left today', style: t.sec(t.ink)),
-              ],
-            ),
-            const SizedBox(height: 28),
-            Row(
-              children: [
-                for (final d in const ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
-                  Expanded(
-                    child: Center(child: Text(d, style: t.meta())),
+                  const SizedBox(height: 10),
+                  Semantics(
+                    label:
+                        '${s.streak} ${s.streak == 1 ? 'day' : 'days'} in a row',
+                    excludeSemantics: true,
+                    child: SpringValue(
+                      value: s.streak.toDouble(),
+                      delay: const Duration(milliseconds: 260),
+                      builder: (context, v) => Text(
+                        '${v.round()}',
+                        style: t.x(72, weight: FontWeight.w800),
+                      ),
+                    ),
                   ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            GridView.count(
-              crossAxisCount: 7,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 6,
-              crossAxisSpacing: 6,
-              children: [for (final d in days) _Day(store: s, day: d)],
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 14,
-              runSpacing: 6,
-              children: [
-                _legend(t, _key(t, color: t.accent), 'perfect: meals, water, steps'),
-                _legend(t, _key(t, color: t.ink), 'all 4 meals'),
-                _legend(t, Icon(Icons.ac_unit_rounded, size: 13, color: t.ink), 'frozen'),
-              ],
-            ),
-            const SizedBox(height: 20),
-            OutlinedButton.icon(
-              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => RecapScreen(store: s))),
-              icon: Icon(Icons.insights_rounded, color: t.ink),
-              label: Text('This week\'s recap', style: t.body()),
-              style: OutlinedButton.styleFrom(
-                side: BorderSide(color: t.lane),
-                minimumSize: const Size.fromHeight(48),
-                shape: const StadiumBorder(),
+                  ExcludeSemantics(
+                    child: Text(
+                      s.streak == 1 ? 'day in a row' : 'days in a row',
+                      style: t.x(18, color: t.ink2),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(10, 6, 14, 6),
+                    decoration: BoxDecoration(
+                      color: todayDone ? t.accent : t.accentSoft,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          todayDone
+                              ? Icons.check_rounded
+                              : Icons.restaurant_outlined,
+                          size: 18,
+                          color: todayDone ? t.onAccent : t.accent,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            todayDone
+                                ? 'Today counted'
+                                : '${4 - s.legsDone} ${s.legsDone == 3 ? 'meal' : 'meals'} left today',
+                            style: t.sec(todayDone ? t.onAccent : t.accent),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 32),
-            Text('Medals', style: t.title()),
-            const SizedBox(height: 12),
-            GridView.count(
-              crossAxisCount: 3,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childAspectRatio: .82,
-              children: [for (final m in medalsFor(s)) _Medal(m: m, earned: s.seenHints.contains('badge:${m.id}'))],
+            const SizedBox(height: 10),
+            // a freeze saves the streak on a missed day; one is earned every 7 full days
+            Tooltip(
+              message: 'A freeze saves the streak on a missed day. Earn one every 7 full days.',
+              child: Tiles([
+                (Icons.emoji_events_outlined, '${s.bestStreak}', 'best streak'),
+                (
+                  Icons.ac_unit_rounded,
+                  '${s.freezes}',
+                  s.freezes == 1 ? 'freeze left' : 'freezes left',
+                ),
+              ]),
+            ),
+            const SizedBox(height: 10),
+            Panel(
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      for (final d in const ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
+                        Expanded(
+                          child: Center(child: Text(d, style: t.meta())),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  GridView.count(
+                    crossAxisCount: 7,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    mainAxisSpacing: 6,
+                    crossAxisSpacing: 6,
+                    children: [for (final d in days) _Day(store: s, day: d)],
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 14,
+                    runSpacing: 6,
+                    children: [
+                      _legend(
+                        t,
+                        _key(t, color: t.accent),
+                        'perfect: meals, water, steps',
+                      ),
+                      _legend(
+                        t,
+                        _key(t, color: Color.lerp(t.accentSoft, t.accent, .3)!),
+                        'all 4 meals',
+                      ),
+                      _legend(
+                        t,
+                        Icon(Icons.ac_unit_rounded, size: 13, color: t.ink),
+                        'frozen',
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            Panel(
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => RecapScreen(store: s)),
+              ),
+              padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+              child: Row(
+                children: [
+                  const IconDisc(Icons.insights_rounded, size: 40),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text('This week\'s recap', style: t.body())),
+                  Icon(Icons.chevron_right_rounded, color: t.ink2),
+                ],
+              ),
+            ),
+            const SectionHead('Medals'),
+            Panel(
+              child: GridView(
+                shrinkWrap: true,
+                padding: EdgeInsets.zero,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 12,
+                  // the disc, then two lines of name
+                  mainAxisExtent:
+                      74 + MediaQuery.textScalerOf(context).scale(36),
+                ),
+                children: [
+                  for (final m in medalsFor(s))
+                    _Medal(m: m, earned: s.seenHints.contains('badge:${m.id}')),
+                ],
+              ),
             ),
           ],
         ),
@@ -130,7 +228,7 @@ class StreakScreen extends StatelessWidget {
     children: [
       mark,
       const SizedBox(width: 6),
-      Text(label, style: t.meta()),
+      Flexible(child: Text(label, style: t.meta())),
     ],
   );
 }
@@ -151,7 +249,11 @@ class _Day extends StatelessWidget {
         : n == 4
         ? 'all 4 meals'
         : '$n of 4 meals';
-    return Semantics(label: '${day.day}: $what', excludeSemantics: true, child: _cell(context, key));
+    return Semantics(
+      label: '${day.day}: $what',
+      excludeSemantics: true,
+      child: _cell(context, key),
+    );
   }
 
   Widget _cell(BuildContext context, String key) {
@@ -159,16 +261,14 @@ class _Day extends StatelessWidget {
     final isToday = key == store.today;
     final n = isToday ? store.legsDone : store.lapHistory[key] ?? 0;
     // days after today, and days before the plan started, are drawn faint
-    final future = day.isAfter(DateTime.now()) || key.compareTo(store.startDay) < 0;
+    final future =
+        day.isAfter(DateTime.now()) || key.compareTo(store.startDay) < 0;
     final perfect = !future && store.perfect(key);
     if (store.frozenDays.contains(key)) {
       return Container(
         alignment: Alignment.center,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: t.ink, width: 1.5),
-        ),
-        child: Icon(Icons.ac_unit_rounded, size: 16, color: t.ink),
+        decoration: BoxDecoration(shape: BoxShape.circle, color: t.faint),
+        child: Icon(Icons.ac_unit_rounded, size: 16, color: t.ink2),
       );
     }
     return Container(
@@ -178,25 +278,20 @@ class _Day extends StatelessWidget {
         color: perfect
             ? t.accent
             : n == 4
-            ? t.ink
-            : null,
-        border: Border.all(
-          color: isToday
-              ? t.accent
-              : n > 0
-              ? t.ink
-              : t.lane.withValues(alpha: future ? .3 : 1),
-          width: isToday ? 2.5 : 1.5,
-        ),
+            ? Color.lerp(t.accentSoft, t.accent, .3)
+            : future
+            ? null
+            : t.faint,
+        border: isToday ? Border.all(color: t.accent, width: 2.5) : null,
       ),
       child: Text(
         '${day.day}',
         style: t.meta(
           perfect
               ? t.onAccent
-              : n == 4
-              ? t.ground
-              : (future ? t.faint : null),
+              : n == 4 || isToday
+              ? t.ink
+              : (future ? t.outline : null),
         ),
       ),
     );
@@ -218,10 +313,13 @@ class _Medal extends StatelessWidget {
           height: 64,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: earned ? t.accent : null,
-            border: Border.all(color: earned ? t.accent : t.lane, width: 2),
+            color: earned ? t.accent : t.faint,
           ),
-          child: Icon(earned ? m.icon : Icons.lock_outline_rounded, color: earned ? t.onAccent : t.faint, size: 28),
+          child: Icon(
+            earned ? m.icon : Icons.lock_outline_rounded,
+            color: earned ? t.onAccent : t.outline,
+            size: 28,
+          ),
         ),
         const SizedBox(height: 6),
         Text(
@@ -248,52 +346,80 @@ class RecapScreen extends StatelessWidget {
     final w = s.week;
     final kg = w.kgChange;
     final tiles = <(IconData, String, String)>[
-      (Icons.restaurant_rounded, '${w.full}/7', 'full days'),
       (Icons.star_rounded, '${w.perfect}/7', 'perfect days'),
       (
         Icons.monitor_weight_outlined,
-        kg == null ? '—' : '${kg <= 0 ? '−' : '+'}${kg.abs().toStringAsFixed(1)}',
+        kg == null
+            ? '—'
+            : '${kg <= 0 ? '−' : '+'}${kg.abs().toStringAsFixed(1)}',
         kg == null ? 'weigh 3+ mornings' : 'kg vs last week',
       ),
       (Icons.local_fire_department_rounded, '${s.streak}', 'day streak'),
       (Icons.fitness_center_rounded, '${w.gym}', 'gym sessions'),
       (Icons.water_drop_outlined, '${w.water}/7', 'water days'),
-      (Icons.directions_walk_rounded, w.steps == 0 ? '—' : thousands(w.steps), 'steps a day'),
-      (Icons.account_balance_wallet_outlined, '৳${thousands(w.spent)}', 'spent'),
+      (
+        Icons.directions_walk_rounded,
+        w.steps == 0 ? '—' : thousands(w.steps),
+        'steps a day',
+      ),
+      (
+        Icons.account_balance_wallet_outlined,
+        '৳${thousands(w.spent)}',
+        'spent',
+      ),
     ];
     return Scaffold(
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
             const PageHeader('Your week'),
-            const SizedBox(height: 8),
-
-            Text(_verdict(w.full), style: t.title()),
-            const SizedBox(height: 20),
-            GridView.count(
-              crossAxisCount: 2,
+            const SizedBox(height: 12),
+            Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(_verdict(w.full), style: t.title()),
+                  const SizedBox(height: 14),
+                  StepBar(n: 7, done: w.full, height: 10),
+                  const SizedBox(height: 8),
+                  Text('${w.full} of 7 full days', style: t.sec()),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            GridView(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: 1.45,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                mainAxisExtent: 56 + MediaQuery.textScalerOf(context).scale(72),
+              ),
               children: [
                 for (final (icon, big, label) in tiles)
-                  Container(
+                  Panel(
                     padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(color: t.infield, borderRadius: BorderRadius.circular(18)),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(icon, color: t.ink, size: 22),
+                        Icon(icon, color: t.accent, size: 22),
                         const Spacer(),
                         FittedBox(
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerLeft,
-                          child: Text(big, style: t.x(28, weight: FontWeight.w900)),
+                          child: Text(
+                            big,
+                            style: t.x(28, weight: FontWeight.w800),
+                          ),
                         ),
-                        Text(label, style: t.meta()),
+                        Text(
+                          label,
+                          style: t.meta(),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ],
                     ),
                   ),

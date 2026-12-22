@@ -1,10 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
+import 'activity_anim.dart' show SlideIn;
 import 'adaptive.dart';
 import 'plan.dart';
 import 'store.dart';
 import 'theme.dart';
 import 'today.dart' show junkStatus;
+import 'ui.dart';
 import 'visuals.dart';
 
 /// The food guide in three tabs: what goes on the plate, the 10 rules, and junk food.
@@ -23,131 +25,242 @@ class _FoodScreenState extends State<FoodScreen> {
     final t = Daur.of(context);
     return Scaffold(
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-          children: [
-            const PageHeader('Food guide'),
-            const SizedBox(height: 14),
-            Segments<String>(
-              items: const [
-                ('Plate', 'Plate', Icons.rice_bowl_outlined),
-                ('Rules', 'Rules', Icons.checklist_rounded),
-                ('Junk', 'Junk', Icons.fastfood_outlined),
-              ],
-              value: _tab,
-              onChanged: (v) => setState(() => _tab = v),
-            ),
-            const SizedBox(height: 24),
-            ...switch (_tab) {
-              'Plate' => _plate(t),
-              'Rules' => _rules(t),
-              _ => _junk(t),
-            },
-          ],
+        // a Column, not a lazy list: cards that scrolled away don't slide in again
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const PageHeader('Food guide'),
+              const SizedBox(height: 12),
+              Segments<String>(
+                items: const [
+                  ('Plate', 'Plate', Icons.rice_bowl_outlined),
+                  ('Rules', 'Rules', Icons.checklist_rounded),
+                  ('Junk', 'Junk', Icons.fastfood_outlined),
+                ],
+                value: _tab,
+                onChanged: (v) => setState(() => _tab = v),
+              ),
+              // keyed by tab, so each one's cards come in when you open it
+              for (final (i, w) in switch (_tab) {
+                'Plate' => _plate(t),
+                'Rules' => _rules(t),
+                _ => _junk(t),
+              }.indexed)
+                SlideIn(
+                  key: ValueKey('$_tab$i'),
+                  i: i,
+                  after: Duration.zero,
+                  child: w,
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
 
+  /// Portions two by two: the amount big, what it is under it.
+  Widget _portions(Daur t, List<(IconData, String, String, String)> items) =>
+      Column(
+        children: [
+          for (var r = 0; r < items.length; r += 2) ...[
+            if (r > 0) const SizedBox(height: 10),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, (icon, n, what, sub))
+                      in items.skip(r).take(2).indexed) ...[
+                    if (i > 0) const SizedBox(width: 10),
+                    Expanded(
+                      child: Panel(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    n,
+                                    style: t.x(34, weight: FontWeight.w800),
+                                  ),
+                                ),
+                                IconDisc(icon, size: 36),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Text(what, style: t.body()),
+                            Text(sub, style: t.meta()),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ],
+      );
+
+  /// Names to pick from on one card; the ones for now and then are quieter and say so.
+  Widget _names(
+    Daur t,
+    IconData icon,
+    String title,
+    List<String> often, [
+    List<String> sometimes = const [],
+  ]) => Panel(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            IconDisc(icon, size: 40),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(title, style: t.head()),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final s in often) _chip(t, s),
+            for (final s in sometimes) _chip(t, s, sometimes: true),
+          ],
+        ),
+      ],
+    ),
+  );
+
   Widget _chip(Daur t, String s, {bool sometimes = false}) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
     decoration: ShapeDecoration(
-      shape: StadiumBorder(side: BorderSide(color: t.lane, width: 1.5)),
+      color: sometimes ? t.faint : t.accentSoft,
+      shape: const StadiumBorder(),
     ),
-    child: Text(sometimes ? '$s · sometimes' : s, style: t.sec(sometimes ? t.ink2 : t.ink)),
-  );
-
-  Widget _label(Daur t, String s, IconData icon) => Padding(
-    padding: const EdgeInsets.only(top: 24, bottom: 10),
-    child: Row(
-      children: [
-        Icon(icon, size: 18, color: t.ink),
-        const SizedBox(width: 8),
-        Text(s, style: t.meta()),
-      ],
+    child: Text(
+      sometimes ? '$s · sometimes' : s,
+      style: t
+          .sec(sometimes ? t.ink2 : t.ink)
+          .copyWith(fontWeight: FontWeight.w600),
     ),
-  );
-
-  /// Big number tiles side by side: "1 cup at lunch", "½ cup at dinner".
-  Widget _tiles(Daur t, List<(String, String, String)> items) => Row(
-    children: [
-      for (final (i, (n, what, sub)) in items.indexed) ...[
-        if (i > 0) const SizedBox(width: 8),
-        Expanded(
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-            decoration: BoxDecoration(color: t.infield, borderRadius: BorderRadius.circular(18)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(n, style: t.x(32, weight: FontWeight.w900)),
-                const SizedBox(height: 6),
-                Text(what, style: t.body()),
-                Text(sub, style: t.meta(), maxLines: 2),
-              ],
-            ),
-          ),
-        ),
-      ],
-    ],
   );
 
   List<Widget> _plate(Daur t) => [
-    _label(t, 'Rice is not banned', Icons.rice_bowl_outlined),
-    _tiles(t, [('1', 'cup at lunch', 'cooked rice'), ('½', 'cup at dinner', 'or roti instead')]),
-    const SizedBox(height: 8),
-    _tiles(t, [('½', 'cup of dal', 'per meal'), ('1', 'serving', 'no second plate')]),
-    const SizedBox(height: 4),
-    const Tip(Icons.opacity_rounded, 'Measure the oil: the biggest hidden calories'),
-    _label(t, 'Fish', Icons.set_meal_outlined),
-    Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [for (final f in fish) _chip(t, f), for (final f in fishSometimes) _chip(t, f, sometimes: true)],
+    const SectionHead('Rice is not banned'),
+    _portions(t, const [
+      (Icons.light_mode_outlined, '1', 'cup at lunch', 'cooked rice'),
+      (Icons.bedtime_outlined, '½', 'cup at dinner', 'or roti instead'),
+      (Icons.soup_kitchen_outlined, '½', 'cup of dal', 'per meal'),
+      (Icons.restaurant_outlined, '1', 'serving', 'no second plate'),
+    ]),
+    const Padding(
+      padding: EdgeInsets.only(top: 10),
+      child: Panel(
+        padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        child: Tip(
+          Icons.opacity_rounded,
+          'Measure the oil: the biggest hidden calories',
+        ),
+      ),
     ),
-    _label(t, 'Vegetables', Icons.eco_outlined),
-    Wrap(spacing: 8, runSpacing: 8, children: [for (final v in vegetables) _chip(t, v)]),
+    const SectionHead('What goes with it'),
+    _names(t, Icons.set_meal_outlined, 'Fish', fish, fishSometimes),
+    const SizedBox(height: 10),
+    _names(t, Icons.eco_outlined, 'Vegetables', vegetables),
   ];
 
   List<Widget> _rules(Daur t) => [
-    for (final (i, r) in rules.indexed)
-      Container(
-        constraints: const BoxConstraints(minHeight: 52),
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: t.rule, width: .5)),
-        ),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 44,
-              child: Text('${i + 1}', style: t.x(20, color: t.ink2)),
-            ),
-            Expanded(child: Text(r, style: t.body())),
-          ],
-        ),
-      ),
     const SizedBox(height: 16),
-    const Tip(Icons.calendar_month_outlined, 'Twelve weeks of these, not one perfect day'),
-    const Tip(Icons.egg_alt_outlined, 'Enough protein, real food'),
-    const Tip(Icons.no_food_outlined, 'Not as little as possible'),
+    RowGroup(
+      children: [
+        for (final (i, r) in rules.indexed)
+          RowLine(
+            leading: Container(
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: t.accentSoft,
+                shape: BoxShape.circle,
+              ),
+              child: Text(
+                '${i + 1}',
+                style: t.x(17, color: t.accent),
+                textScaler: TextScaler.noScaling, // it has to fit its disc
+              ),
+            ),
+            title: r,
+          ),
+      ],
+    ),
+    const SectionHead('Keep in mind'),
+    const Panel(
+      padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      child: Column(
+        children: [
+          Tip(
+            Icons.calendar_month_outlined,
+            'Twelve weeks of these, not one perfect day',
+          ),
+          Tip(Icons.egg_alt_outlined, 'Enough protein, real food'),
+          Tip(Icons.no_food_outlined, 'Not as little as possible'),
+        ],
+      ),
+    ),
   ];
 
   List<Widget> _junk(Daur t) {
     final s = widget.store;
     final (title, sub) = junkStatus(s);
+    final n = s.junkThisWeek, allowed = s.junkAllowance;
+    final over = n > allowed;
     return [
-      Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: t.infield, borderRadius: BorderRadius.circular(18)),
+      const SizedBox(height: 16),
+      Panel(
         child: Row(
           children: [
-            Icon(Icons.warning_amber_rounded, color: t.ink, size: 28),
-            const SizedBox(width: 12),
+            // the week's one treat as a ring; clay once it's past that
+            ExcludeSemantics(
+              child: SizedBox.square(
+                dimension: 72,
+                child: SpringValue(
+                  value: n == 0 ? 0 : 1,
+                  builder: (context, v) => CustomPaint(
+                    painter: RingPainter(
+                      v,
+                      t,
+                      stroke: 8,
+                      color: over ? t.alert : t.accent,
+                    ),
+                    child: Center(
+                      child: Text(
+                        '$n',
+                        style: t.x(26, color: over ? t.alert : t.ink),
+                        textScaler: TextScaler.noScaling,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 16),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(title, style: t.body()),
+                  const SizedBox(height: 2),
                   Text('Week ${s.cutWeek} · $sub', style: t.meta()),
                 ],
               ),
@@ -155,24 +268,39 @@ class _FoodScreenState extends State<FoodScreen> {
           ],
         ),
       ),
-      const SizedBox(height: 8),
-      const Tip(Icons.calendar_month_outlined, 'Month 1: keep it to a minimum'),
-      const Tip(Icons.lunch_dining_outlined, 'Then 1 a week: a burger, 2 pizza slices or a small biryani'),
-      const Tip(Icons.do_not_disturb_on_outlined, 'Never a whole cheat day'),
-      for (final e in keepRare.entries) ...[
-        _label(t, e.key, switch (e.key) {
-          'Fried' => Icons.local_fire_department_outlined,
-          'Fast food' => Icons.fastfood_outlined,
-          'Heavy Bengali' => Icons.rice_bowl_outlined,
-          'Drinks' => Icons.local_drink_outlined,
-          _ => Icons.cookie_outlined,
-        }),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [for (final f in e.value.split(', ')) _chip(t, f[0].toUpperCase() + f.substring(1))],
+      const SectionHead('How much'),
+      const Panel(
+        padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        child: Column(
+          children: [
+            Tip(Icons.calendar_month_outlined, 'Month 1: keep it to a minimum'),
+            Tip(
+              Icons.lunch_dining_outlined,
+              'Then 1 a week: a burger, 2 pizza slices or a small biryani',
+            ),
+            Tip(Icons.do_not_disturb_on_outlined, 'Never a whole cheat day'),
+          ],
         ),
-      ],
+      ),
+      const SectionHead('What counts as junk'),
+      RowGroup(
+        children: [
+          for (final e in keepRare.entries)
+            RowLine(
+              icon: switch (e.key) {
+                'Fried' => Icons.local_fire_department_outlined,
+                'Fast food' => Icons.fastfood_outlined,
+                'Heavy Bengali' => Icons.rice_bowl_outlined,
+                'Drinks' => Icons.local_drink_outlined,
+                _ => Icons.cookie_outlined,
+              },
+              color: t.ink2,
+              fill: t.faint,
+              title: e.key,
+              sub: e.value,
+            ),
+        ],
+      ),
     ];
   }
 }

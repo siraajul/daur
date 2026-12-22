@@ -1,16 +1,20 @@
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'activity_anim.dart';
 import 'adaptive.dart';
 import 'cloud.dart';
+import 'journey.dart' show TrainingDays;
+import 'motion.dart';
 import 'plan.dart';
+import 'splash.dart' show DaurMark;
 import 'steps.dart';
 import 'store.dart';
 import 'targets.dart';
 import 'theme.dart';
 import 'today.dart' show Cta, niceDate, thousands;
-import 'track.dart';
+import 'ui.dart';
 import 'visuals.dart';
 import 'water_walk.dart' show litres;
 
@@ -32,8 +36,18 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   static const _roles = [
     ('me', Icons.person_rounded, 'Just me', 'My own diet and fitness'),
-    ('trainer', Icons.sports_rounded, 'I\'m a trainer', 'Follow my students\' progress'),
-    ('family', Icons.family_restroom_rounded, 'I help family', 'Follow a family member\'s diet'),
+    (
+      'trainer',
+      Icons.sports_rounded,
+      'I\'m a trainer',
+      'Follow my students\' progress',
+    ),
+    (
+      'family',
+      Icons.family_restroom_rounded,
+      'I help family',
+      'Follow a family member\'s diet',
+    ),
   ];
 
   Future<void> _signIn() async {
@@ -49,7 +63,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     HapticFeedback.mediumImpact();
     final s = widget.store;
     s.setRole(_role);
-    if (_role != 'me' && !_own) s.setHelperOnly(true); // straight to the people they help
+    if (_role != 'me' && !_own)
+      s.setHelperOnly(true); // straight to the people they help
   }
 
   @override
@@ -60,128 +75,179 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       builder: (context, _) {
         final c = Cloud.instance;
         final signedIn = c.signedIn;
-        return Scaffold(
-          body: SafeArea(
-            child: Column(
-              children: [
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
-                    children: [
-                      Text('Daur', style: t.x(40, weight: FontWeight.w900)),
-                      const SizedBox(height: 4),
-                      Text('12 weeks of meals, walks and the gym', style: t.sec()),
-                      const SizedBox(height: 24),
-                      // the lap closes once there's an account; smaller then, to leave room for the choice
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 400),
-                        curve: Curves.easeOutCubic,
-                        height: _account || signedIn ? 110 : 220,
-                        child: TweenAnimationBuilder<double>(
-                          tween: Tween(begin: 0, end: _account || signedIn ? 400 : 100),
-                          duration: const Duration(milliseconds: 1200),
+        return PopScope(
+          // Back from the role goes to the sign-in, not out of the app
+          canPop: !_account || signedIn,
+          onPopInvokedWithResult: (popped, _) {
+            if (!popped) setState(() => _account = false);
+          },
+          child: Scaffold(
+            body: SafeArea(
+              child: Column(
+                children: [
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+                      children: [
+                        Row(
+                          children: [
+                            const DaurMark(size: 44),
+                            const SizedBox(width: 12),
+                            Text(
+                              'Daur',
+                              style: t.x(30, weight: FontWeight.w800),
+                            ),
+                          ],
+                        ),
+                        // the day card shows what Daur is; it folds away once there's an account
+                        AnimatedSize(
+                          duration: reduceMotion(context)
+                              ? Duration.zero
+                              : const Duration(milliseconds: 420),
                           curve: Curves.easeOutCubic,
-                          builder: (context, m, _) => Center(
-                            child: AspectRatio(
-                              aspectRatio: 402 / 250,
-                              child: CustomPaint(painter: TrackPainter(m, t)),
+                          alignment: Alignment.topCenter,
+                          child: _account || signedIn
+                              ? const SizedBox(width: double.infinity)
+                              : const Padding(
+                                  padding: EdgeInsets.only(top: 24),
+                                  child: DayPreview(),
+                                ),
+                        ),
+                        const SizedBox(height: 28),
+                        if (!_account && !signedIn) ...[
+                          Text(
+                            '12 weeks, one step at a time',
+                            style: t.title(),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Make your account to start',
+                            style: t.body(
+                              weight: FontWeight.w400,
+                              color: t.ink2,
                             ),
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      if (!_account && !signedIn) ...[
-                        Text('Make your account', style: t.title()),
-                        const SizedBox(height: 8),
-                        const Tip(Icons.cloud_done_outlined, 'Backed up, and safe on a new phone'),
-                        const Tip(
-                          Icons.family_restroom_rounded,
-                          'Needed to follow, or be followed by, a trainer or family',
-                        ),
-                        const SizedBox(height: 16),
-                        GoogleButton(busy: c.busy, onPressed: _signIn),
-                        const SizedBox(height: 4),
-                        Center(
-                          child: TextButton(
-                            onPressed: () => setState(() => _account = true),
-                            child: Text('Not now · this phone only', style: t.sec(t.ink)),
+                          const SizedBox(height: 12),
+                          const Tip(
+                            Icons.cloud_done_outlined,
+                            'Backed up, and safe on a new phone',
                           ),
-                        ),
-                      ] else ...[
-                        Text('How will you use Daur?', style: t.title()),
-                        const SizedBox(height: 16),
-                        for (final (r, icon, title, sub) in _roles)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: Material(
-                              color: _role == r ? t.accent : t.infield,
-                              borderRadius: BorderRadius.circular(20),
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(20),
-                                onTap: () {
-                                  HapticFeedback.selectionClick();
-                                  setState(() {
-                                    _role = r;
-                                    _own = r != 'family'; // a mother usually just follows; a trainer trains too
-                                    _error = null;
-                                  });
-                                },
-                                child: Padding(
-                                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                          const Tip(
+                            Icons.family_restroom_rounded,
+                            'Needed to follow, or be followed by, a trainer or family',
+                          ),
+                          const SizedBox(height: 16),
+                          GoogleButton(busy: c.busy, onPressed: _signIn),
+                          const SizedBox(height: 4),
+                          Center(
+                            child: TextButton(
+                              onPressed: () => setState(() => _account = true),
+                              child: Text(
+                                'Not now · this phone only',
+                                style: t.sec(t.ink),
+                              ),
+                            ),
+                          ),
+                        ] else ...[
+                          Text('How will you use Daur?', style: t.title()),
+                          const SizedBox(height: 16),
+                          for (final (r, icon, title, sub) in _roles)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: Semantics(
+                                selected: _role == r,
+                                inMutuallyExclusiveGroup: true,
+                                child: Panel(
+                                  tint: _role == r ? t.accentSoft : null,
+                                  onTap: () {
+                                    HapticFeedback.selectionClick();
+                                    setState(() {
+                                      _role = r;
+                                      _own = r != 'family'; // a family helper usually just follows; a trainer trains too
+                                      _error = null;
+                                    });
+                                  },
                                   child: Row(
                                     children: [
-                                      Icon(icon, color: _role == r ? t.onAccent : t.ink),
+                                      IconDisc(
+                                        icon,
+                                        size: 48,
+                                        fill: _role == r ? t.card : null,
+                                      ),
                                       const SizedBox(width: 14),
                                       Expanded(
                                         child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
                                           children: [
-                                            Text(title, style: t.body(color: _role == r ? t.onAccent : t.ink)),
-                                            Text(sub, style: t.meta(_role == r ? t.onAccent : null)),
+                                            Text(title, style: t.body()),
+                                            Text(sub, style: t.sec()),
                                           ],
                                         ),
+                                      ),
+                                      Icon(
+                                        _role == r
+                                            ? Icons.check_circle_rounded
+                                            : Icons.circle_outlined,
+                                        color: _role == r
+                                            ? t.accent
+                                            : t.outline,
                                       ),
                                     ],
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                        if (_role != 'me')
-                          SwitchListTile.adaptive(
-                            contentPadding: EdgeInsets.zero,
-                            value: _own,
-                            onChanged: (v) => setState(() => _own = v),
-                            activeThumbColor: t.ground,
-                            activeTrackColor: t.ink,
-                            title: Text('Also track my own fitness', style: t.body()),
-                            subtitle: Text(
-                              _own
-                                  ? 'Your own plan, plus a ${_role == 'trainer' ? 'Students' : 'Family'} tab'
-                                  : 'Only follow others',
-                              style: t.meta(),
+                          if (_role != 'me')
+                            SwitchListTile.adaptive(
+                              contentPadding: EdgeInsets.zero,
+                              value: _own,
+                              onChanged: (v) => setState(() => _own = v),
+                              title: Text(
+                                'Also track my own fitness',
+                                style: t.body(),
+                              ),
+                              subtitle: Text(
+                                _own
+                                    ? 'Your own plan, with ${_role == 'trainer' ? 'your students' : 'the people you help'} under Together'
+                                    : 'Only follow others',
+                                style: t.meta(),
+                              ),
                             ),
+                        ],
+                        // following people needs an account: sign in right here (skipped earlier)
+                        if ((_account || signedIn) &&
+                            _role != 'me' &&
+                            !signedIn) ...[
+                          const SizedBox(height: 8),
+                          const Tip(
+                            Icons.vpn_key_outlined,
+                            'Following someone needs an account',
                           ),
+                          const SizedBox(height: 8),
+                          GoogleButton(busy: c.busy, onPressed: _signIn),
+                        ],
+                        if (_error != null) ...[
+                          const SizedBox(height: 12),
+                          Text(_error!, style: t.body()),
+                        ],
                       ],
-                      // following people needs an account: sign in right here (skipped earlier)
-                      if ((_account || signedIn) && _role != 'me' && !signedIn) ...[
-                        const SizedBox(height: 8),
-                        const Tip(Icons.vpn_key_outlined, 'Following someone needs an account'),
-                        const SizedBox(height: 8),
-                        GoogleButton(busy: c.busy, onPressed: _signIn),
-                      ],
-                      if (_error != null) ...[const SizedBox(height: 12), Text(_error!, style: t.body())],
-                    ],
+                    ),
                   ),
-                ),
-                if (_account || signedIn)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                    child: _role != 'me' && !signedIn
-                        ? const Cta(label: 'Sign in to continue', muted: true)
-                        : Cta(label: _role != 'me' && !_own ? 'Enter their code' : 'Set up my plan', onTap: _go),
-                  ),
-              ],
+                  if (_account || signedIn)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                      child: _role != 'me' && !signedIn
+                          ? const Cta(label: 'Sign in to continue', muted: true)
+                          : Cta(
+                              label: _role != 'me' && !_own
+                                  ? 'Enter their code'
+                                  : 'Set up my plan',
+                              onTap: _go,
+                            ),
+                    ),
+                ],
+              ),
             ),
           ),
         );
@@ -190,7 +256,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   }
 }
 
-/// First run, four steps: what a lap is, where you start, about you (the targets), steps.
+/// First run, four steps: where you start, about you (the targets), the days you train, steps.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key, required this.store});
   final Store store;
@@ -202,7 +268,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final _pages = PageController();
   int _page = 0;
   late DateTime _start = DateTime.parse(widget.store.startDay);
-  late double _kg = widget.store.startKg;
+  double? _kg; // asked, never assumed: every target is worked out from it
   double? _todayKg; // only when day 1 is in the past
   Profile _profile = const Profile(male: true, age: 30, heightCm: 170);
   int? _steps;
@@ -210,28 +276,49 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   int get _lap {
     final n = DateTime.now();
-    return DateTime.utc(n.year, n.month, n.day).difference(DateTime.utc(_start.year, _start.month, _start.day)).inDays +
+    return DateTime.utc(n.year, n.month, n.day)
+            .difference(DateTime.utc(_start.year, _start.month, _start.day))
+            .inDays +
         1;
   }
 
   void _next() {
     HapticFeedback.selectionClick();
-    if (_page == 3) {
-      widget.store.setProfile(_profile);
-      widget.store.finishOnboarding(start: _start, kg: _kg, todayKg: _isToday ? null : _todayKg);
-      HapticFeedback.heavyImpact();
-      return;
-    }
-    _pages.nextPage(duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
+    if (_page == 3) return _finish();
+    _pages.nextPage(
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   bool get _isToday => DateUtils.isSameDay(_start, DateTime.now());
 
-  /// Skip = start now with the original plan (day 1 today, 109.0 kg); Your targets changes it later.
-  void _skip() {
-    HapticFeedback.selectionClick();
-    widget.store.finishOnboarding(start: _start, kg: _kg);
+  void _back() => _pages.previousPage(
+    duration: const Duration(milliseconds: 350),
+    curve: Curves.easeOutCubic,
+  );
+
+  /// Also what Skip does, once the weight and the targets are in: the rest can wait.
+  void _finish() {
+    widget.store.setProfile(_profile);
+    widget.store.finishOnboarding(
+      start: _start,
+      kg: _kg!,
+      // just typed: day 1's weigh-in is done
+      todayKg: _isToday ? _kg : _todayKg,
+    );
+    HapticFeedback.heavyImpact();
   }
+
+  Future<double?> _askKg(double? now) => askNumber(
+    context,
+    'Weight',
+    hint: now?.toStringAsFixed(1) ?? 'e.g. 70.5',
+    suffix: 'kg',
+    decimal: true,
+    min: 30,
+    max: 300,
+  );
 
   /// One ask only: Android locks an app out after repeated denials, so a cancel is respected.
   Future<void> _connect() async {
@@ -270,173 +357,184 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     final t = Daur.of(context);
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 8, 0),
-              child: Row(
-                children: [
-                  for (var i = 0; i < 4; i++)
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 250),
-                      width: i == _page ? 28 : 8,
-                      height: 8,
-                      margin: const EdgeInsets.only(right: 6),
-                      decoration: BoxDecoration(
-                        color: i == _page ? t.accent : t.faint,
-                        borderRadius: BorderRadius.circular(4),
+    return PopScope(
+      // the phone's Back goes a page back, and keeps what's been typed
+      canPop: _page == 0,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) _back();
+      },
+      child: Scaffold(
+        body: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+                child: SizedBox(
+                  height: 48,
+                  child: Row(
+                    children: [
+                      if (_page > 0)
+                        IconButton(
+                          tooltip: 'Back',
+                          onPressed: _back,
+                          icon: Icon(backIcon(context), color: t.ink),
+                        ),
+                      Expanded(
+                        child: Semantics(
+                          label: 'Step ${_page + 1} of 4',
+                          child: Meter(frac: (_page + 1) / 4, height: 6),
+                        ),
                       ),
-                    ),
-                  const Spacer(),
-                  if (_page < 3)
-                    TextButton(
-                      onPressed: _skip,
-                      child: Text('Skip', style: t.sec(t.ink)),
-                    ),
-                ],
+                      if (_page == 2)
+                        TextButton(
+                          onPressed: _finish,
+                          child: Text('Skip', style: t.sec(t.ink)),
+                        )
+                      else
+                        const SizedBox(width: 12),
+                    ],
+                  ),
+                ),
               ),
-            ),
-            Expanded(
-              child: PageView(
-                controller: _pages,
-                onPageChanged: (i) => setState(() => _page = i),
-                children: [_lapPage(t), _startPage(t), _aboutPage(t), _stepsPage(t)],
+              Expanded(
+                child: PageView(
+                  controller: _pages,
+                  // no swiping past the weight
+                  physics: _kg == null
+                      ? const NeverScrollableScrollPhysics()
+                      : null,
+                  onPageChanged: (i) => setState(() => _page = i),
+                  children: [
+                    _startPage(t),
+                    _aboutPage(t),
+                    _trainPage(t),
+                    _stepsPage(t),
+                  ],
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-              child: Cta(
-                label: _page == 3 ? 'Start day $_lap' : 'Next',
-                trailing: _page == 1 ? '${_kg.toStringAsFixed(1)} kg' : null,
-                onTap: _lap < 1 ? null : _next,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                child: _kg == null
+                    ? Cta(
+                        label: 'Enter your weight',
+                        onTap: () async {
+                          final v = await _askKg(null);
+                          if (v != null && mounted) setState(() => _kg = v);
+                        },
+                      )
+                    : Cta(
+                        label: _page == 3 ? 'Start day $_lap' : 'Next',
+                        trailing: _page == 0
+                            ? '${_kg!.toStringAsFixed(1)} kg'
+                            : null,
+                        onTap: _lap < 1 ? null : _next,
+                      ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _page0Track() => TweenAnimationBuilder<double>(
-    tween: Tween(begin: 0, end: 100),
-    duration: const Duration(milliseconds: 1200),
-    curve: Curves.easeOutCubic,
-    builder: (context, m, _) => AspectRatio(
-      aspectRatio: 402 / 250,
-      child: CustomPaint(painter: TrackPainter(m, Daur.of(context))),
-    ),
-  );
-
-  Widget _lapPage(Daur t) => ListView(
-    padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+  Widget _trainPage(Daur t) => ListView(
+    padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
     children: [
-      _page0Track(),
-      const SizedBox(height: 32),
-      Text('Log your 4 meals a day.', style: t.title()),
-      const SizedBox(height: 24),
-      // 4 legs = 1 lap, drawn: each meal and its 100 m
-      Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          for (final m in meals)
-            Column(
-              children: [
-                IconDisc(mealIcon(m.id), size: 48),
-                const SizedBox(height: 6),
-                Text(m.name, style: t.meta()),
-              ],
-            ),
-        ],
-      ),
+      Text('When do you train?', style: t.title()),
+      const SizedBox(height: 8),
+      Text('On these days the gym is one of your steps.', style: t.sec()),
       const SizedBox(height: 20),
-      const Tip(Icons.flag_outlined, '$laps days = your 12-week plan'),
-      const Tip(Icons.swap_horiz_rounded, 'Ate something else? Log what you ate'),
+      Panel(child: TrainingDays(store: widget.store)),
+      const SizedBox(height: 14),
+      const Tip(
+        Icons.fitness_center_rounded,
+        'Three days is the plan. None is fine too',
+      ),
+      const Tip(Icons.edit_calendar_outlined, 'Change it any time in Plan'),
     ],
   );
 
   Widget _startPage(Daur t) {
     final today = DateUtils.isSameDay(_start, DateTime.now());
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
       children: [
         Text('Where you start', style: t.title()),
         const SizedBox(height: 8),
         Text('Started earlier? Pick your real day 1.', style: t.sec()),
-        const SizedBox(height: 28),
-        Text('Day 1', style: t.meta()),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          children: [
-            groundChip(context, 'Today', today, () => setState(() => _start = DateTime.now())),
-            groundChip(context, today ? 'Earlier…' : niceDate(_start), !today, _pickStart),
-          ],
+        const SizedBox(height: 20),
+        Panel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Day 1', style: t.body()),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                children: [
+                  groundChip(
+                    context,
+                    'Today',
+                    today,
+                    () => setState(() => _start = DateTime.now()),
+                  ),
+                  groundChip(
+                    context,
+                    today ? 'Earlier…' : niceDate(_start),
+                    !today,
+                    _pickStart,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text('Today is day $_lap of $laps', style: t.sec()),
+            ],
+          ),
         ),
-        const SizedBox(height: 8),
-        Text('Today is day $_lap of $laps', style: t.sec()),
-        const SizedBox(height: 28),
-        Text(_isToday ? 'Starting weight' : 'Weight on day 1', style: t.meta()),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            _round(t, Icons.remove, () => setState(() => _kg = (_kg - .1).clamp(30, 300))),
-            Expanded(
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: _kg.toStringAsFixed(1),
-                      style: t.x(52, weight: FontWeight.w900),
-                    ),
-                    TextSpan(text: ' kg', style: t.x(20)),
-                  ],
-                ),
+        const SizedBox(height: 10),
+        Panel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                _isToday ? 'Starting weight' : 'Weight on day 1',
+                style: t.body(),
+              ),
+              const SizedBox(height: 8),
+              _kgRow(t, _kg, 52, (v) => setState(() => _kg = v)),
+              const SizedBox(height: 8),
+              Text(
+                'Morning, before breakfast · tap the number to type it',
+                style: t.meta(),
                 textAlign: TextAlign.center,
               ),
-            ),
-            _round(t, Icons.add, () => setState(() => _kg = (_kg + .1).clamp(30, 300))),
-          ],
+            ],
+          ),
         ),
-        const SizedBox(height: 8),
-        Text('Morning, before breakfast · hold ± to go faster', style: t.meta(), textAlign: TextAlign.center),
         if (!_isToday) ...[
-          const SizedBox(height: 24),
+          const SizedBox(height: 10),
           // a past day 1 leaves no current weight: offer today's, optional
           if (_todayKg == null)
             OutlinedButton(
-              onPressed: () => setState(() => _todayKg = _kg),
+              onPressed: () => setState(() => _todayKg = _kg ?? 70),
               style: OutlinedButton.styleFrom(
                 foregroundColor: t.ink,
-                side: BorderSide(color: t.lane),
+                side: BorderSide(color: t.outline),
                 minimumSize: const Size.fromHeight(48),
                 shape: const StadiumBorder(),
               ),
               child: const Text('Add today\'s weight too'),
             )
           else ...[
-            Text('Today\'s weight', style: t.meta()),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                _round(t, Icons.remove, () => setState(() => _todayKg = (_todayKg! - .1).clamp(30, 300))),
-                Expanded(
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: _todayKg!.toStringAsFixed(1),
-                          style: t.x(40, weight: FontWeight.w900),
-                        ),
-                        TextSpan(text: ' kg', style: t.x(18)),
-                      ],
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-                _round(t, Icons.add, () => setState(() => _todayKg = (_todayKg! + .1).clamp(30, 300))),
-              ],
+            Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Today\'s weight', style: t.body()),
+                  const SizedBox(height: 8),
+                  _kgRow(t, _todayKg!, 40, (v) => setState(() => _todayKg = v)),
+                ],
+              ),
             ),
           ],
         ],
@@ -444,47 +542,121 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _round(Daur t, IconData i, VoidCallback f) => GestureDetector(
-    onLongPress: () {
-      for (var k = 0; k < 10; k++) {
-        f();
-      }
-      HapticFeedback.selectionClick();
-    },
-    child: IconButton.filledTonal(
-      tooltip: i == Icons.add ? 'Increase' : 'Decrease',
-      onPressed: () {
-        f();
-        HapticFeedback.selectionClick();
-      },
-      icon: Icon(i, color: t.ink),
-      iconSize: 28,
-      style: IconButton.styleFrom(backgroundColor: t.ink.withValues(alpha: .18), minimumSize: const Size(56, 56)),
-    ),
-  );
+  /// A weight between − and +; tap the number to type it.
+  Widget _kgRow(Daur t, double? kg, double size, ValueChanged<double> set) {
+    void nudge(double by) =>
+        set(kg == null ? 70 : (kg + by).clamp(30, 300).toDouble());
+    return Row(
+      children: [
+        _round(t, Icons.remove, () => nudge(-.1), () => nudge(-1)),
+        Expanded(
+          child: Semantics(
+            button: true,
+            label: kg == null
+                ? 'No weight yet. Type it'
+                : '${kg.toStringAsFixed(1)} kilograms. Type it',
+            excludeSemantics: true,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(Daur.rInner),
+              onTap: () async {
+                final v = await _askKg(kg);
+                if (v != null && mounted) set(v);
+              },
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: kg?.toStringAsFixed(1) ?? '–– ',
+                        style: t
+                            .x(
+                              size,
+                              weight: FontWeight.w800,
+                              color: kg == null ? t.ink2 : null,
+                            )
+                            .copyWith(
+                              decoration: TextDecoration.underline,
+                              decorationStyle: TextDecorationStyle.dotted,
+                              decorationColor: t.outline,
+                              decorationThickness: 1.5,
+                            ),
+                      ),
+                      TextSpan(text: ' kg', style: t.x(size * .4)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        _round(t, Icons.add, () => nudge(.1), () => nudge(1)),
+      ],
+    );
+  }
 
-  Widget _chips() =>
-      TargetChips(kcal: _profile.kcal(_kg), protein: _profile.protein(_kg), litres: litres(_profile.glasses(_kg)));
+  Widget _round(Daur t, IconData i, VoidCallback f, VoidCallback hold) =>
+      GestureDetector(
+        excludeFromSemantics: true, // the button inside says what it does
+        onLongPress: () {
+          hold();
+          HapticFeedback.selectionClick();
+        },
+        child: IconButton.filledTonal(
+          tooltip: i == Icons.add ? 'Increase' : 'Decrease',
+          onPressed: () {
+            f();
+            HapticFeedback.selectionClick();
+          },
+          icon: Icon(i, color: t.accent),
+          iconSize: 28,
+          style: IconButton.styleFrom(
+            backgroundColor: t.accentSoft,
+            minimumSize: const Size(56, 56),
+          ),
+        ),
+      );
+
+  Widget _chips() {
+    final kg = _kg ?? 70;
+    return TargetChips(
+      kcal: _profile.kcal(kg),
+      protein: _profile.protein(kg),
+      litres: litres(_profile.glasses(kg)),
+    );
+  }
 
   Widget _aboutPage(Daur t) => ListView(
-    padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+    padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
     children: [
       Text('About you', style: t.title()),
       const SizedBox(height: 8),
       Text('Sets your targets · ${_profile.paceText}', style: t.sec()),
       const SizedBox(height: 20),
-      ProfileFields(value: _profile, onChanged: (p) => setState(() => _profile = p)),
-      const SizedBox(height: 24),
-      Text('Your day', style: t.meta()),
+      Panel(
+        child: ProfileFields(
+          value: _profile,
+          onChanged: (p) => setState(() => _profile = p),
+        ),
+      ),
       const SizedBox(height: 10),
-      _chips(),
+      Panel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Your day', style: t.body()),
+            const SizedBox(height: 10),
+            _chips(),
+          ],
+        ),
+      ),
     ],
   );
 
   Widget _stepsPage(Daur t) {
     final connected = _steps != null;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
       children: [
         Text('Steps from your phone', style: t.title()),
         const SizedBox(height: 12),
@@ -495,7 +667,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ? 'From Apple Health · steps only, stays on your phone'
                     : 'From Health Connect · steps only, stays on your phone',
               )
-            : const Tip(Icons.edit_outlined, 'Type steps on the Walk row'),
+            : const Tip(
+                Icons.edit_outlined,
+                'Type your steps with the + button',
+              ),
         const SizedBox(height: 28),
         if (Steps.supported) ...[
           if (connected)
@@ -503,7 +678,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               children: [
                 Icon(Icons.check_circle, color: t.accent),
                 const SizedBox(width: 10),
-                Expanded(child: Text('Connected · ${thousands(_steps!)} steps today', style: t.body())),
+                Expanded(
+                  child: Text(
+                    'Connected · ${thousands(_steps!)} steps today',
+                    style: t.body(),
+                  ),
+                ),
               ],
             )
           else if (!_triedConnect)
@@ -517,13 +697,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             dimension: 18,
                             child: CircularProgressIndicator.adaptive(
                               strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation(t.onAccent),
+                              valueColor: AlwaysStoppedAnimation(t.accent),
                             ),
                           )
-                        : Icon(Icons.favorite_border, color: t.onAccent),
-                    label: Text('Connect', style: t.body(color: t.onAccent)),
+                        : Icon(Icons.favorite_border, color: t.accent),
+                    label: Text('Connect', style: t.body(color: t.accent)),
                     style: FilledButton.styleFrom(
-                      backgroundColor: t.accent,
+                      backgroundColor: t.accentSoft,
                       minimumSize: const Size.fromHeight(54),
                       shape: const StadiumBorder(),
                     ),
@@ -547,39 +727,94 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ],
         ],
         const SizedBox(height: 32),
-        Text('Back up', style: t.meta()),
-        const SizedBox(height: 10),
-        ListenableBuilder(
-          listenable: Cloud.instance,
-          builder: (context, _) {
-            final c = Cloud.instance;
-            if (c.user != null) {
-              return Row(
-                children: [
-                  const GoogleG(size: 20),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Signed in · ${c.user!.email ?? ''}',
-                      style: t.body(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  Icon(Icons.cloud_done_outlined, color: t.ink),
-                ],
-              );
-            }
-            return GoogleButton(busy: c.busy, onPressed: () => c.signInWithGoogle());
-          },
-        ),
-        const SizedBox(height: 8),
-        Text('Optional · back on a new phone', style: t.meta()),
-        const SizedBox(height: 32),
-        Text('Your targets', style: t.meta()),
+        Text('Your targets', style: t.head()),
         const SizedBox(height: 10),
         _chips(),
       ],
+    );
+  }
+}
+
+/// What a day in Daur looks like, playing itself: one step is "now", it gets its tick, and the next
+/// one takes over. Shown before there's any data, on the first screen.
+class DayPreview extends StatelessWidget {
+  const DayPreview({super.key});
+
+  static final _day = [
+    (Icons.monitor_weight_outlined, 'Weigh in', 'Morning'),
+    (mealIcon('m1'), 'Breakfast', '08:00'),
+    (mealIcon('m2'), 'Lunch', '13:00'),
+    (Icons.fitness_center_rounded, 'Gym', '18:00'),
+    (Icons.directions_walk_rounded, 'Walk', 'Evening'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Daur.of(context);
+    return Semantics(
+      label: 'Your day as steps: weigh in, breakfast, lunch, gym, walk',
+      excludeSemantics: true,
+      child: Panel(
+        padding: const EdgeInsets.all(12),
+        child: Play(
+          delay: const Duration(milliseconds: 700),
+          duration: const Duration(milliseconds: 3600),
+          curve: Curves.linear,
+          builder: (context, v, _) {
+            // it stops on Gym: a day under way, not a finished one
+            final now = (v * 3.2).floor().clamp(0, 3);
+            return Column(
+              children: [
+                for (final (i, x) in _day.indexed)
+                  AnimatedContainer(
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 380),
+                    curve: Curves.easeOutCubic,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: i == now ? 14 : 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: i == now
+                          ? t.accent
+                          : t.accent.withValues(alpha: 0),
+                      borderRadius: BorderRadius.circular(Daur.rInner),
+                    ),
+                    child: Row(
+                      children: [
+                        Stamp(
+                          on: i < now,
+                          child: IconDisc(
+                            i < now ? Icons.check_rounded : x.$1,
+                            size: 36,
+                            fill: i < now
+                                ? t.accent
+                                : i == now
+                                ? t.onAccent
+                                : null,
+                            color: i < now ? t.onAccent : t.accent,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            x.$2,
+                            style: t.body(color: i == now ? t.onAccent : t.ink),
+                          ),
+                        ),
+                        Text(
+                          i == now ? 'Now' : x.$3,
+                          style: t.sec(i == now ? t.onAccent : t.ink2),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
     );
   }
 }

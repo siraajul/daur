@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#AD3B26</color>
+    <color name="ic_launcher_background">#1B7A4B</color>
+    <!-- the splash mark, and the widgets' card (lib/theme.dart; night set in values-night) -->
+    <color name="mark_track">#D3E6DA</color>
+    <color name="mark_run">#1B7A4B</color>
+    <color name="mark_runner">#4DBE86</color>
+    <color name="widget_card">#FFFFFF</color>
 </resources>

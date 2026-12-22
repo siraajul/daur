@@ -3,23 +3,33 @@ import SwiftUI
 import WidgetKit
 
 // Daur widgets (design: design/widgets.html). The Flutter app writes the values into the App Group
-// (lib/widget_sync.dart); everything visual, including the track, is drawn here as SwiftUI shapes.
+// (lib/widget_sync.dart); everything visual is drawn here, to the same design as the Android ones (WidgetFace.kt).
 
 private let appGroup = "group.com.siraj.daur"
-private let tartan = Color(red: 0xAD / 255, green: 0x3B / 255, blue: 0x26 / 255)
-private let infield = Color(red: 0x98 / 255, green: 0x32 / 255, blue: 0x1F / 255)
-private let ink = Color(red: 1, green: 0xF8 / 255, blue: 0xF3 / 255)
-private let ink2 = Color(red: 1, green: 0xD9 / 255, blue: 0xCC / 255)
-private let runner = Color(red: 1, green: 0xD2 / 255, blue: 0x3F / 255)
-private let onRunner = Color(red: 0x3A / 255, green: 0x12 / 255, blue: 0x08 / 255)
 
-private func x(_ size: CGFloat) -> Font { .system(size: size, weight: .black).width(.expanded) }
+// lib/theme.dart's tokens, by day and by night
+private func shade(_ light: UInt32, _ dark: UInt32) -> Color {
+  func c(_ v: UInt32) -> UIColor {
+    UIColor(red: CGFloat(v >> 16 & 0xFF) / 255, green: CGFloat(v >> 8 & 0xFF) / 255, blue: CGFloat(v & 0xFF) / 255, alpha: 1)
+  }
+  return Color(UIColor { $0.userInterfaceStyle == .dark ? c(dark) : c(light) })
+}
+private let card = shade(0xFFFFFF, 0x19201C)
+private let ink = shade(0x16211B, 0xEDF3EF)
+private let ink2 = shade(0x5B6861, 0xA0ADA5)
+private let faint = shade(0xE3E9E4, 0x2B352F)
+private let accent = shade(0x1B7A4B, 0x5ED199)
+private let onAccent = shade(0xFFFFFF, 0x05281A)
+private let soft = shade(0xE2F2E8, 0x1D3A2B)
+private let clay = shade(0xB4472E, 0xF09B82)
+
+private func x(_ size: CGFloat, _ weight: Font.Weight = .heavy) -> Font { .system(size: size, weight: weight) }
 
 // MARK: - Data written by the app
 
 struct Day {
-  let lap, meters, kcalPct, water, steps, target, mealNum, waterGoal, waterSlots, streak: Int
-  let date, waterGoalText, nextName, nextWhen, kcalText, walkSub, mealTitle, mealSub, mealWhen, mealBtn, mealCap: String
+  let lap, meters, kcalPct, water, steps, target, mealNum, waterGoal, streak: Int
+  let date, waterGoalText, nextName, nextWhen, kcalText, kcalBig, kcalLabel, walkSub, mealTitle, mealSub, mealWhen, mealBtn, mealCap: String
   let finish, mealDone, hasSteps, burnOver: Bool
   let legs: [(name: String, sub: String, state: String)]
 
@@ -30,8 +40,9 @@ struct Day {
     return Day(
       lap: i("lap_n", 1), meters: i("meters"), kcalPct: i("kcal_pct"), water: i("water_glasses"),
       steps: i("walk_steps"), target: max(1000, i("walk_target", 7000)), mealNum: i("meal_num", 100),
-      waterGoal: max(1, i("water_goal", 14)), waterSlots: i("water_slots", i("water_glasses")), streak: i("streak"),
+      waterGoal: max(1, i("water_goal", 14)), streak: i("streak"),
       date: s("date"), waterGoalText: s("water_goal_text", "of 3.5 L"), nextName: s("next_name", "Open Daur"), nextWhen: s("next_when"), kcalText: s("kcal_text"),
+      kcalBig: s("kcal_big", "–"), kcalLabel: s("kcal_label", "kcal left"),
       walkSub: s("walk_sub", "steps"), mealTitle: s("meal_title", "Open Daur"), mealSub: s("meal_sub"),
       mealWhen: s("meal_when"), mealBtn: s("meal_btn", "Log"), mealCap: s("meal_cap"),
       finish: i("finish") == 1, mealDone: i("meal_done") == 1, hasSteps: d?.object(forKey: "walk_steps") != nil,
@@ -41,13 +52,17 @@ struct Day {
 
   static let sample = Day(
     lap: 23, meters: 200, kcalPct: 56, water: 7, steps: 5410, target: 8000, mealNum: 300,
-    waterGoal: 14, waterSlots: 7, streak: 6,
+    waterGoal: 14, streak: 6,
     date: "Thu 9 Oct", waterGoalText: "of 3.5 L", nextName: "Snack", nextWhen: "16:30–18:00", kcalText: "1,002 / 1,800 kcal",
-    walkSub: "2,590 to go", mealTitle: "Snack", mealSub: "Gym day: banana + whey · 212 kcal",
+    kcalBig: "798", kcalLabel: "kcal left",
+    walkSub: "2,590 to go", mealTitle: "Snack", mealSub: "Banana and whey · 212 kcal",
     mealWhen: "16:30–18:00", mealBtn: "Log", mealCap: "Tomorrow · 08:00", finish: false, mealDone: false, hasSteps: true,
     burnOver: false,
     legs: [("Breakfast", "8:41 · 384 kcal", "done"), ("Lunch", "13:52 · 618 kcal", "done"),
            ("Snack", "16:30–18:00", "next"), ("Dinner", "20:00–21:00", "todo")])
+
+  var meals: Int { meters / 100 }
+  var dayLine: String { "Day \(lap)\(streak > 1 ? " · \(streak)-day streak" : "")" }
 }
 
 struct DayEntry: TimelineEntry {
@@ -66,108 +81,73 @@ struct DayProvider: TimelineProvider {
   }
 }
 
-// MARK: - The track, from above (402×250 design space, lane counter-clockwise from the start line)
+// MARK: - Parts: the app's ring, the four steps, a filling water line
 
-private enum Lane {
-  static let r: CGFloat = 90, straight: CGFloat = 132
-  static let length = 2 * .pi * r + 2 * straight
-
-  static var path: Path {
-    var p = Path()
-    p.move(to: CGPoint(x: 267, y: 215))
-    p.addArc(center: CGPoint(x: 267, y: 125), radius: r, startAngle: .degrees(90), endAngle: .degrees(-90), clockwise: true)
-    p.addLine(to: CGPoint(x: 135, y: 35))
-    p.addArc(center: CGPoint(x: 135, y: 125), radius: r, startAngle: .degrees(-90), endAngle: .degrees(90), clockwise: true)
-    p.closeSubpath()
-    return p
-  }
-
-  /// Point [f] (0–1) of the way round the lane.
-  static func point(_ f: CGFloat) -> CGPoint {
-    var d = (f.truncatingRemainder(dividingBy: 1)) * length
-    let arc = .pi * r
-    if d <= arc { let a = .pi / 2 - d / r; return CGPoint(x: 267 + r * cos(a), y: 125 + r * sin(a)) }
-    d -= arc
-    if d <= straight { return CGPoint(x: 267 - d, y: 35) }
-    d -= straight
-    if d <= arc { let a = -.pi / 2 - d / r; return CGPoint(x: 135 + r * cos(a), y: 125 + r * sin(a)) }
-    d -= arc
-    return CGPoint(x: 135 + d, y: 215)
-  }
-}
-
-struct TrackView: View {
-  let meters: Int
-  var numerals = false
-  var centre: String? = nil
-  var sub: String? = nil
-  var centreColor: Color = ink
-
+/// A ring from the top round to [frac], or a dial open at the bottom with [gap].
+struct RingView: View {
+  let frac: Double
+  var width: CGFloat = 11
+  var color: Color = accent
+  var gap = false
   var body: some View {
-    let pad: CGFloat = numerals ? 46 : 10
-    let box = CGRect(x: 16 - pad, y: 6 - pad, width: 370 + 2 * pad, height: 238 + 2 * pad)
-    GeometryReader { geo in
-      let s = min(geo.size.width / box.width, geo.size.height / box.height)
-      let ox = (geo.size.width - box.width * s) / 2 - box.minX * s
-      let oy = (geo.size.height - box.height * s) / 2 - box.minY * s
-      let t = CGAffineTransform(translationX: ox, y: oy).scaledBy(x: s, y: s)
-      let pt = { (p: CGPoint) -> CGPoint in p.applying(t) }
-      let m = CGFloat(min(max(meters, 0), 400))
-      ZStack {
-        ForEach(0..<3) { i in
-          let r = [CGRect(x: 24, y: 14, width: 354, height: 222), CGRect(x: 38, y: 28, width: 326, height: 194),
-                   CGRect(x: 52, y: 42, width: 298, height: 166)][i]
-          Path(roundedRect: r, cornerRadius: r.height / 2).applying(t).stroke(ink.opacity(0.5), lineWidth: 3.3 * s)
-        }
-        Path(roundedRect: CGRect(x: 66, y: 56, width: 270, height: 138), cornerRadius: 69).applying(t).fill(infield)
-        Path(roundedRect: CGRect(x: 66, y: 56, width: 270, height: 138), cornerRadius: 69).applying(t)
-          .stroke(ink.opacity(0.5), lineWidth: 3.3 * s)
-        Path { p in p.move(to: pt(CGPoint(x: 267, y: 194))); p.addLine(to: pt(CGPoint(x: 267, y: 236))) }
-          .stroke(ink, lineWidth: 5 * s)
-        Lane.path.applying(t).trimmedPath(from: 0, to: m / 400)
-          .stroke(ink, style: StrokeStyle(lineWidth: 13 * s, lineCap: .round)).widgetAccentable()
-        ForEach([100, 200, 300], id: \.self) { d in
-          Circle().fill(CGFloat(d) <= m ? ink : tartan).overlay(Circle().stroke(ink, lineWidth: 4 * s))
-            .frame(width: 18 * s, height: 18 * s).position(pt(Lane.point(CGFloat(d) / 400)))
-        }
-        if numerals {
-          ForEach(Array([(50, "1"), (150, "2"), (250, "3"), (350, "4")].enumerated()), id: \.offset) { _, leg in
-            let q = Lane.point(CGFloat(leg.0) / 400)
-            let dx = q.x - 201, dy = q.y - 125, k = max(1, hypot(dx, dy))
-            let run = CGFloat(leg.0) < m, now = !run && CGFloat(leg.0) - 100 < m
-            Text(leg.1).font(x(26 * s)).foregroundStyle(run ? ink : now ? runner : ink2.opacity(0.55))
-              .position(pt(CGPoint(x: q.x + dx / k * 58, y: q.y + dy / k * 46)))
-          }
-        }
-        Circle().fill(runner).overlay(Circle().stroke(tartan, lineWidth: 6 * s))
-          .frame(width: 46 * s, height: 46 * s).position(pt(Lane.point(m / 400))).widgetAccentable()
-        if let centre {
-          VStack(spacing: 4 * s) {
-            Text(centre).font(x(52 * s)).foregroundStyle(centreColor).minimumScaleFactor(0.5).lineLimit(1)
-            if let sub { Text(sub).font(x(15 * s)).tracking(1.2 * s).foregroundStyle(ink2) }
-          }
-          .frame(width: 250 * s).position(pt(CGPoint(x: 201, y: 125)))
-        }
+    let whole = gap ? 0.75 : 1.0
+    let style = StrokeStyle(lineWidth: width, lineCap: .round)
+    ZStack {
+      Circle().trim(from: 0, to: whole).stroke(faint, style: style)
+      if frac > 0.004 {
+        Circle().trim(from: 0, to: whole * min(1, frac)).stroke(color, style: style).widgetAccentable()
       }
     }
+    .rotationEffect(.degrees(gap ? 135 : -90))
+    .padding(width / 2)
   }
 }
 
-/// A lap glyph for the Live Activity: oval lane, runner [progress] of the way round.
-struct LapGlyph: View {
-  let progress: Double
+/// The calorie ring with what's left (or to burn) in it.
+struct CalorieRing: View {
+  let day: Day
   var body: some View {
     GeometryReader { g in
-      let w = g.size.width, h = g.size.height, sw: CGFloat = 4, r = (h - 2 * sw) / 2
-      let rect = CGRect(x: sw, y: sw, width: w - 2 * sw, height: h - 2 * sw)
+      let size = min(g.size.width, g.size.height)
       ZStack {
-        RoundedRectangle(cornerRadius: r).path(in: rect).stroke(ink.opacity(0.3), lineWidth: sw)
-        RoundedRectangle(cornerRadius: r).path(in: rect).trimmedPath(from: 0, to: progress)
-          .stroke(ink, style: StrokeStyle(lineWidth: sw, lineCap: .round))
-        Circle().fill(runner).frame(width: sw * 3.2, height: sw * 3.2)
-          .position(RoundedRectangle(cornerRadius: r).path(in: rect).trimmedPath(from: 0, to: max(0.001, progress)).currentPoint ?? .zero)
+        RingView(frac: day.burnOver ? 1 : Double(day.kcalPct) / 100, width: size * 0.095, color: day.burnOver ? clay : accent)
+        VStack(spacing: 0) {
+          Text(day.kcalBig).font(x(size * 0.235)).monospacedDigit().foregroundStyle(day.burnOver ? clay : ink)
+          Text(day.kcalLabel).font(x(min(14, max(10, size * 0.1)), .medium)).foregroundStyle(ink2)
+        }
+        .lineLimit(1).minimumScaleFactor(0.6).frame(width: size * 0.68)
       }
+      .frame(width: size, height: size).position(x: g.size.width / 2, y: g.size.height / 2)
     }
+    .aspectRatio(1, contentMode: .fit)
+  }
+}
+
+/// The day's four meals as steps: done green, the rest faint.
+struct MealSteps: View {
+  let day: Day
+  var body: some View {
+    HStack(spacing: 4) {
+      ForEach(0..<4) { i in Capsule().fill(day.legs[i].state == "done" ? accent : faint).frame(height: 7) }
+    }
+    .widgetAccentable()
+  }
+}
+
+/// The water in the card: a slow wave, higher with every glass.
+struct WaterLine: Shape {
+  let frac: Double
+  func path(in r: CGRect) -> Path {
+    var p = Path()
+    guard frac > 0 else { return p }
+    let top = r.maxY - r.height * 0.92 * min(1, frac), a: CGFloat = frac >= 1 ? 0 : 6.4, w = r.width
+    p.move(to: CGPoint(x: r.minX, y: top))
+    p.addCurve(to: CGPoint(x: r.minX + w * 0.5, y: top), control1: CGPoint(x: r.minX + w * 0.18, y: top - a), control2: CGPoint(x: r.minX + w * 0.32, y: top - a))
+    p.addCurve(to: CGPoint(x: r.maxX, y: top), control1: CGPoint(x: r.minX + w * 0.68, y: top + a), control2: CGPoint(x: r.minX + w * 0.82, y: top + a))
+    p.addLine(to: CGPoint(x: r.maxX, y: r.maxY))
+    p.addLine(to: CGPoint(x: r.minX, y: r.maxY))
+    p.closeSubpath()
+    return p
   }
 }
 
@@ -180,126 +160,115 @@ struct TodayView: View {
   var body: some View {
     switch family {
     case .accessoryCircular:
-      ZStack {
-        AccessoryWidgetBackground()
-        VStack(spacing: 0) {
-          RoundedRectangle(cornerRadius: 7).trim(from: 0, to: CGFloat(day.meters) / 400).stroke(lineWidth: 3).frame(width: 40, height: 14)
-          Text("\(day.meters / 100)/4").font(x(12))
-        }
-      }
+      Gauge(value: Double(day.meals), in: 0...4) { Text("Meals") } currentValueLabel: { Text("\(day.meals)/4").font(x(14)) }
+        .gaugeStyle(.accessoryCircularCapacity)
     case .accessoryRectangular:
       VStack(alignment: .leading, spacing: 1) {
-        Text("DAY \(day.lap) · \(day.meters / 100)/4 meals").font(x(13)).widgetAccentable()
+        Text("\(day.kcalBig) \(day.kcalLabel)").font(x(15, .bold)).widgetAccentable()
         Text("\(day.nextName) \(day.nextWhen)").font(.system(size: 13, weight: .semibold)).lineLimit(1)
-        Text(day.kcalText).font(.system(size: 12)).opacity(0.75)
+        Text("\(day.meals) of 4 meals").font(.system(size: 12)).opacity(0.75)
       }
     case .systemSmall:
-      VStack(alignment: .leading, spacing: 6) {
-        TrackView(meters: day.meters, centre: "\(day.meters / 100)/4")
-        Text(day.nextName).font(x(15)).foregroundStyle(ink).lineLimit(1)
-        Text(day.nextWhen).font(.system(size: 12, weight: .semibold)).foregroundStyle(ink)
+      VStack(spacing: 10) {
+        CalorieRing(day: day)
+        MealSteps(day: day)
       }
     case .systemLarge:
-      VStack(spacing: 10) {
-        HStack {
-          Text("DAY \(day.lap) OF 84\(day.streak > 0 ? " · \(day.streak)-DAY STREAK" : "")").font(x(12)).tracking(0.7).foregroundStyle(ink2)
-          Spacer()
-          Text(day.date).font(x(12)).foregroundStyle(ink2)
+      VStack(spacing: 14) {
+        HStack(spacing: 18) {
+          CalorieRing(day: day).frame(maxWidth: 146)
+          VStack(alignment: .leading, spacing: 3) {
+            Text(day.date).font(x(13, .medium)).foregroundStyle(ink2)
+            Text(day.finish ? "84 days done" : "\(day.meals) of 4 meals").font(x(21)).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.7)
+            MealSteps(day: day).padding(.vertical, 7)
+            Text(day.dayLine).font(x(13, .medium)).foregroundStyle(ink2).lineLimit(1).minimumScaleFactor(0.8)
+          }
         }
-        TrackView(meters: day.meters, numerals: true,
-                  centre: day.finish ? "84/84" : "\(day.meters / 100)/4", sub: day.finish ? "DAYS" : "MEALS",
-                  centreColor: day.finish ? runner : ink)
-        Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 10) {
-          GridRow { leg(0); leg(1) }
-          GridRow { leg(2); leg(3) }
-        }
+        VStack(spacing: 0) { ForEach(0..<4) { i in meal(i) } }
       }
     default:
-      HStack(spacing: 12) {
-        TrackView(meters: day.meters, centre: "\(day.meters / 100)/4")
-        VStack(alignment: .leading, spacing: 3) {
-          Text("DAY \(day.lap) OF 84\(day.streak > 0 ? " · \(day.streak)-DAY STREAK" : "")").font(x(11)).tracking(0.7).foregroundStyle(ink2)
+      HStack(spacing: 18) {
+        CalorieRing(day: day)
+        VStack(alignment: .leading, spacing: 2) {
+          Text(day.dayLine).font(x(12, .medium)).foregroundStyle(ink2).lineLimit(1).minimumScaleFactor(0.8)
           Spacer(minLength: 0)
-          Text(day.nextName).font(x(19)).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.7)
-          Text(day.nextWhen).font(.system(size: 13, weight: .semibold)).foregroundStyle(ink)
-          ProgressView(value: Double(day.kcalPct), total: 100).tint(ink).padding(.top, 8)
-          Text(day.kcalText).font(.system(size: 12, weight: day.burnOver ? .bold : .regular)).foregroundStyle(day.burnOver ? runner : ink2)
+          Text(day.nextName).font(x(20)).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.7)
+          Text(day.nextWhen).font(x(13, .medium)).foregroundStyle(ink2)
+          MealSteps(day: day).padding(.top, 8)
         }
       }
     }
   }
 
-  private func leg(_ i: Int) -> some View {
+  private func meal(_ i: Int) -> some View {
     let l = day.legs[i]
-    return HStack(spacing: 8) {
-      Text("\(i + 1)").font(x(24)).foregroundStyle(l.state == "done" ? ink : l.state == "next" ? runner : ink2)
-        .frame(width: 30, alignment: .leading)
-      VStack(alignment: .leading, spacing: 1) {
-        Text(l.name).font(.system(size: 15, weight: .bold)).foregroundStyle(ink)
-        Text(l.sub).font(.system(size: 12)).foregroundStyle(ink2).monospacedDigit()
+    return HStack(spacing: 12) {
+      Group {
+        if l.state == "done" {
+          Circle().fill(accent).overlay { Image(systemName: "checkmark").font(.system(size: 10, weight: .heavy)).foregroundStyle(onAccent) }
+        } else {
+          Circle().strokeBorder(l.state == "next" ? accent : faint, lineWidth: 2.4)
+        }
       }
+      .frame(width: 22, height: 22).widgetAccentable()
+      Text(l.name).font(x(15, .bold)).foregroundStyle(l.state == "skip" ? ink2 : ink).lineLimit(1)
+      Spacer(minLength: 8)
+      Text(l.sub).font(x(13, .medium)).monospacedDigit().foregroundStyle(ink2).lineLimit(1)
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
+    .frame(maxHeight: .infinity)
   }
 }
 
 struct DaurWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "DaurWidget", provider: DayProvider()) { e in
-      TodayView(day: e.day).containerBackground(tartan, for: .widget).widgetURL(URL(string: "daur://open?homeWidget"))
+      TodayView(day: e.day).containerBackground(card, for: .widget).widgetURL(URL(string: "daur://open?homeWidget"))
     }
     .configurationDisplayName("Daur · Today")
-    .description("Today's lap on the track: next meal, kcal. Large shows all four legs.")
+    .description("Calories left and your next meal. Large shows all four meals.")
     .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular])
   }
 }
 
 // MARK: - Water, Next meal, Walk
 
-private struct Pill: View {
-  let label: String
+struct WaterView: View {
+  let day: Day
   var body: some View {
-    Text(label).font(.system(size: 15, weight: .bold)).foregroundStyle(onRunner)
-      .padding(.horizontal, 18).frame(minHeight: 40).background(runner, in: Capsule()).widgetAccentable()
+    let g = day.water, full = g >= day.waterGoal
+    VStack(alignment: .leading, spacing: 1) {
+      Text("Water").font(x(14, .bold)).foregroundStyle(ink)
+      HStack(alignment: .firstTextBaseline, spacing: 3) {
+        Text(g % 4 == 0 ? "\(g / 4)" : String(format: "%g", Double(g) / 4)).font(x(36)).monospacedDigit()
+        Text("L").font(x(17, .bold))
+      }
+      .foregroundStyle(ink)
+      Text(full ? "Done for today" : day.waterGoalText).font(x(13, .medium)).foregroundStyle(ink2)
+      Spacer(minLength: 0)
+      if !full {
+        HStack {
+          Spacer()
+          Link(destination: URL(string: "daur://water?homeWidget")!) {
+            Image(systemName: "plus").font(.system(size: 18, weight: .bold)).foregroundStyle(onAccent)
+              .frame(width: 44, height: 44).background(accent, in: Circle()).widgetAccentable()
+          }
+          .accessibilityLabel("Add a glass")
+        }
+      }
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
   }
 }
 
 struct DaurWaterWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "DaurWaterWidget", provider: DayProvider()) { e in
-      let g = e.day.water, full = g >= e.day.waterGoal, n = e.day.waterSlots
-      VStack(alignment: .leading, spacing: 2) {
-        Text("Water").font(.system(size: 13, weight: .medium)).foregroundStyle(ink2)
-        HStack(alignment: .lastTextBaseline, spacing: 3) {
-          Text(g % 4 == 0 ? "\(g / 4)" : String(format: "%g", Double(g) / 4)).font(x(34)).foregroundStyle(ink)
-          Text("L").font(x(15)).foregroundStyle(ink)
+      WaterView(day: e.day)
+        .containerBackground(for: .widget) {
+          ZStack { card; WaterLine(frac: Double(e.day.water) / Double(e.day.waterGoal)).fill(soft) }
         }
-        if !full { Text(e.day.waterGoalText).font(.system(size: 12)).foregroundStyle(ink2) }
-        Spacer(minLength: 4)
-        HStack(alignment: .bottom, spacing: 8) {
-          Grid(horizontalSpacing: 3, verticalSpacing: 4) {
-            ForEach(0..<2) { r in
-              GridRow {
-                ForEach(0..<7) { c in
-                  let i = r * 7 + c
-                  UnevenRoundedRectangle(topLeadingRadius: 3, bottomLeadingRadius: 5, bottomTrailingRadius: 5, topTrailingRadius: 3)
-                    .fill(i < n ? ink : .clear)
-                    .overlay(UnevenRoundedRectangle(topLeadingRadius: 3, bottomLeadingRadius: 5, bottomTrailingRadius: 5, topTrailingRadius: 3)
-                      .stroke(i < n ? ink : i == n && !full ? runner : ink.opacity(0.5), lineWidth: i == n && !full ? 2 : 1.5))
-                    .frame(height: 17)
-                }
-              }
-            }
-          }
-          if !full {
-            Link(destination: URL(string: "daur://water?homeWidget")!) {
-              Image(systemName: "plus").font(.system(size: 18, weight: .bold)).foregroundStyle(onRunner)
-                .frame(width: 40, height: 40).background(runner, in: Circle()).widgetAccentable()
-            }
-          }
-        }
-      }
-      .containerBackground(tartan, for: .widget)
+        // a small widget is one tap target, so the whole card adds the glass
+        .widgetURL(URL(string: e.day.water >= e.day.waterGoal ? "daur://open?homeWidget" : "daur://water?homeWidget"))
     }
     .configurationDisplayName("Daur · Water").description("Water today, with a + glass button.")
     .supportedFamilies([.systemSmall])
@@ -309,9 +278,9 @@ struct DaurWaterWidget: Widget {
 struct DaurMealWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "DaurMealWidget", provider: DayProvider()) { e in
-      MealView(day: e.day).containerBackground(tartan, for: .widget)
+      MealView(day: e.day).containerBackground(card, for: .widget)
     }
-    .configurationDisplayName("Daur · Next meal").description("Your next leg, with a Log button.")
+    .configurationDisplayName("Daur · Next meal").description("Your next meal, with a Log button.")
     .supportedFamilies([.systemMedium, .accessoryRectangular])
   }
 }
@@ -322,49 +291,29 @@ struct MealView: View {
   var body: some View {
     if family == .accessoryRectangular {
       VStack(alignment: .leading, spacing: 1) {
-        Text("\(day.mealNum / 100)/4 · \(day.mealTitle)").font(x(13)).widgetAccentable()
+        Text(day.mealTitle).font(x(15, .bold)).widgetAccentable()
         Text(day.mealWhen).font(.system(size: 13, weight: .semibold))
         Text(day.mealSub).font(.system(size: 12)).opacity(0.75).lineLimit(1)
       }
     } else {
-      let leg = day.mealNum / 100
-      VStack(alignment: .leading, spacing: 0) {
-        HStack(alignment: .top) {
-          HStack(alignment: .lastTextBaseline, spacing: 2) {
-            Text("\(day.mealNum / 100)/4").font(x(60)).foregroundStyle(day.mealDone ? ink : runner).widgetAccentable()
-            Text("m").font(x(18)).foregroundStyle(day.mealDone ? ink : runner)
-          }
+      VStack(alignment: .leading, spacing: 2) {
+        HStack {
+          Text(day.mealDone ? day.mealCap : "Next · \(day.mealWhen)")
           Spacer()
-          VStack(alignment: .trailing, spacing: 2) {
-            Text("DAY \(day.lap)\(day.streak > 0 ? " · \(day.streak)-DAY STREAK" : "")").font(x(12)).tracking(0.7).foregroundStyle(ink2)
-            Text(day.mealWhen).font(.system(size: 13, weight: .semibold)).foregroundStyle(ink2)
-          }
+          Text(day.dayLine)
         }
-        if day.mealDone {
-          HStack(spacing: 6) {
-            Circle().fill(runner).frame(width: 8, height: 8)
-            Text(day.mealCap).font(.system(size: 13, weight: .bold)).foregroundStyle(ink)
-          }
-        } else {
-          HStack(spacing: 4) {
-            ForEach(1...4, id: \.self) { i in
-              RoundedRectangle(cornerRadius: 4)
-                .fill(i < leg ? ink : i == leg ? .clear : ink.opacity(0.22))
-                .overlay(RoundedRectangle(cornerRadius: 4).stroke(i == leg ? runner : .clear, lineWidth: 2))
-                .frame(height: 7)
-            }
-          }
-          .frame(width: 150)
-        }
-        Spacer(minLength: 6)
-        HStack(alignment: .bottom, spacing: 12) {
-          VStack(alignment: .leading, spacing: 3) {
-            Text(day.mealTitle).font(x(20)).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.7)
-            Text(day.mealSub).font(.system(size: 13)).foregroundStyle(ink2).lineLimit(1)
-          }
+        .font(x(13, .medium)).foregroundStyle(ink2).lineLimit(1).minimumScaleFactor(0.8)
+        Text(day.mealTitle).font(x(25)).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.7).padding(.top, 2)
+        Text(day.mealSub).font(x(14, .medium)).foregroundStyle(ink2).lineLimit(1)
+        Spacer(minLength: 4)
+        HStack(spacing: 14) {
+          MealSteps(day: day).frame(maxWidth: 190)
           Spacer(minLength: 0)
           if !day.mealDone {
-            Link(destination: URL(string: "daur://meal?homeWidget")!) { Pill(label: day.mealBtn) }
+            Link(destination: URL(string: "daur://meal?homeWidget")!) {
+              Text(day.mealBtn).font(x(16, .bold)).foregroundStyle(onAccent)
+                .frame(minWidth: 76, minHeight: 44).background(accent, in: Capsule()).widgetAccentable()
+            }
           }
         }
       }
@@ -372,33 +321,30 @@ struct MealView: View {
   }
 }
 
+struct WalkView: View {
+  let day: Day
+  var body: some View {
+    GeometryReader { g in
+      let size = min(g.size.width, g.size.height)
+      ZStack {
+        RingView(frac: day.hasSteps ? Double(day.steps) / Double(day.target) : 0, width: size * 0.095, gap: true)
+        VStack(spacing: 0) {
+          Text(day.hasSteps ? day.steps.formatted() : "–").font(x(size * 0.225)).monospacedDigit().foregroundStyle(ink)
+          Text("steps").font(x(13, .medium)).foregroundStyle(ink2)
+        }
+        .lineLimit(1).minimumScaleFactor(0.6).frame(width: size * 0.68)
+        Text(day.walkSub).font(x(12.5, .bold)).foregroundStyle(accent).lineLimit(1).minimumScaleFactor(0.7)
+          .frame(width: size * 0.66).offset(y: size * 0.4)
+      }
+      .frame(width: size, height: size).position(x: g.size.width / 2, y: g.size.height / 2 + 4)
+    }
+  }
+}
+
 struct DaurWalkWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "DaurWalkWidget", provider: DayProvider()) { e in
-      let d = e.day
-      let f = min(1, Double(d.steps) / Double(d.target))
-      VStack(alignment: .leading, spacing: 2) {
-        Text("Walk").font(.system(size: 13, weight: .medium)).foregroundStyle(ink2)
-        Text(d.hasSteps ? d.steps.formatted() : "–").font(x(32)).foregroundStyle(ink).minimumScaleFactor(0.6).lineLimit(1)
-        Text(d.walkSub).font(.system(size: 12)).foregroundStyle(ink2).lineLimit(1)
-        Spacer(minLength: 6)
-        GeometryReader { g in
-          let w = g.size.width, xpos = { (v: Double) in 6 + v * (w - 12) }
-          ZStack(alignment: .topLeading) {
-            Rectangle().fill(ink.opacity(0.5)).frame(height: 1)
-            Rectangle().fill(ink.opacity(0.5)).frame(height: 1).offset(y: 28)
-            ForEach(1...(d.target / 1000), id: \.self) { k in
-              Rectangle().fill(k * 1000 <= d.steps ? ink : ink.opacity(0.22))
-                .frame(width: 1.6, height: k % 4 == 0 ? 18 : 6).offset(x: xpos(Double(k * 1000) / Double(d.target)), y: 5)
-            }
-            Capsule().fill(ink).frame(width: max(4, xpos(f) - 6), height: 4).offset(x: 6, y: 13)
-            Circle().fill(runner).overlay(Circle().stroke(tartan, lineWidth: 2)).frame(width: 16, height: 16)
-              .offset(x: xpos(f) - 8, y: 7).widgetAccentable()
-          }
-        }
-        .frame(height: 30)
-      }
-      .containerBackground(tartan, for: .widget)
+      WalkView(day: e.day).containerBackground(card, for: .widget)
     }
     .configurationDisplayName("Daur · Walk").description("Steps today against this week's target.")
     .supportedFamilies([.systemSmall])
@@ -437,7 +383,7 @@ private struct WorkoutLive {
     total = max(1, d?.double(forKey: a.prefixedKey("total")) ?? 90)
   }
 
-  /// How far round the lap: rest = time used; fast = share of the goal; treadmill = within the 400 m.
+  /// How far round the ring: rest = time used; fast = share of the goal; treadmill = within the 400 m.
   var progress: Double {
     kind == "rest"
       ? min(1, max(0, 1 - end.timeIntervalSinceNow / total))
@@ -446,7 +392,7 @@ private struct WorkoutLive {
 
   var label: String { kind == "rest" ? "Rest" : kind == "fast" ? "Fasting" : "Treadmill" }
 
-  /// The lap glyph, or for a fast a bar that fills to the goal on its own (no updates needed).
+  /// The ring, or for a fast a bar that fills to the goal on its own (no updates needed).
   @ViewBuilder var gauge: some View {
     if kind == "fast" {
       ProgressView(timerInterval: start...max(end, start.addingTimeInterval(1)), countsDown: false) {
@@ -454,9 +400,9 @@ private struct WorkoutLive {
       } currentValueLabel: {
         EmptyView()
       }
-      .tint(runner)
+      .tint(accent)
     } else {
-      LapGlyph(progress: progress)
+      RingView(frac: progress, width: 5)
     }
   }
 
@@ -473,47 +419,49 @@ private struct WorkoutLive {
   var glyph: some View {
     Group {
       if kind == "fast" {
-        Image(systemName: "hourglass").foregroundStyle(ink)
+        Image(systemName: "hourglass")
       } else if kind == "rest" {
-        RoundedRectangle(cornerRadius: 6).stroke(ink, lineWidth: 2).frame(width: 20, height: 12)
-          .overlay(alignment: .topLeading) { Circle().fill(runner).frame(width: 6, height: 6).offset(x: 2, y: -2) }
+        Image(systemName: "timer")
       } else {
-        VStack(spacing: 6) { Rectangle().frame(width: 20, height: 1.6); Rectangle().frame(width: 20, height: 1.6) }
-          .foregroundStyle(ink).overlay { Circle().fill(runner).frame(width: 6, height: 6) }
+        Image(systemName: "figure.run")
       }
     }
+    .foregroundStyle(islandGreen)
   }
 }
+
+// the Dynamic Island is always black
+private let islandGreen = Color(red: 0x5E / 255, green: 0xD1 / 255, blue: 0x99 / 255)
 
 struct DaurLiveActivity: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: LiveActivitiesAppAttributes.self) { context in
       let w = WorkoutLive(context.attributes)
       HStack(spacing: 12) {
-        w.gauge.frame(width: 64, height: 42)
+        w.gauge.frame(width: w.kind == "fast" ? 64 : 42, height: 42)
         VStack(alignment: .leading, spacing: 2) {
           Text(w.label).font(x(20)).foregroundStyle(ink)
           Text(w.sub).font(.system(size: 13)).foregroundStyle(ink2).lineLimit(2)
         }
         Spacer(minLength: 4)
-        w.clock.font(x(32)).monospacedDigit().foregroundStyle(runner).multilineTextAlignment(.trailing).frame(maxWidth: 120)
+        w.clock.font(x(32)).monospacedDigit().foregroundStyle(accent).multilineTextAlignment(.trailing).frame(maxWidth: 120)
       }
       .padding(16)
-      .activityBackgroundTint(tartan)
+      .activityBackgroundTint(card)
       .activitySystemActionForegroundColor(ink)
     } dynamicIsland: { context in
       let w = WorkoutLive(context.attributes)
       return DynamicIsland {
-        DynamicIslandExpandedRegion(.leading) { w.gauge.frame(width: 72, height: 46) }
+        DynamicIslandExpandedRegion(.leading) { w.gauge.frame(width: w.kind == "fast" ? 72 : 46, height: 46) }
         DynamicIslandExpandedRegion(.center) {
           Text(w.label).font(.headline).frame(maxWidth: .infinity, alignment: .leading)
         }
-        DynamicIslandExpandedRegion(.trailing) { w.clock.font(x(28)).monospacedDigit().foregroundStyle(runner) }
+        DynamicIslandExpandedRegion(.trailing) { w.clock.font(x(28)).monospacedDigit().foregroundStyle(islandGreen) }
         DynamicIslandExpandedRegion(.bottom) { Text(w.sub).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
       } compactLeading: {
         w.glyph
       } compactTrailing: {
-        w.clock.monospacedDigit().frame(maxWidth: 52).foregroundStyle(runner)
+        w.clock.monospacedDigit().frame(maxWidth: 52).foregroundStyle(islandGreen)
       } minimal: {
         w.glyph
       }

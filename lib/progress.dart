@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'activity_anim.dart';
 import 'dau.dart';
@@ -7,15 +7,18 @@ import 'motion.dart';
 import 'plan.dart';
 import 'store.dart';
 import 'theme.dart';
+import 'ui.dart';
 import 'visuals.dart';
-import 'streak.dart' show RecapScreen;
-import 'today.dart' show MenuButton, niceDate, thousands, undoToast;
+import 'spending.dart';
+import 'streak.dart' show RecapScreen, StreakScreen;
+import 'today.dart' show niceDate, thousands, undoToast;
 
 /// Progress: how far down (and the chart that shows it), whether the pace is right, how this week
 /// went, the 84 days, and the month targets. Weigh-in history sits behind one row.
 class ProgressScreen extends StatelessWidget {
-  const ProgressScreen({super.key, required this.store});
+  const ProgressScreen({super.key, required this.store, this.onSettings});
   final Store store;
+  final VoidCallback? onSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -23,53 +26,241 @@ class ProgressScreen extends StatelessWidget {
     final s = store;
     final now = s.trendKg ?? s.latestKg;
     final thisWeek = s.avgKg(0, 7), lastWeek = s.avgKg(7, 14);
-    final change = thisWeek != null && lastWeek != null ? thisWeek - lastWeek : null;
+    final change = thisWeek != null && lastWeek != null
+        ? thisWeek - lastWeek
+        : null;
 
     return SafeArea(
+      bottom: false,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          8,
+          16,
+          32 + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           Row(
             children: [
-              const MenuButton(),
-              Expanded(child: Text('Progress', style: t.title())),
-              IconButton.filledTonal(
+              const SizedBox(width: 4),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('You', style: t.title()),
+                    Text('Day ${s.lap} of $laps', style: t.meta()),
+                  ],
+                ),
+              ),
+              FilledButton.icon(
                 onPressed: () => logWeight(context, s),
-                tooltip: 'Log today\'s weight',
-                icon: Icon(Icons.add, color: t.ink),
-                style: IconButton.styleFrom(backgroundColor: t.ink.withValues(alpha: .18)),
+                icon: Icon(Icons.add_rounded, size: 20, color: t.onAccent),
+                label: Text('Weight', style: t.body(color: t.onAccent)),
+                style: FilledButton.styleFrom(
+                  backgroundColor: t.accent,
+                  minimumSize: const Size(0, 44),
+                  padding: const EdgeInsets.fromLTRB(12, 0, 16, 0),
+                  shape: const StadiumBorder(),
+                ),
+              ),
+              IconButton(
+                onPressed: onSettings,
+                tooltip: 'Settings',
+                icon: Icon(Icons.settings_outlined, color: t.ink),
               ),
             ],
           ),
-          Text('Day ${s.lap} of $laps', style: t.sec()),
-          const SizedBox(height: 20),
-          // the hero: kilos since day 1, on the weekly average when there is one
+          const SizedBox(height: 14),
+          _weight(context, t, s, now),
+          const SizedBox(height: 10),
+          // this week's change against the goal's pace (Lose 0.6–0.9 down, Gain 0.2–0.4 up, Keep steady)
+          Panel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Pace this week', style: t.head()),
+                const SizedBox(height: 4),
+                PaceGauge(
+                  change: change,
+                  goal: s.goal,
+                  kcal: s.kcalGoal,
+                  stalled: s.stalled,
+                  push: switch (s.push) {
+                    'kcal' => '−${s.kcalCut} kcal a day now',
+                    'steps' => '+2,000 steps a day now',
+                    _ => null,
+                  },
+                ),
+              ],
+            ),
+          ),
+          SectionHead(
+            'This week',
+            side: 'Recap',
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => RecapScreen(store: s)),
+            ),
+          ),
+          _weekTiles(context, t, s),
+          SectionHead(
+            'Strength',
+            side: s.strength.isEmpty
+                ? null
+                : 'Up in ${s.strength.where((r) => r.now > r.start).length} of ${s.strength.length}',
+          ),
+          _strength(t, s),
+          const SectionHead('Month targets'),
+          Row(
+            children: [
+              for (final (i, (name, range, day)) in s.targets.indexed) ...[
+                if (i > 0) const SizedBox(width: 10),
+                Expanded(child: _target(t, s, name, range, day)),
+              ],
+            ],
+          ),
+          const SectionHead('$laps days'),
+          Panel(child: _Season(store: s)),
+          const SizedBox(height: 10),
+          RowGroup(
+            children: [
+              RowLine(
+                icon: Icons.local_fire_department_outlined,
+                title: 'Streak and medals',
+                value: '${s.streak} ${s.streak == 1 ? 'day' : 'days'}',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => StreakScreen(store: s)),
+                ),
+              ),
+              RowLine(
+                icon: Icons.account_balance_wallet_outlined,
+                title: 'Spending',
+                value: '৳${thousands(s.spentIn(s.today.substring(0, 7)))}',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => SpendingScreen(store: s)),
+                ),
+              ),
+            ],
+          ),
+          if (s.weights.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Panel(
+              onTap: () => _history(context, s),
+              padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+              child: Row(
+                children: [
+                  const IconDisc(Icons.monitor_weight_outlined, size: 40),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text('All weigh-ins', style: t.body())),
+                  Text('${s.weights.length}', style: t.sec()),
+                  Icon(Icons.chevron_right_rounded, color: t.ink2),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// The hero: kilos now and since day 1, how far along to the last target, and the chart.
+  Widget _weight(BuildContext context, Daur t, Store s, double? now) {
+    final last = s.targets.lastOrNull;
+    // the near edge of the last target: its top when losing, its bottom when gaining
+    final goalKg = last == null || s.goal == 1
+        ? null
+        : double.parse(
+            s.goal == 2 ? last.$2.split('–').first : last.$2.split('–').last,
+          );
+    final way = goalKg == null ? 0.0 : goalKg - s.startKg;
+    final diff = now == null ? null : now - s.startKg;
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            now == null
+                ? 'Starting weight'
+                : s.trendKg != null
+                ? 'Weight · 7-day average'
+                : 'Weight',
+            style: t.sec(),
+          ),
+          const SizedBox(height: 2),
           Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              Odometer(
-                text: now == null ? s.startKg.toStringAsFixed(1) : _signed(now - s.startKg),
-                style: t.x(64, weight: FontWeight.w900),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Odometer(
+                        text: (now ?? s.startKg).toStringAsFixed(1),
+                        style: t.x(46, weight: FontWeight.w800),
+                      ),
+                      const SizedBox(width: 6),
+                      Text('kg', style: t.x(20, color: t.ink2)),
+                    ],
+                  ),
+                ),
               ),
               const SizedBox(width: 8),
-              Text('kg', style: t.x(26)),
+              if (diff != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: t.accentSoft,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Text(
+                    '${_signed(diff)} kg',
+                    style: t.x(15, color: t.accent),
+                  ),
+                ),
             ],
           ),
-          Text(
-            now == null
-                ? 'Starting weight · weigh in to start the chart'
-                : '${now.toStringAsFixed(1)} kg now${s.trendKg != null ? ' · 7-day average' : ''} · started ${s.startKg.toStringAsFixed(1)}',
-            style: t.sec(),
-          ),
-          const SizedBox(height: 16),
+          if (goalKg != null && way != 0) ...[
+            const SizedBox(height: 12),
+            Meter(
+              frac: diff == null ? 0 : diff / way,
+              height: 10,
+              delay: const Duration(milliseconds: 150),
+            ),
+            const SizedBox(height: 6),
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: 8,
+                children: [
+                  Text(
+                    'Start ${s.startKg.toStringAsFixed(1)}',
+                    style: t.meta(),
+                  ),
+                  Text('Day ${last!.$3}: ${last.$2} kg', style: t.meta()),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 18),
           Semantics(
             label: now == null
                 ? 'Weight chart, no weigh-ins yet'
                 : 'Weight chart: ${now.toStringAsFixed(1)} kilos now, started at ${s.startKg.toStringAsFixed(1)}',
             excludeSemantics: true,
             child: SizedBox(
-              height: 200,
+              height: 190,
               child: Stack(
                 children: [
                   // the line draws itself from day 1 to today
@@ -78,79 +269,47 @@ class ProgressScreen extends StatelessWidget {
                       delay: const Duration(milliseconds: 150),
                       duration: const Duration(milliseconds: 1500),
                       curve: Curves.easeInOutCubic,
-                      builder: (context, v, _) => CustomPaint(painter: _WeightChart(t, s, v)),
+                      builder: (context, v, _) =>
+                          CustomPaint(painter: _WeightChart(t, s, v)),
                     ),
                   ),
                   // no weigh-ins yet: Dau waits on the empty chart
-                  if (s.weights.isEmpty) const Center(child: Dau(mood: DauMood.waiting, size: 110)),
+                  if (s.weights.isEmpty)
+                    const Center(child: Dau(mood: DauMood.waiting, size: 110)),
                 ],
               ),
             ),
           ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 14,
-            children: [
-              _legend(t, Container(width: 14, height: 3, color: t.ink), '7-day average'),
-              _legend(t, CircleAvatar(radius: 3, backgroundColor: t.ink2), 'weigh-in'),
-              _legend(t, Container(width: 10, height: 10, color: t.accent.withValues(alpha: .5)), 'month target'),
-            ],
-          ),
-          const SizedBox(height: 24),
-          // this week's change against the goal's pace (Lose 0.6–0.9 down, Gain 0.2–0.4 up, Keep steady)
-          PaceGauge(change: change, goal: s.goal, kcal: s.kcalGoal, stalled: s.stalled),
-          const SizedBox(height: 28),
-          Row(
-            children: [
-              Expanded(child: Text('This week', style: t.meta())),
-              InkWell(
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => RecapScreen(store: s))),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Text('Recap ›', style: t.sec(t.ink)),
+          const SizedBox(height: 10),
+          if (s.weights.isEmpty)
+            Text('Weigh in to start the chart', style: t.sec())
+          else
+            Wrap(
+              spacing: 14,
+              children: [
+                _legend(
+                  t,
+                  Container(width: 14, height: 3, color: t.accent),
+                  '7-day average',
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          _weekTiles(t, s),
-          const SizedBox(height: 28),
-          _strength(t, s),
-          const SizedBox(height: 28),
-          Text('Month targets', style: t.meta()),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              for (final (i, (name, range, day)) in s.targets.indexed) ...[
-                if (i > 0) const SizedBox(width: 8),
-                Expanded(child: _target(t, s, name, range, day)),
+                _legend(
+                  t,
+                  CircleAvatar(radius: 3, backgroundColor: t.outline),
+                  'weigh-in',
+                ),
+                _legend(
+                  t,
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: t.accent.withValues(alpha: .3),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                  'month target',
+                ),
               ],
-            ],
-          ),
-          const SizedBox(height: 28),
-          Text('$laps days', style: t.meta()),
-          const SizedBox(height: 8),
-          _Season(store: s),
-          const SizedBox(height: 16),
-          if (s.weights.isNotEmpty)
-            InkWell(
-              onTap: () => _history(context, s),
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 52),
-                decoration: BoxDecoration(
-                  border: Border(top: BorderSide(color: t.rule, width: .5)),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.monitor_weight_outlined, color: t.ink),
-                    const SizedBox(width: 12),
-                    Expanded(child: Text('All weigh-ins', style: t.body())),
-                    Text('${s.weights.length}', style: t.sec()),
-                    Icon(Icons.chevron_right_rounded, color: t.ink2),
-                  ],
-                ),
-              ),
             ),
         ],
       ),
@@ -174,12 +333,18 @@ class ProgressScreen extends StatelessWidget {
   );
 
   /// The last 7 finished days as four tiles: calories, protein, gym, sleep. Each with a bar.
-  Widget _weekTiles(Daur t, Store s) {
+  Widget _weekTiles(BuildContext context, Daur t, Store s) {
     final f = s.weekFood;
     final (lo, hi) = s.proteinRange;
-    final nights = s.lastDays(7).map((d) => s.sleepHistory[d]).whereType<int>().toList();
-    final sleep = nights.isEmpty ? null : nights.reduce((a, b) => a + b) ~/ nights.length;
-    // (icon, label, value, line, bar 0..1). A full bar is yellow (good), except calories: over isn't good
+    final nights = s
+        .lastDays(7)
+        .map((d) => s.sleepHistory[d])
+        .whereType<int>()
+        .toList();
+    final sleep = nights.isEmpty
+        ? null
+        : nights.reduce((a, b) => a + b) ~/ nights.length;
+    // (icon, label, value, line, bar 0..1). Calories over the goal turn clay
     final tiles = <(IconData, String, String, String, double)>[
       (
         Icons.local_fire_department_rounded,
@@ -199,57 +364,74 @@ class ProgressScreen extends StatelessWidget {
         'avg · goal $lo–$hi g',
         f.days == 0 ? 0 : f.protein / lo,
       ),
-      (Icons.fitness_center_rounded, 'Gym', '${s.gymThisWeek}', 'sessions · aim 3–5', s.gymThisWeek / 3),
+      (
+        Icons.fitness_center_rounded,
+        'Gym',
+        '${s.gymThisWeek}',
+        'sessions · aim 3–5',
+        s.gymThisWeek / 3,
+      ),
       (
         Icons.bedtime_outlined,
         'Sleep',
-        sleep == null ? '—' : '${sleep ~/ 60}h ${(sleep % 60).toString().padLeft(2, '0')}',
+        sleep == null
+            ? '—'
+            : '${sleep ~/ 60}h ${(sleep % 60).toString().padLeft(2, '0')}',
         sleep == null ? 'not tracked yet' : 'avg · goal 7–8 h',
         sleep == null ? 0 : sleep / 420,
       ),
     ];
-    return GridView.count(
-      crossAxisCount: 2,
+    return GridView(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 8,
-      crossAxisSpacing: 8,
-      childAspectRatio: 1.55,
+      // as tall as its text needs, whatever the phone's width and text size
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        mainAxisExtent: 62 + MediaQuery.textScalerOf(context).scale(74),
+      ),
       children: [
         for (final (icon, label, value, sub, frac) in tiles)
-          Container(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-            decoration: BoxDecoration(color: t.infield, borderRadius: BorderRadius.circular(18)),
+          Panel(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Icon(icon, size: 18, color: t.ink),
+                    Icon(icon, size: 18, color: t.accent),
                     const SizedBox(width: 6),
-                    Text(label, style: t.sec(t.ink)),
+                    Expanded(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t
+                            .sec(t.ink)
+                            .copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    ),
                   ],
                 ),
                 const Spacer(),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: Text(value, style: t.x(24)),
+                  child: Text(value, style: t.x(26, weight: FontWeight.w800)),
                 ),
-                Text(sub, style: t.meta(), maxLines: 1, overflow: TextOverflow.ellipsis),
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(3),
-                  child: Play(
-                    delay: const Duration(milliseconds: 250),
-                    duration: const Duration(milliseconds: 900),
-                    builder: (context, v, _) => LinearProgressIndicator(
-                      value: (frac.clamp(0, 1) * v).toDouble(),
-                      minHeight: 6,
-                      color: frac >= 1 && label != 'Calories' ? t.accent : t.ink,
-                      backgroundColor: t.lane.withValues(alpha: .35),
-                    ),
-                  ),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(sub, style: t.meta()),
+                ),
+                const SizedBox(height: 10),
+                Meter(
+                  frac: frac,
+                  color: frac > 1 && label == 'Calories' && !s.gaining
+                      ? t.alert
+                      : null,
+                  delay: const Duration(milliseconds: 250),
                 ),
               ],
             ),
@@ -260,26 +442,29 @@ class ProgressScreen extends StatelessWidget {
 
   static String amount(double v, String unit) => switch (unit) {
     'kg' => '${v == v.roundToDouble() ? v.toInt() : v} kg',
-    's' => v >= 60 ? '${v ~/ 60}:${(v.toInt() % 60).toString().padLeft(2, '0')}' : '${v.toInt()} s',
+    's' =>
+      v >= 60
+          ? '${v ~/ 60}:${(v.toInt() % 60).toString().padLeft(2, '0')}'
+          : '${v.toInt()} s',
     _ => '${v.toInt()} reps',
   };
 
   /// Each exercise since its first session: a trend line, start → now, the change.
   Widget _strength(Daur t, Store s) {
     final rows = s.strength;
-    final up = rows.where((r) => r.now > r.start).length;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Strength', style: t.meta()),
-        const SizedBox(height: 4),
-        if (rows.isEmpty)
-          const Tip(Icons.fitness_center_rounded, 'Log sets on two gym days to see each lift grow')
-        else ...[
+    if (rows.isEmpty)
+      return const Panel(
+        child: Tip(
+          Icons.fitness_center_rounded,
+          'Log sets on two gym days to see each lift grow',
+        ),
+      );
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           _overall(t, s),
           const SizedBox(height: 12),
-          Text('Stronger in $up of ${rows.length} exercises', style: t.body()),
-          const SizedBox(height: 8),
           for (final r in rows)
             Container(
               constraints: const BoxConstraints(minHeight: 60),
@@ -287,7 +472,8 @@ class ProgressScreen extends StatelessWidget {
                 border: Border(top: BorderSide(color: t.rule, width: .5)),
               ),
               child: Semantics(
-                label: '${r.ex}: from ${amount(r.start, r.unit)} to ${amount(r.now, r.unit)}',
+                label:
+                    '${r.ex}: from ${amount(r.start, r.unit)} to ${amount(r.now, r.unit)}',
                 excludeSemantics: true,
                 child: Row(
                   children: [
@@ -311,14 +497,21 @@ class ProgressScreen extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          Text('${amount(r.start, r.unit)} → ${amount(r.now, r.unit)}', style: t.sec()),
+                          Text(
+                            '${amount(r.start, r.unit)} → ${amount(r.now, r.unit)}',
+                            style: t.sec(),
+                          ),
                         ],
                       ),
                     ),
-                    SizedBox(width: 56, height: 26, child: CustomPaint(painter: _Spark(t, r.series))),
+                    SizedBox(
+                      width: 56,
+                      height: 26,
+                      child: CustomPaint(painter: _Spark(t, r.series)),
+                    ),
                     const SizedBox(width: 10),
                     SizedBox(
-                      width: 64,
+                      width: 52,
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerRight,
@@ -327,7 +520,10 @@ class ProgressScreen extends StatelessWidget {
                               ? '—'
                               : '${r.now >= r.start ? '+' : '−'}${((r.now - r.start).abs() / r.start * 100).round()}%',
                           maxLines: 1,
-                          style: t.x(16, color: r.now > r.start ? t.accent : t.ink),
+                          style: t.x(
+                            16,
+                            color: r.now > r.start ? t.accent : t.ink2,
+                          ),
                         ),
                       ),
                     ),
@@ -336,7 +532,7 @@ class ProgressScreen extends StatelessWidget {
               ),
             ),
         ],
-      ],
+      ),
     );
   }
 
@@ -345,13 +541,13 @@ class ProgressScreen extends StatelessWidget {
     final sum = s.strengthSummary;
     String pct(double g) => '${g >= 0 ? '+' : '−'}${(g.abs() * 100).round()}%';
     const order = ['Push', 'Pull', 'Legs', 'Core'];
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: t.infield, borderRadius: BorderRadius.circular(22)),
+    return Padding(
+      padding: EdgeInsets.zero,
       child: Row(
         children: [
           Semantics(
-            label: 'Overall strength ${sum.overall == null ? 'not measured yet' : pct(sum.overall!)}',
+            label:
+                'Overall strength ${sum.overall == null ? 'not measured yet' : pct(sum.overall!)}',
             excludeSemantics: true,
             child: SizedBox.square(
               dimension: 164,
@@ -359,13 +555,18 @@ class ProgressScreen extends StatelessWidget {
                 delay: const Duration(milliseconds: 200),
                 duration: const Duration(milliseconds: 1600),
                 curve: Curves.linear,
-                builder: (context, v, child) =>
-                    CustomPaint(painter: _Rings(t, [for (final a in order) sum.areas[a]], v), child: child),
+                builder: (context, v, child) => CustomPaint(
+                  painter: _Rings(t, [for (final a in order) sum.areas[a]], v),
+                  child: child,
+                ),
                 child: Center(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(sum.overall == null ? '—' : pct(sum.overall!), style: t.x(20, weight: FontWeight.w900)),
+                      Text(
+                        sum.overall == null ? '—' : pct(sum.overall!),
+                        style: t.x(20, weight: FontWeight.w900),
+                      ),
                       Text('overall', style: t.meta()),
                     ],
                   ),
@@ -389,11 +590,20 @@ class ProgressScreen extends StatelessWidget {
                         Container(
                           width: 10,
                           height: 10,
-                          decoration: BoxDecoration(color: _Rings.shade(t, i), shape: BoxShape.circle),
+                          decoration: BoxDecoration(
+                            color: _Rings.shade(t, i),
+                            shape: BoxShape.circle,
+                          ),
                         ),
                         const SizedBox(width: 8),
                         Expanded(child: Text(a, style: t.sec(t.ink))),
-                        Text(sum.areas[a] == null ? '—' : pct(sum.areas[a]!), style: t.x(14)),
+                        RowEnd(
+                          share: .17,
+                          child: Text(
+                            sum.areas[a] == null ? '—' : pct(sum.areas[a]!),
+                            style: t.x(14),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -405,33 +615,37 @@ class ProgressScreen extends StatelessWidget {
     );
   }
 
-  /// A month target as a chip: yellow once the weekly average is inside or under it.
+  /// A month target: tinted and ticked once the weekly average is inside or under it.
   Widget _target(Daur t, Store s, String name, String range, int day) {
     final hi = double.parse(range.split('–').last);
     final hit = s.trendKg != null && s.trendKg! <= hi;
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
       decoration: BoxDecoration(
-        color: hit ? t.accent : null,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: hit ? t.accent : t.lane, width: 1.5),
+        color: hit ? t.accentSoft : t.card,
+        borderRadius: BorderRadius.circular(Daur.rCard),
+        boxShadow: t.lift,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Expanded(child: Text(name, style: t.meta(hit ? t.onAccent : null))),
-              Icon(hit ? Icons.check_circle_rounded : Icons.flag_outlined, size: 16, color: hit ? t.onAccent : t.ink2),
+              Expanded(child: Text(name, style: t.meta(hit ? t.accent : null))),
+              Icon(
+                hit ? Icons.check_circle_rounded : Icons.flag_outlined,
+                size: 16,
+                color: hit ? t.accent : t.ink2,
+              ),
             ],
           ),
           const SizedBox(height: 4),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(range, style: t.x(16, color: hit ? t.onAccent : t.ink)),
+            child: Text(range, style: t.x(17)),
           ),
-          Text('day $day', style: t.meta(hit ? t.onAccent : null)),
+          Text('day $day', style: t.meta(hit ? t.accent : null)),
         ],
       ),
     );
@@ -457,26 +671,46 @@ class ProgressScreen extends StatelessWidget {
                 Container(
                   constraints: const BoxConstraints(minHeight: 48),
                   decoration: BoxDecoration(
-                    border: Border(top: BorderSide(color: t.sheetRule, width: .5)),
+                    border: Border(
+                      top: BorderSide(color: t.sheetRule, width: .5),
+                    ),
                   ),
                   child: Row(
                     children: [
                       Expanded(
                         child: Text(
                           niceDate(DateTime.parse(w.day)),
-                          style: t.body(color: t.sheetInk, weight: FontWeight.w400),
+                          style: t.body(
+                            color: t.sheetInk,
+                            weight: FontWeight.w400,
+                          ),
                         ),
                       ),
-                      if (i + 1 < ws.length) Text(_signed(w.kg - ws[i + 1].kg), style: t.sec(t.sheetInk2)),
+                      if (i + 1 < ws.length)
+                        Text(
+                          _signed(w.kg - ws[i + 1].kg),
+                          style: t.sec(t.sheetInk2),
+                        ),
                       const SizedBox(width: 12),
-                      Text('${w.kg.toStringAsFixed(1)} kg', style: t.x(16, color: t.sheetInk)),
+                      Text(
+                        '${w.kg.toStringAsFixed(1)} kg',
+                        style: t.x(16, color: t.sheetInk),
+                      ),
                       IconButton(
                         tooltip: 'Delete this weigh-in',
-                        icon: Icon(Icons.close_rounded, size: 20, color: t.sheetInk2),
+                        icon: Icon(
+                          Icons.close_rounded,
+                          size: 20,
+                          color: t.sheetInk2,
+                        ),
                         onPressed: () {
                           final snap = s.snapshot();
                           s.removeWeight(w);
-                          undoToast(context, 'Weigh-in deleted', () => s.restore(snap));
+                          undoToast(
+                            context,
+                            'Weigh-in deleted',
+                            () => s.restore(snap),
+                          );
                         },
                       ),
                     ],
@@ -491,88 +725,121 @@ class ProgressScreen extends StatelessWidget {
 
   /// Also opened from the weigh-in reminder and the welcome-back sheet.
   static Future<void> logWeight(BuildContext context, Store store) async {
-    final v = await askNumber(context, 'Weight this morning', suffix: 'kg', decimal: true);
-    if (v != null && v > 20 && v < 300) {
-      store.logWeight(v);
-      if (context.mounted) await checkBadges(context, store); // first weigh-in, kg milestones, month targets
+    final v = await askNumber(
+      context,
+      'Weight this morning',
+      initial: store.weighedToday ? store.latestKg!.toStringAsFixed(1) : null,
+      hint: store.latestKg == null
+          ? null
+          : 'Last ${store.latestKg!.toStringAsFixed(1)}',
+      suffix: 'kg',
+      decimal: true,
+      min: 20,
+      max: 300,
+    );
+    if (v == null) return;
+    store.logWeight(v);
+    if (context.mounted) {
+      await checkBadges(
+        context,
+        store,
+      ); // first weigh-in, kg milestones, month targets
     }
   }
 }
 
-/// 84 laps as small ovals, each drawn as far as that day was run (meals eaten / 4).
+/// The 84 days as a grid, a column a week: the more meals logged, the deeper the green. Today is
+/// ringed.
 class _Season extends StatelessWidget {
   const _Season({required this.store});
   final Store store;
+
+  static Color _shade(Daur t, double f) =>
+      f <= 0 ? t.faint : Color.lerp(t.accentSoft, t.accent, f * f)!;
 
   @override
   Widget build(BuildContext context) {
     final t = Daur.of(context);
     final start = DateTime.parse(store.startDay);
-    // the season's laps fill in a wave, week by week
-    return Play(
-      delay: const Duration(milliseconds: 300),
-      duration: const Duration(milliseconds: 1400),
-      curve: Curves.linear,
-      builder: (context, v, _) => GridView.count(
-        crossAxisCount: 12,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        childAspectRatio: 1.6,
-        children: [
-          // column = week, row = weekday, like the design
-          for (var i = 0; i < laps; i++)
-            () {
-              final day = (i % 12) * 7 + i ~/ 12; // row-major grid → week columns
-              final key = dayKey(start.add(Duration(days: day)));
-              final isToday = key == store.today;
-              final k = Curves.easeOut.transform((v * 1.8 - day / laps * .8).clamp(0, 1));
-              return CustomPaint(
-                painter: _Oval(t, (isToday ? store.legsDone : store.lapHistory[key] ?? 0) / 4 * k, isToday),
-              );
-            }(),
-        ],
+    Widget key(double f) => Container(
+      width: 12,
+      height: 12,
+      margin: const EdgeInsets.symmetric(horizontal: 2),
+      decoration: BoxDecoration(
+        color: _shade(t, f),
+        borderRadius: BorderRadius.circular(4),
       ),
     );
+    return Column(
+      children: [
+        // the days fill in a wave, week by week
+        Play(
+          delay: const Duration(milliseconds: 300),
+          duration: const Duration(milliseconds: 1400),
+          curve: Curves.linear,
+          builder: (context, v, _) => GridView.count(
+            crossAxisCount: 12,
+            shrinkWrap: true,
+            padding: EdgeInsets.zero,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 5,
+            crossAxisSpacing: 5,
+            children: [
+              for (var i = 0; i < laps; i++)
+                () {
+                  final day =
+                      (i % 12) * 7 + i ~/ 12; // row-major grid → week columns
+                  final key = dayKey(
+                    DateTime(start.year, start.month, start.day + day),
+                  );
+                  final isToday = key == store.today;
+                  final k = Curves.easeOut.transform(
+                    (v * 1.8 - day / laps * .8).clamp(0, 1),
+                  );
+                  final f =
+                      (isToday ? store.legsDone : store.lapHistory[key] ?? 0) /
+                      4;
+                  return DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Color.lerp(t.faint, _shade(t, f), k),
+                      borderRadius: BorderRadius.circular(6),
+                      border: isToday
+                          ? Border.all(color: t.ink, width: 2)
+                          : null,
+                    ),
+                  );
+                }(),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text('Each square is a day', style: t.meta()),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('0', style: t.meta()),
+                  const SizedBox(width: 4),
+                  for (final f in const [0.0, .5, .75, 1.0]) key(f),
+                  const SizedBox(width: 4),
+                  Text('4 meals', style: t.meta()),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
-}
-
-class _Oval extends CustomPainter {
-  _Oval(this.t, this.frac, this.today);
-  final Daur t;
-  final double frac;
-  final bool today;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final r = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: size.center(Offset.zero), width: 24, height: 13),
-      const Radius.circular(6.5),
-    );
-    canvas.drawRRect(
-      r,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2
-        ..color = t.faint,
-    );
-    if (frac <= 0) return;
-    final m = (Path()..addRRect(r)).computeMetrics().first;
-    canvas.drawPath(
-      m.extractPath(0, m.length * frac),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.4
-        ..strokeCap = StrokeCap.round
-        ..color = today ? t.accent : t.ink,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_Oval o) => o.frac != frac || o.t != t || o.today != today;
 }
 
 /// Weight over the 84 days: weigh-ins as dots, the 7-day average as the line, month targets as
-/// yellow bands at their day, today as a faint line. Day 1 on the left.
+/// soft bands at their day, today as a faint line. Day 1 on the left.
 class _WeightChart extends CustomPainter {
   _WeightChart(this.t, this.s, [this.draw = 1]);
   final Daur t;
@@ -583,14 +850,27 @@ class _WeightChart extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final start = DateTime.parse(s.startDay);
     int dayOf(String key) => DateTime.parse(key).difference(start).inDays;
-    final pts = [for (final w in s.weights) (dayOf(w.day), w.kg)].where((p) => p.$1 >= 0).toList();
+    final pts = [for (final w in s.weights) (dayOf(w.day), w.kg)]
+        .where((p) => p.$1 >= 0)
+        .toList();
     final targets = [
-      for (final (_, r, d) in s.targets) (d, double.parse(r.split('–').first), double.parse(r.split('–').last)),
+      for (final (_, r, d) in s.targets)
+        (d, double.parse(r.split('–').first), double.parse(r.split('–').last)),
     ];
     final todayX = dayOf(s.today);
-    final days = [laps, todayX + 1, ...pts.map((p) => p.$1 + 1)].reduce((a, b) => a > b ? a : b);
-    final ks = [s.startKg, ...pts.map((p) => p.$2), ...targets.map((x) => x.$2), ...targets.map((x) => x.$3)];
-    final lo = ks.reduce((a, b) => a < b ? a : b) - 1, hi = ks.reduce((a, b) => a > b ? a : b) + 1;
+    final days = [
+      laps,
+      todayX + 1,
+      ...pts.map((p) => p.$1 + 1),
+    ].reduce((a, b) => a > b ? a : b);
+    final ks = [
+      s.startKg,
+      ...pts.map((p) => p.$2),
+      ...targets.map((x) => x.$2),
+      ...targets.map((x) => x.$3),
+    ];
+    final lo = ks.reduce((a, b) => a < b ? a : b) - 1,
+        hi = ks.reduce((a, b) => a > b ? a : b) + 1;
     const left = 34.0, bottom = 18.0;
     final w = size.width - left, h = size.height - bottom;
     double x(num d) => left + d / (days - 1) * w;
@@ -611,14 +891,23 @@ class _WeightChart extends CustomPainter {
     }
     for (final (d, text) in [(0, 'Day 1'), (days - 1, 'Day $days')]) {
       final l = label(text);
-      l.paint(canvas, Offset((x(d) - (d == 0 ? 0 : l.width)).clamp(left, size.width - l.width), h + 4));
+      l.paint(
+        canvas,
+        Offset(
+          (x(d) - (d == 0 ? 0 : l.width)).clamp(left, size.width - l.width),
+          h + 4,
+        ),
+      );
     }
 
-    // month targets: a yellow band at the target day
+    // month targets: a band at the target day
     for (final (d, a, b) in targets) {
       canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTRB(x(d) - 5, y(b), x(d) + 5, y(a)), const Radius.circular(4)),
-        Paint()..color = t.accent.withValues(alpha: .5),
+        RRect.fromRectAndRadius(
+          Rect.fromLTRB(x(d) - 5, y(b), x(d) + 5, y(a)),
+          const Radius.circular(4),
+        ),
+        Paint()..color = t.accent.withValues(alpha: .3),
       );
     }
     // today
@@ -626,7 +915,7 @@ class _WeightChart extends CustomPainter {
       Offset(x(todayX), 0),
       Offset(x(todayX), h),
       Paint()
-        ..color = t.lane
+        ..color = t.outline
         ..strokeWidth = 1,
     );
 
@@ -635,17 +924,40 @@ class _WeightChart extends CustomPainter {
     final reach = left + (x(pts.last.$1) - left) * draw;
     for (final (d, kg) in pts) {
       if (x(d) > reach + .5) continue;
-      canvas.drawCircle(Offset(x(d), y(kg)), 2.6, Paint()..color = t.ink2);
+      canvas.drawCircle(Offset(x(d), y(kg)), 2.6, Paint()..color = t.outline);
     }
     // 7-day average at each weigh-in day
     final avg = <Offset>[
       for (final (d, _) in pts)
         () {
-          final win = pts.where((p) => p.$1 <= d && p.$1 > d - 7).map((p) => p.$2).toList();
+          final win = pts
+              .where((p) => p.$1 <= d && p.$1 > d - 7)
+              .map((p) => p.$2)
+              .toList();
           return Offset(x(d), y(win.reduce((a, b) => a + b) / win.length));
         }(),
     ];
     if (avg.length > 1) {
+      // the area under it, revealed with the line
+      canvas.save();
+      canvas.clipRect(Rect.fromLTRB(left, 0, reach, h));
+      canvas.drawPath(
+        Path()..addPolygon([
+          Offset(avg.first.dx, h),
+          ...avg,
+          Offset(avg.last.dx, h),
+        ], true),
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              t.accent.withValues(alpha: .22),
+              t.accent.withValues(alpha: 0),
+            ],
+          ).createShader(Rect.fromLTRB(left, 0, size.width, h)),
+      );
+      canvas.restore();
       final m = (Path()..addPolygon(avg, false)).computeMetrics().first;
       canvas.drawPath(
         m.extractPath(0, m.length * draw),
@@ -654,7 +966,7 @@ class _WeightChart extends CustomPainter {
           ..strokeWidth = 3
           ..strokeJoin = StrokeJoin.round
           ..strokeCap = StrokeCap.round
-          ..color = t.ink,
+          ..color = t.accent,
       );
     }
     // today's mark pops in when the line arrives
@@ -667,7 +979,7 @@ class _WeightChart extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.5
-        ..color = t.ground,
+        ..color = t.card,
     );
   }
 
@@ -684,11 +996,15 @@ class _Spark extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (v.length < 2) return;
-    final lo = v.reduce((a, b) => a < b ? a : b), hi = v.reduce((a, b) => a > b ? a : b);
+    final lo = v.reduce((a, b) => a < b ? a : b),
+        hi = v.reduce((a, b) => a > b ? a : b);
     final span = hi - lo == 0 ? 1 : hi - lo;
     final pts = [
       for (final (i, x) in v.indexed)
-        Offset(i / (v.length - 1) * size.width, size.height - 3 - (x - lo) / span * (size.height - 6)),
+        Offset(
+          i / (v.length - 1) * size.width,
+          size.height - 3 - (x - lo) / span * (size.height - 6),
+        ),
     ];
     canvas.drawPath(
       Path()..addPolygon(pts, false),
@@ -696,7 +1012,7 @@ class _Spark extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2
         ..strokeJoin = StrokeJoin.round
-        ..color = t.ink,
+        ..color = t.accent,
     );
     canvas.drawCircle(pts.last, 3.5, Paint()..color = t.accent);
   }
@@ -713,12 +1029,14 @@ class _Rings extends CustomPainter {
   final List<double?> gains;
   final double grow; // 0..1: the rings fill one after another, outside in
 
-  /// Yellow outside (the headline area), then ink getting lighter inward: one accent, one role.
-  static Color shade(Daur t, int i) => i == 0 ? t.accent : t.ink.withValues(alpha: const [1.0, 1.0, .82, .64][i]);
+  /// Green outside (the headline area), getting lighter inward.
+  static Color shade(Daur t, int i) =>
+      Color.lerp(t.accent, t.card, const [0.0, .24, .44, .62][i])!;
 
   @override
   void paint(Canvas canvas, Size size) {
-    const stroke = 10.0, gap = 3.0; // leaves the middle ~76 px across for the overall number
+    const stroke = 10.0,
+        gap = 3.0; // leaves the middle ~76 px across for the overall number
     final c = size.center(Offset.zero);
     for (final (i, g) in gains.indexed) {
       final r = size.shortestSide / 2 - stroke / 2 - i * (stroke + gap);
@@ -729,12 +1047,16 @@ class _Rings extends CustomPainter {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = stroke
-          ..color = t.ink.withValues(alpha: .12),
+          ..color = t.faint,
       );
       if (g == null) continue;
-      final k = Curves.easeOutCubic.transform(((grow - i * .15) / .55).clamp(0, 1));
+      final k = Curves.easeOutCubic.transform(
+        ((grow - i * .15) / .55).clamp(0, 1),
+      );
       if (k <= 0) continue;
-      final frac = (g / .5).clamp(0.03, 1.0) * k; // a sliver even for a loss, so the ring reads as measured
+      final frac =
+          (g / .5).clamp(0.03, 1.0) *
+          k; // a sliver even for a loss, so the ring reads as measured
       canvas.drawArc(
         rect,
         -1.5708,
@@ -750,5 +1072,6 @@ class _Rings extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Rings o) => o.gains != gains || o.t != t || o.grow != grow;
+  bool shouldRepaint(_Rings o) =>
+      o.gains != gains || o.t != t || o.grow != grow;
 }

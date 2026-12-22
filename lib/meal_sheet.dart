@@ -1,27 +1,36 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'activity_anim.dart' show Stamp;
 import 'adaptive.dart';
 import 'food_db.dart' show editFood;
 import 'food_search.dart';
 import 'foods.dart';
+import 'motion.dart';
 import 'plan.dart';
 import 'meal_ai.dart';
 import 'store.dart';
 import 'theme.dart';
+import 'ui.dart';
 import 'visuals.dart';
 import 'today.dart' show Cta, thousands, junkStatus;
 
 /// Opens the logging sheet for [meal], or for an extra between meals when [meal] is null.
 /// Returns a short message for the undo snackbar, or null if nothing changed.
-Future<String?> showMealSheet(BuildContext context, Store store, {Meal? meal, int n = 0}) =>
-    showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => MealSheet(store: store, meal: meal, n: n),
-    );
+Future<String?> showMealSheet(
+  BuildContext context,
+  Store store, {
+  Meal? meal,
+  int n = 0,
+  bool other = false,
+}) => showModalBottomSheet<String>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  backgroundColor: Daur.of(context).ground,
+  builder: (_) => MealSheet(store: store, meal: meal, n: n, other: other),
+);
 
 enum _Mode { plan, other }
 
@@ -35,10 +44,17 @@ String qtyText(double q) => q == .5
     : '$q';
 
 class MealSheet extends StatefulWidget {
-  const MealSheet({super.key, required this.store, this.meal, this.n = 0});
+  const MealSheet({
+    super.key,
+    required this.store,
+    this.meal,
+    this.n = 0,
+    this.other = false,
+  });
   final Store store;
   final Meal? meal;
   final int n;
+  final bool other; // open on "Something else"
   @override
   State<MealSheet> createState() => _MealSheetState();
 }
@@ -49,12 +65,18 @@ class _MealSheetState extends State<MealSheet> {
   bool get isExtra => m == null;
   bool get logged => m != null && s.done.containsKey(m!.id);
 
-  late _Mode mode = isExtra || s.ateOther(m!) ? _Mode.other : _Mode.plan;
-  late int opt = m == null ? 0 : m!.options.indexOf(s.chosen(m!)); // the same option Today shows
+  late _Mode mode = isExtra || widget.other || s.ateOther(m!)
+      ? _Mode.other
+      : _Mode.plan;
+  late int opt = m == null
+      ? 0
+      : m!.options.indexOf(s.chosen(m!)); // the same option Today shows
   late double portion = m == null ? 1 : s.portionOf(m!);
   late final List<Eaten> plate = [...?s.other[m?.id]];
   final _search = TextEditingController();
+  // the search box keeps its keyboard when what's above it folds away
   final _searchKey = GlobalKey();
+  bool _searching = false;
   String? _cat; // category chip; ignored while typing (search looks everywhere)
   String get query => _search.text;
 
@@ -78,11 +100,15 @@ class _MealSheetState extends State<MealSheet> {
       : plate.fold(0, (a, e) => a + e.totalProtein);
 
   /// Logging this selection makes a new junk meal (a keep-rare food where there wasn't one).
-  bool get addsJunk => mode == _Mode.other && plate.any((e) => e.rare) && !(m != null && s.mealRare(m!));
+  bool get addsJunk =>
+      mode == _Mode.other &&
+      plate.any((e) => e.rare) &&
+      !(m != null && s.mealRare(m!));
 
   /// The day's totals if this selection is logged (replacing what this meal counted before).
   (int, int) get after {
-    final prevK = logged ? s.mealKcal(m!) : 0, prevP = logged ? s.mealProtein(m!) : 0;
+    final prevK = logged ? s.mealKcal(m!) : 0,
+        prevP = logged ? s.mealProtein(m!) : 0;
     return (s.kcal - prevK + selKcal, s.protein - prevP + selProtein);
   }
 
@@ -110,14 +136,19 @@ class _MealSheetState extends State<MealSheet> {
       setState(() {
         for (final e in items) {
           final i = plate.indexWhere((p) => p.name == e.name);
-          i < 0 ? plate.add(e) : plate[i] = plate[i].withQty(plate[i].qty + e.qty);
+          i < 0
+              ? plate.add(e)
+              : plate[i] = plate[i].withQty(plate[i].qty + e.qty);
         }
         _search.clear();
       });
       HapticFeedback.mediumImpact();
-      if (items.isEmpty) _say('Couldn\'t find food in that. Try "2 parathas and an egg".');
+      if (items.isEmpty)
+        _say('Couldn\'t find food in that. Try "2 parathas and an egg".');
     } on AiQuotaGone {
-      _say('Today\'s free AI estimates are used up. Back at ${MealAi.resetsAt()}.');
+      _say(
+        'Today\'s free AI estimates are used up. Back at ${MealAi.resetsAt()}.',
+      );
     } catch (e) {
       debugPrint('MealAi: $e');
       _say('AI estimate unavailable right now. Search the list instead.');
@@ -127,8 +158,9 @@ class _MealSheetState extends State<MealSheet> {
     }
   }
 
-  void _say(String msg) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(behavior: SnackBarBehavior.floating, content: Text(msg)));
+  void _say(String msg) => ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(behavior: SnackBarBehavior.floating, content: Text(msg)),
+  );
 
   Widget _aiRow(Daur t, String text) {
     final saved = s.hasEstimate(text); // estimated before: reused, no AI
@@ -142,7 +174,10 @@ class _MealSheetState extends State<MealSheet> {
             Container(
               width: 40,
               height: 40,
-              decoration: BoxDecoration(color: t.accent, shape: BoxShape.circle),
+              decoration: BoxDecoration(
+                color: t.accent,
+                shape: BoxShape.circle,
+              ),
               child: _aiBusy
                   ? Padding(
                       padding: const EdgeInsets.all(11),
@@ -151,7 +186,13 @@ class _MealSheetState extends State<MealSheet> {
                         valueColor: AlwaysStoppedAnimation(t.onAccent),
                       ),
                     )
-                  : Icon(saved ? Icons.bookmark_rounded : Icons.auto_awesome_rounded, color: t.onAccent, size: 20),
+                  : Icon(
+                      saved
+                          ? Icons.bookmark_rounded
+                          : Icons.auto_awesome_rounded,
+                      color: t.onAccent,
+                      size: 20,
+                    ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -173,7 +214,8 @@ class _MealSheetState extends State<MealSheet> {
                         ? 'Saved earlier · no AI used'
                         : switch (_aiLeft) {
                             null => 'AI · check the numbers before logging',
-                            0 => 'Free AI used up today · back at ${MealAi.resetsAt()}',
+                            0 =>
+                              'Free AI used up today · back at ${MealAi.resetsAt()}',
                             final n => 'AI · $n left today · check the numbers',
                           },
                     style: t.meta(t.sheetInk2),
@@ -187,7 +229,9 @@ class _MealSheetState extends State<MealSheet> {
     );
   }
 
-  void _setQty(int i, double q) => setState(() => q <= 0 ? plate.removeAt(i) : plate[i] = plate[i].withQty(q));
+  void _setQty(int i, double q) => setState(
+    () => q <= 0 ? plate.removeAt(i) : plate[i] = plate[i].withQty(q),
+  );
 
   Future<void> _custom() async {
     final e = await editFood(context, s, name: query.trim());
@@ -210,7 +254,10 @@ class _MealSheetState extends State<MealSheet> {
     } else {
       s.logMeal(m!, instead: List.of(plate));
     }
-    Navigator.pop(context, '${m!.name} ${wasLogged ? 'updated' : 'logged'} · $selKcal kcal');
+    Navigator.pop(
+      context,
+      '${m!.name} ${wasLogged ? 'updated' : 'logged'} · $selKcal kcal',
+    );
   }
 
   @override
@@ -220,6 +267,9 @@ class _MealSheetState extends State<MealSheet> {
     final over = aK - s.kcalGoal;
     final canLog = mode == _Mode.plan || plate.isNotEmpty;
     final name = isExtra ? 'extra' : m!.name.toLowerCase();
+    final keys = MediaQuery.viewInsetsOf(context).bottom > 0;
+    // while searching, the room above the keyboard belongs to the results
+    final searching = mode == _Mode.other && (keys || query.isNotEmpty);
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -228,194 +278,291 @@ class _MealSheetState extends State<MealSheet> {
         initialChildSize: .86,
         maxChildSize: .96,
         minChildSize: .5,
-        builder: (context, scroll) => Column(
-          children: [
-            Expanded(
-              child: ListView(
-                controller: scroll,
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                children: [
-                  // header
-                  if (!isExtra) Text('Meal ${widget.n ~/ 100} of 4', style: t.sec(t.sheetRed)),
-                  Text(isExtra ? 'Extra' : m!.name, style: t.title(t.sheetInk)),
-                  Text(isExtra ? 'Between meals · counts to the day' : m!.window, style: t.sec(t.sheetInk2)),
-                  const SizedBox(height: 16),
-                  // impact before logging
-                  Text.rich(
-                    TextSpan(
-                      style: t.sec(t.sheetInk2),
-                      children: [
-                        const TextSpan(text: 'Today after this: '),
-                        TextSpan(
-                          text: '${thousands(aK)} of ${thousands(s.kcalGoal)} kcal',
-                          style: TextStyle(color: over > 0 ? t.sheetRed : t.sheetInk, fontWeight: FontWeight.w600),
+        builder: (context, scroll) {
+          if (searching != _searching) {
+            _searching = searching;
+            // the list just lost (or got back) its top: start from there, with the search box
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (scroll.hasClients) scroll.jumpTo(0);
+            });
+          }
+          return Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  controller: scroll,
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  children: [
+                    if (!searching) ...[
+                      Row(
+                        children: [
+                          IconDisc(
+                            isExtra ? Icons.add_rounded : mealIcon(m!.id),
+                            size: 48,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  isExtra ? 'Extra' : m!.name,
+                                  style: t.title(),
+                                ),
+                                Text(
+                                  isExtra
+                                      ? 'Between meals · counts to the day'
+                                      : 'Meal ${widget.n ~/ 100} of 4 · ${m!.window}',
+                                  style: t.sec(),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      // impact before logging: the day's bar moves as you pick
+                      Panel(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Today after this', style: t.sec()),
+                            const SizedBox(height: 4),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.baseline,
+                              textBaseline: TextBaseline.alphabetic,
+                              children: [
+                                Odometer(
+                                  text: thousands(aK),
+                                  style: t.x(
+                                    28,
+                                    weight: FontWeight.w800,
+                                    color: over > 0 && !s.gaining
+                                        ? t.alert
+                                        : t.ink,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      'of ${thousands(s.kcalGoal)} kcal',
+                                      style: t.sec(),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerRight,
+                                    child: Text(
+                                      '$aP g protein',
+                                      style: t.sec(t.ink),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Meter(
+                              frac: aK / s.kcalGoal,
+                              color: over > 0 && !s.gaining ? t.alert : null,
+                            ),
+                            if (over > 0) ...[
+                              const SizedBox(height: 8),
+                              Text(
+                                'Over by ${thousands(over)} kcal',
+                                style: t.sec(s.gaining ? null : t.alert),
+                              ),
+                            ],
+                            if (addsJunk) ...[
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.fastfood_outlined,
+                                    size: 18,
+                                    color: t.alert,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      junkStatus(s, adding: 1).$1,
+                                      style: t.sec(t.alert),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ],
                         ),
-                        TextSpan(text: ' · $aP g protein${over > 0 ? ' · over by ${thousands(over)}' : ''}'),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: (aK / s.kcalGoal).clamp(0, 1),
-                      minHeight: 8,
-                      backgroundColor: t.sheetRule,
-                      color: over > 0 ? t.sheetRed : t.sheetInk,
-                    ),
-                  ),
-                  if (addsJunk) ...[
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Icon(Icons.fastfood_outlined, size: 18, color: t.sheetRed),
-                        const SizedBox(width: 8),
-                        Expanded(child: Text(junkStatus(s, adding: 1).$1, style: t.sec(t.sheetRed))),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: 14),
+                      if (!isExtra)
+                        Segments<_Mode>(
+                          onSheet: true,
+                          items: const [
+                            (_Mode.plan, 'Planned', Icons.check_circle_outline),
+                            (_Mode.other, 'Something else', Icons.swap_horiz),
+                          ],
+                          value: mode,
+                          onChanged: (v) => setState(() => mode = v),
+                        ),
+                    ],
+                    const SizedBox(height: 12),
+                    ...(mode == _Mode.plan ? _planned(t) : _other(t)),
                   ],
-                  const SizedBox(height: 20),
-                  if (!isExtra)
-                    Segments<_Mode>(
-                      onSheet: true,
-                      items: const [
-                        (_Mode.plan, 'Planned', Icons.check_circle_outline),
-                        (_Mode.other, 'Something else', Icons.swap_horiz),
-                      ],
-                      value: mode,
-                      onChanged: (v) => setState(() => mode = v),
-                    ),
-                  const SizedBox(height: 12),
-                  ...(mode == _Mode.plan ? _planned(t) : _other(t)),
-                ],
+                ),
               ),
-            ),
-            // actions stay in the thumb zone
-            Container(
-              decoration: BoxDecoration(
-                color: t.sheet,
-                border: Border(top: BorderSide(color: t.sheetRule)),
-              ),
-              padding: EdgeInsets.fromLTRB(16, 12, 16, 8 + MediaQuery.paddingOf(context).bottom),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (mode == _Mode.other && plate.isNotEmpty) _plate(t),
-                  Cta(
-                    label: !canLog
-                        ? 'Pick what you ate'
-                        : isExtra
-                        ? 'Add extra'
-                        : logged
-                        ? 'Update $name'
-                        : 'Log $name',
-                    trailing: canLog ? '$selKcal kcal' : null,
-                    muted: !canLog,
-                    onDark: false,
-                    onTap: canLog ? _log : null,
+              // actions stay in the thumb zone; nothing to log yet, nothing in the results' way
+              if (canLog || !searching)
+                Container(
+                  decoration: BoxDecoration(
+                    color: t.card,
+                    border: Border(top: BorderSide(color: t.rule)),
                   ),
-                  if (!isExtra && MediaQuery.viewInsetsOf(context).bottom == 0)
-                    TextButton(
-                      onPressed: () {
-                        HapticFeedback.selectionClick();
-                        final msg = logged ? '${m!.name} cleared' : '${m!.name} skipped';
-                        logged ? s.unlogMeal(m!) : s.skipMeal(m!);
-                        Navigator.pop(context, msg);
-                      },
-                      child: Text(logged ? 'Clear $name' : 'Skip $name', style: t.sec(t.sheetInk2)),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    12,
+                    16,
+                    8 + MediaQuery.paddingOf(context).bottom,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (mode == _Mode.other && plate.isNotEmpty)
+                        _plate(t, keys ? 96 : 168),
+                      Cta(
+                        label: !canLog
+                            ? 'Pick what you ate'
+                            : isExtra
+                            ? 'Add extra'
+                            : logged
+                            ? 'Update $name'
+                            : 'Log $name',
+                        trailing: canLog ? '$selKcal kcal' : null,
+                        muted: !canLog,
+                        onDark: false,
+                        onTap: canLog ? _log : null,
+                      ),
+                      if (!isExtra && !searching)
+                        TextButton(
+                          onPressed: () {
+                            HapticFeedback.selectionClick();
+                            final msg = logged
+                                ? '${m!.name} cleared'
+                                : '${m!.name} skipped';
+                            logged ? s.unlogMeal(m!) : s.skipMeal(m!);
+                            Navigator.pop(context, msg);
+                          },
+                          child: Text(
+                            logged ? 'Clear $name' : 'Skip $name',
+                            style: t.sec(t.sheetInk2),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          );
+        },
       ),
     );
   }
 
   List<Widget> _planned(Daur t) => [
     for (final (i, o) in m!.options.indexed)
-      InkWell(
-        onTap: () {
-          HapticFeedback.selectionClick();
-          setState(() => opt = i);
-        },
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // the option's food icon; a check badge marks the chosen one
-              Stack(
-                clipBehavior: Clip.none,
+      Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Semantics(
+          selected: i == opt,
+          inMutuallyExclusiveGroup: true,
+          child: Panel(
+            tint: i == opt ? t.accentSoft : null,
+            onTap: () {
+              HapticFeedback.selectionClick();
+              setState(() => opt = i);
+            },
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            // the chosen one opens to show what's in it
+            child: AnimatedSize(
+              duration: reduceMotion(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 260),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  IconDisc(foodIcon(o.name), size: 40, onSheet: true),
-                  if (i == opt)
-                    Positioned(
-                      right: -4,
-                      bottom: -4,
-                      child: Container(
-                        decoration: BoxDecoration(color: t.sheet, shape: BoxShape.circle),
-                        child: Icon(Icons.check_circle, color: t.sheetRed, size: 20),
-                      ),
+                  Stamp(
+                    key: ValueKey(i == opt),
+                    on: i == opt,
+                    child: i == opt
+                        ? Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: t.accent,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.check_rounded,
+                              color: t.onAccent,
+                              size: 24,
+                            ),
+                          )
+                        : IconDisc(foodIcon(o.name), size: 42),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(o.name, style: t.body()),
+                        Text(
+                          '${(s.optKcal(m!, o) * (i == opt ? portion : 1)).round()} kcal · ${(s.optProtein(m!, o) * (i == opt ? portion : 1)).round()} g protein',
+                          style: t.sec(),
+                        ),
+                        if (i == opt) ...[
+                          const SizedBox(height: 6),
+                          Text(o.items.join(' · '), style: t.sec(t.ink)),
+                        ],
+                        // the menu is written for 1,800 kcal; a personal plan eats more or less of it
+                        if (i == opt && (s.mealScale(m!) - 1).abs() >= .05)
+                          Text(
+                            'Your portion: ${(s.mealScale(m!) * 100).round()}% of this',
+                            style: t.meta(t.accent),
+                          ),
+                      ],
                     ),
-                ],
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(o.name, style: t.body(color: t.sheetInk)),
-                    if (i == opt) Text(o.items.join(' · '), style: t.sec(t.sheetInk2)),
-                    // the menu is written for 1,800 kcal; a personal plan eats more or less of it
-                    if (i == opt && (s.mealScale(m!) - 1).abs() >= .05)
-                      Text('Your portion: ${(s.mealScale(m!) * 100).round()}% of this', style: t.meta(t.sheetRed)),
-                  ],
-                ),
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text('${(s.optKcal(m!, o) * (i == opt ? portion : 1)).round()} kcal', style: t.sec(t.sheetInk)),
-                  Text(
-                    '${(s.optProtein(m!, o) * (i == opt ? portion : 1)).round()} g protein',
-                    style: t.meta(t.sheetInk2),
                   ),
                 ],
               ),
-            ],
+            ),
           ),
         ),
       ),
+    const SizedBox(height: 6),
+    Text('How much?', style: t.sec(t.ink)),
     const SizedBox(height: 8),
-    Text('How much?', style: t.meta(t.sheetInk2)),
-    const SizedBox(height: 8),
-    Wrap(
-      spacing: 8,
-      children: [
+    Segments<double>(
+      onSheet: true,
+      items: [
         for (final p in _portions)
-          ChoiceChip(
-            label: Text(p == 1 ? 'As planned' : '${qtyText(p)}×'),
-            selected: portion == p,
-            onSelected: (_) {
-              HapticFeedback.selectionClick();
-              setState(() => portion = p);
-            },
-            selectedColor: t.accent,
-            labelStyle: TextStyle(color: portion == p ? t.onAccent : t.sheetInk, fontWeight: FontWeight.w600),
-            backgroundColor: t.sheet,
-            side: BorderSide(color: t.sheetRule),
-          ),
+          (p, p == 1 ? 'As planned' : '${qtyText(p)}×', null),
       ],
+      value: portion,
+      onChanged: (p) => setState(() => portion = p),
     ),
     if (m!.note.isNotEmpty) ...[
       const SizedBox(height: 16),
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.block, size: 18, color: t.sheetRed),
+          Icon(Icons.info_outline_rounded, size: 18, color: t.ink2),
           const SizedBox(width: 8),
           Expanded(child: Text(m!.note, style: t.sec(t.sheetInk2))),
         ],
@@ -432,12 +579,19 @@ class _MealSheetState extends State<MealSheet> {
           .map((r) => foods.where((f) => f.name == r).map(Eaten.of).firstOrNull)
           .whereType<Eaten>(),
     ];
-    final list = foods.where((f) => q.isEmpty ? (_cat == null || f.cat == _cat) : f.matches(q)).map(Eaten.of).toList();
+    final list = foods
+        .where(
+          (f) => q.isEmpty ? (_cat == null || f.cat == _cat) : f.matches(q),
+        )
+        .map(Eaten.of)
+        .toList();
     // foods the AI estimated before are searchable too: no AI the second time
     list.addAll(
       s.aiFoods.where(
         (e) =>
-            (q.isNotEmpty ? foodMatches(e.name, '', q) : _cat != null && e.cat == _cat) &&
+            (q.isNotEmpty
+                ? foodMatches(e.name, '', q)
+                : _cat != null && e.cat == _cat) &&
             !list.any((f) => f.name == e.name),
       ),
     );
@@ -453,7 +607,7 @@ class _MealSheetState extends State<MealSheet> {
           padding: const EdgeInsets.symmetric(vertical: 10),
           child: Row(
             children: [
-              IconDisc(foodIcon(e.name, e.cat), size: 40, onSheet: true, rare: e.rare),
+              IconDisc(foodIcon(e.name, e.cat), size: 40, rare: e.rare),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -464,52 +618,69 @@ class _MealSheetState extends State<MealSheet> {
                       style: t.body(color: t.sheetInk, weight: FontWeight.w500),
                     ),
                     const SizedBox(height: 2),
-                    Wrap(
-                      spacing: 10,
-                      children: [
-                        Text(portionText ?? 'portion', style: t.meta(t.sheetInk2)),
-                        Stat(Icons.local_fire_department_outlined, '${e.kcal}', color: t.sheetInk2, size: 12),
-                        Stat(Icons.fitness_center_rounded, '${e.protein} g', color: t.sheetInk2, size: 12),
-                      ],
+                    Text(portionText ?? 'portion', style: t.meta()),
+                    Text(
+                      '${e.kcal} kcal · ${e.protein} g protein',
+                      style: t.sec(t.ink),
                     ),
                   ],
                 ),
               ),
-              if (inPlate != null)
-                Text('${qtyText(inPlate.qty)}×', style: t.body(color: t.sheetRed))
-              else
-                Icon(Icons.add_circle_outline, color: t.sheetInk2),
+              // the + turns green and counts once it's on the plate
+              Pop(
+                trigger: inPlate?.qty ?? 0,
+                child: Container(
+                  width: 34,
+                  height: 34,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: inPlate == null ? t.accentSoft : t.accent,
+                    shape: BoxShape.circle,
+                  ),
+                  child: inPlate == null
+                      ? Icon(Icons.add_rounded, size: 20, color: t.accent)
+                      : Text(
+                          '${qtyText(inPlate.qty)}×',
+                          style: t.x(13, color: t.onAccent),
+                        ),
+                ),
+              ),
             ],
           ),
         ),
       );
     }
 
-    String portionOf(Eaten e) =>
-        e.portion.isNotEmpty ? e.portion : foods.where((f) => f.name == e.name).firstOrNull?.portion ?? 'your portion';
+    String portionOf(Eaten e) => e.portion.isNotEmpty
+        ? e.portion
+        : foods.where((f) => f.name == e.name).firstOrNull?.portion ??
+              'your portion';
 
     return [
       TextField(
         key: _searchKey,
         controller: _search,
-        // bring the search box to the top so results get the room above the keyboard
-        onTap: () => Future.delayed(const Duration(milliseconds: 350), () {
-          final c = _searchKey.currentContext;
-          if (c != null && c.mounted) Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 250));
-        }),
         onChanged: (_) => setState(() {}),
         style: t.body(color: t.sheetInk, weight: FontWeight.w400),
         decoration: InputDecoration(
           hintText: 'Search, e.g. biryani, beef, singara',
           hintStyle: t.sec(t.sheetInk2),
           prefixIcon: Icon(Icons.search, color: t.sheetInk2),
+          suffixIcon: query.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Clear search',
+                  icon: Icon(Icons.close_rounded, color: t.sheetInk2),
+                  onPressed: () => setState(_search.clear),
+                ),
           filled: true,
-          fillColor: t.sheetRule.withValues(alpha: .5),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+          fillColor: t.card,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide.none,
+          ),
         ),
       ),
-      // describe it instead of searching: AI splits it into items with kcal and protein
-      if (query.trim().length >= 3 && !kIsWeb) _aiRow(t, query.trim()),
       if (q.isEmpty) ...[
         const SizedBox(height: 10),
         SizedBox(
@@ -524,7 +695,11 @@ class _MealSheetState extends State<MealSheet> {
                     child: ChoiceChip(
                       avatar: key == null
                           ? null
-                          : Icon(categoryIcon(key), size: 18, color: _cat == key ? t.onAccent : t.sheetInk),
+                          : Icon(
+                              categoryIcon(key),
+                              size: 18,
+                              color: _cat == key ? t.onAccent : t.sheetInk,
+                            ),
                       label: Text(label),
                       selected: _cat == key,
                       onSelected: (_) {
@@ -532,9 +707,13 @@ class _MealSheetState extends State<MealSheet> {
                         setState(() => _cat = key);
                       },
                       selectedColor: t.accent,
-                      labelStyle: TextStyle(color: _cat == key ? t.onAccent : t.sheetInk, fontWeight: FontWeight.w600),
-                      backgroundColor: t.sheet,
-                      side: BorderSide(color: t.sheetRule),
+                      labelStyle: TextStyle(
+                        color: _cat == key ? t.onAccent : t.sheetInk,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      backgroundColor: t.card,
+                      shape: const StadiumBorder(),
+                      side: BorderSide(color: _cat == key ? t.accent : t.rule),
                       showCheckmark: false,
                     ),
                   ),
@@ -542,24 +721,47 @@ class _MealSheetState extends State<MealSheet> {
           ),
         ),
       ],
-      const SizedBox(height: 8),
+      const SizedBox(height: 12),
       if (mineFiltered.isNotEmpty) ...[
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Text('Yours and recent', style: t.meta(t.sheetInk2)),
+        Text('Yours and recent', style: t.sec(t.ink)),
+        const SizedBox(height: 8),
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          child: Column(
+            children: [
+              for (final e in mineFiltered) row(e, portionText: portionOf(e)),
+            ],
+          ),
         ),
-        for (final e in mineFiltered) row(e, portionText: portionOf(e)),
-        Divider(color: t.sheetRule),
+        const SizedBox(height: 12),
       ],
-      for (final e in list.where((e) => !mineFiltered.any((x) => x.name == e.name))) row(e, portionText: portionOf(e)),
+      if (list.any((e) => !mineFiltered.any((x) => x.name == e.name)))
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          child: Column(
+            children: [
+              for (final e in list.where(
+                (e) => !mineFiltered.any((x) => x.name == e.name),
+              ))
+                row(e, portionText: portionOf(e)),
+            ],
+          ),
+        ),
+      // describe it instead of searching: AI splits it into items with kcal and protein
+      if (query.trim().length >= 3 && !kIsWeb) _aiRow(t, query.trim()),
       ListTile(
         contentPadding: EdgeInsets.zero,
-        leading: Icon(Icons.edit_note, color: t.sheetRed),
+        leading: Icon(Icons.edit_note, color: t.accent),
         title: Text(
-          q.isEmpty ? 'Add a custom food' : 'Add “${query.trim()}” as a custom food',
-          style: t.body(color: t.sheetRed),
+          q.isEmpty
+              ? 'Add a custom food'
+              : 'Add “${query.trim()}” as a custom food',
+          style: t.body(color: t.accent),
         ),
-        subtitle: Text('Name and kcal; it stays in "Yours" next time', style: t.meta(t.sheetInk2)),
+        subtitle: Text(
+          'Name and kcal; it stays in "Yours" next time',
+          style: t.meta(t.sheetInk2),
+        ),
         onTap: _custom,
       ),
     ];
@@ -568,8 +770,8 @@ class _MealSheetState extends State<MealSheet> {
 
 extension on _MealSheetState {
   /// What's on the plate, pinned above the button so the food list never jumps.
-  Widget _plate(Daur t) => ConstrainedBox(
-    constraints: const BoxConstraints(maxHeight: 168),
+  Widget _plate(Daur t, double most) => ConstrainedBox(
+    constraints: BoxConstraints(maxHeight: most),
     child: ListView(
       shrinkWrap: true,
       padding: const EdgeInsets.only(bottom: 8),
@@ -585,7 +787,10 @@ extension on _MealSheetState {
                         text: e.name,
                         style: t.body(color: t.sheetInk),
                       ),
-                      TextSpan(text: '  ${e.totalKcal} kcal', style: t.meta(t.sheetInk2)),
+                      TextSpan(
+                        text: '  ${e.totalKcal} kcal',
+                        style: t.meta(t.sheetInk2),
+                      ),
                     ],
                   ),
                   maxLines: 1,
