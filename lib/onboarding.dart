@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import 'activity_anim.dart';
 import 'adaptive.dart';
+import 'build_channel.dart';
 import 'cloud.dart';
 import 'journey.dart' show TrainingDays;
 import 'motion.dart';
@@ -94,7 +95,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                             const DaurMark(size: 44),
                             const SizedBox(width: 12),
                             Text(
-                              'Daur',
+                              appDisplayName,
                               style: t.x(30, weight: FontWeight.w800),
                             ),
                           ],
@@ -136,6 +137,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                             Icons.family_restroom_rounded,
                             'Needed to follow, or be followed by, a trainer or family',
                           ),
+                          if (isPreview)
+                            const Tip(
+                              Icons.science_outlined,
+                              'Beside your Daur app, with the same backup when you sign in',
+                            ),
                           const SizedBox(height: 16),
                           GoogleButton(busy: c.busy, onPressed: _signIn),
                           const SizedBox(height: 4),

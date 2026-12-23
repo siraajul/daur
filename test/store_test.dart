@@ -1484,4 +1484,49 @@ void main() {
     s.noteSteps(6100);
     expect(s.weekStepsTyped, isFalse);
   });
+
+  test('data from Preview build 121: read in full, and what this version does not use is kept', () async {
+    final now = DateTime.now(), today = dayKey(now);
+    String ago(int d) => dayKey(DateTime(now.year, now.month, now.day - d));
+    final old = {
+      'backupVersion': 1,
+      'dietPreference': 'vegetarian',
+      'trainingSetup': 'home',
+      'allergyNotes': 'No peanuts',
+      'appLanguage': 'bn',
+      'crashReports': false,
+      'enabledModules': ['fasting'],
+      'programmes': [
+        {'startDay': ago(200), 'startKg': 80.0},
+      ],
+      'programmePausedOn': ago(10),
+      'startDay': ago(30), // paused on lap 21
+      'savedAt': 5,
+      'onboarded': true,
+      'today': today,
+      'done': {meals.first.id: '08:30'},
+      'water': 4,
+      'weights': [
+        {'d': ago(12), 'v': 71.2},
+      ],
+      'lapHistory': {ago(12): 4},
+      'chart': null,
+    };
+    SharedPreferences.setMockInitialValues({'daur': jsonEncode(old)});
+    final s = await Store.load();
+    expect(s.lap, 21);
+    expect(s.water, 4);
+    expect(s.weights.single.kg, 71.2);
+    expect(s.foodNotes, 'No peanuts');
+    s.setWater(5);
+    final again = await Store.load();
+    final j = jsonDecode(again.snapshot()) as Map;
+    for (final k in ['backupVersion', 'dietPreference', 'trainingSetup', 'allergyNotes', 'appLanguage', 'enabledModules', 'programmes']) {
+      expect(j[k], old[k], reason: k);
+    }
+    expect(j.containsKey('programmePausedOn'), isFalse); // resumed once, not again every day
+    expect(again.lap, 21);
+    again.eraseAll();
+    expect(again.foodNotes, isEmpty);
+  });
 }

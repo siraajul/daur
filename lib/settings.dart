@@ -38,7 +38,7 @@ class SettingsScreen extends StatelessWidget {
             children: [
               const PageHeader('Settings'),
               const SizedBox(height: 16),
-              const _Account(),
+              _Account(s),
               _Group('App', [
                 _Row(
                   Icons.notifications_outlined,
@@ -59,7 +59,11 @@ class SettingsScreen extends StatelessWidget {
                 _Row(
                   Icons.shield_outlined,
                   'Your data',
-                  Cloud.instance.signedIn ? 'Backed up' : 'This phone',
+                  Cloud.instance.conflict != null
+                      ? 'Two copies'
+                      : Cloud.instance.signedIn
+                      ? 'Backed up'
+                      : 'This phone',
                   () => open(DataScreen(store: s)),
                 ),
               ]),
@@ -147,7 +151,8 @@ class _Row extends StatelessWidget {
 
 /// The Google account and its backup. Signed out it's a "Continue with Google" button.
 class _Account extends StatelessWidget {
-  const _Account();
+  const _Account(this.store);
+  final Store store;
 
   Future<void> _signIn(BuildContext context) async {
     final toast = ScaffoldMessenger.of(context);
@@ -156,6 +161,10 @@ class _Account extends StatelessWidget {
   }
 
   Future<void> _signOut(BuildContext context) async {
+    if (Cloud.instance.conflict != null) {
+      await askWhichCopy(context, store); // or this phone's copy would never reach the cloud
+      if (Cloud.instance.conflict != null || !context.mounted) return;
+    }
     final ok = await confirmPop(
       context,
       'Sign out?',

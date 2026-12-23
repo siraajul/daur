@@ -12,6 +12,7 @@ import 'adaptive.dart';
 import 'add_sheet.dart';
 import 'badges.dart' show checkBadges;
 import 'burn.dart';
+import 'build_channel.dart';
 import 'cloud.dart';
 import 'coaching.dart';
 import 'firebase_options.dart';
@@ -37,6 +38,7 @@ import 'today.dart';
 import 'ui.dart';
 import 'water_walk.dart';
 import 'widget_sync.dart';
+import 'your_data.dart' show CopyWatch;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -89,7 +91,7 @@ class DaurApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'Daur',
+    title: appDisplayName,
     debugShowCheckedModeBanner: false,
     theme: buildTheme(Brightness.light),
     darkTheme: buildTheme(Brightness.dark),
@@ -100,9 +102,9 @@ class DaurApp extends StatelessWidget {
     home: ListenableBuilder(
       listenable: store,
       builder: (_, _) => store.helperOnly
-          ? HelperHome(store: store)
+          ? CopyWatch(store: store, child: HelperHome(store: store))
           : store.onboarded
-          ? Shell(store: store)
+          ? CopyWatch(store: store, child: Shell(store: store))
           : store.role == null
           ? WelcomeScreen(store: store) // account, then how Daur will be used
           : OnboardingScreen(store: store),

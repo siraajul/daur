@@ -231,6 +231,11 @@ class Store extends ChangeNotifier {
     return s;
   }
 
+  Map<String, Object?> _kept = {}; // saved by another version of Daur: not used here, but never dropped
+
+  /// "No peanuts": typed in Preview build 121, still shown when picking a meal.
+  String get foodNotes => _kept['allergyNotes'] as String? ?? '';
+
   void _read(Map<String, dynamic> j) {
     final now = dayKey(DateTime.now());
     startDay = j['startDay'] as String? ?? now;
@@ -375,9 +380,20 @@ class Store extends ChangeNotifier {
     for (final m in _eatenMeals) {
       if (!ateOther(m)) ate.putIfAbsent(m.id, () => _planned(m));
     }
+    // paused in Preview build 121, and this version has no pause: carry on from the lap it stopped at
+    if (j['programmePausedOn'] case final String paused) {
+      startDay = dayKey(_date(startDay).add(Duration(days: _date(now).difference(_date(paused)).inDays)));
+    }
+    _kept = {};
+    final known = {..._toJson().keys, 'chart', 'ramadanChart', 'programmePausedOn'};
+    _kept = {
+      for (final e in j.entries)
+        if (!known.contains(e.key)) e.key: e.value,
+    };
   }
 
   Map<String, Object?> _toJson() => {
+    ..._kept,
     'startDay': startDay,
     'savedAt': savedAt,
     'onboarded': onboarded,

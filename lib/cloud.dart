@@ -7,6 +7,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'plan.dart';
 import 'store.dart';
@@ -18,17 +19,23 @@ import 'store.dart';
 ///   users/{uid}/state/app  the whole app state as JSON (the Store), schema, device, updatedAt
 ///
 /// The app keeps working offline from the phone's own storage. When signed in, every change is
-/// pushed a few seconds later, and on sign-in the newer copy (phone or cloud) wins.
+/// pushed a few seconds later. A cloud copy this phone hasn't seen is never overwritten without asking.
 class Cloud extends ChangeNotifier {
-  Cloud._();
+  Cloud._()
+    : _auth = FirebaseAuth.instance,
+      _db = FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: _databaseId);
+
+  @visibleForTesting
+  Cloud.forTesting(this._auth, this._db, Store store) : _store = store;
+
   static final instance = Cloud._();
 
   static const _databaseId = 'daur'; // Enterprise edition requires a named database
   static const _schema = 1;
   static const _maxBytes = 900000; // matches the size limit in firestore.rules
 
-  final _auth = FirebaseAuth.instance;
-  final _db = FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: _databaseId);
+  final FirebaseAuth _auth;
+  final FirebaseFirestore _db;
 
   Store? _store;
   Timer? _debounce;
@@ -60,8 +67,10 @@ class Cloud extends ChangeNotifier {
     s.addListener(_onLocalChange);
     _auth.authStateChanges().listen((u) {
       s.signedIn = u != null;
+      _ready = null;
+      conflict = null;
       notifyListeners();
-      if (u != null) _syncOnSignIn(u);
+      if (u != null) _push(); // compares the two copies first
       _watchPlan();
     });
   }
@@ -151,45 +160,153 @@ class Cloud extends ChangeNotifier {
 
   // ---- sync ----
 
+  // One account can be open in two places (a second phone, or Daur and Daur Preview side by side).
+  // Every copy is known by its savedAt; a cloud copy this phone has never seen is not replaced
+  // until the person says which one to keep, and the other stays on the phone.
+
+  String? conflict; // a cloud copy that differs from this phone's, waiting for a choice
+  // savedAt of the cloud copies this phone wrote or took in, the last confirmed one first; the
+  // others were sent without an answer, so they may or may not have arrived
+  Set<int> _seen = {};
+  String? _ready; // the uid whose cloud copy has been compared with this phone since launch
+  Future<void> _queue = Future.value(); // syncs run one at a time
+
+  static int _savedAt(String data) => ((jsonDecode(data) as Map)['savedAt'] as num?)?.toInt() ?? 0;
+
+  Future<void> _remember(String uid, Set<int> seen) async {
+    _seen = seen;
+    await (await SharedPreferences.getInstance()).setStringList('daur.synced.$uid', [for (final v in seen) '$v']);
+  }
+
+  Future<void> _loadSeen(String uid) async {
+    final p = await SharedPreferences.getInstance();
+    final base = p.getString('daur.syncBase.$uid'); // how Preview build 121 kept it: the whole copy
+    _seen = {
+      for (final v in p.getStringList('daur.synced.$uid') ?? const <String>[]) int.parse(v),
+      if (base != null) _savedAt(base),
+    };
+  }
+
+  Future<void> _keepOther(String uid, String data) async =>
+      (await SharedPreferences.getInstance()).setString('daur.syncRecovery.$uid', data);
+
+  Future<void> _ask(String remote) async {
+    conflict = remote;
+    await _fail('Two copies. Choose one in Your data.');
+  }
+
+  /// Keep the cloud copy or this phone's. The other one can be brought back from Your data.
+  Future<void> resolveConflict({required bool useCloud}) => _enqueue(() async {
+    final u = user, s = _store, remote = conflict;
+    if (u == null || s == null || remote == null) return;
+    await _keepOther(u.uid, useCloud ? s.snapshot() : remote);
+    await _remember(u.uid, {..._seen, _savedAt(remote)});
+    conflict = null;
+    if (useCloud) _adopt(s, remote, u.uid);
+    _ready = u.uid;
+    await _upload();
+  });
+
+  Future<String?> otherCopy() async {
+    final u = user;
+    return u == null ? null : (await SharedPreferences.getInstance()).getString('daur.syncRecovery.${u.uid}');
+  }
+
+  /// Swap this phone's copy with the one put aside.
+  Future<void> bringBackOther() async {
+    final u = user, s = _store, other = await otherCopy();
+    if (u == null || s == null || other == null) return;
+    await _keepOther(u.uid, s.snapshot());
+    s.restore(other);
+    s.claim(u.uid);
+  }
+
+  void _adopt(Store s, String data, String uid) {
+    _pulling = true;
+    try {
+      s.adoptCloud(data);
+      s.claim(uid);
+    } finally {
+      _pulling = false;
+    }
+  }
+
+  Future<void> _enqueue(Future<void> Function() job) =>
+      _queue = _queue.then((_) => job()).catchError((Object e) async {
+        await _fail('Sync failed: $e');
+      });
+
   void _onLocalChange() {
     if (!signedIn || _pulling || _deleting) return;
     _debounce?.cancel();
     _debounce = Timer(const Duration(seconds: 3), _push);
   }
 
-  Future<void> _syncOnSignIn(User u) async {
+  @visibleForTesting
+  Future<void> syncNow() => _push();
+
+  Future<void> _push() => _enqueue(() async {
+    final u = user;
+    if (u == null) return;
+    await (_ready == u.uid && _store?.ownerUid == u.uid ? _upload() : _compare(u));
+  });
+
+  /// No internet: say so, and try again on its own.
+  Future<void> _syncFailed(Object e, String what) async {
+    if (e is FirebaseException && e.code == 'unavailable') {
+      await _fail('Offline. Backs up when you\'re online.');
+      _debounce?.cancel();
+      _debounce = Timer(const Duration(minutes: 1), _push);
+    } else {
+      await _fail('$what failed: $e');
+    }
+  }
+
+  /// Signed in or just opened: this phone's copy against the one in the cloud.
+  Future<void> _compare(User u) async {
     final s = _store;
     if (s == null || _deleting) return;
     try {
+      await _loadSeen(u.uid);
       await _writeProfile(u);
-      final remote = await _state(u.uid).get();
-      final data = remote.data()?['data'];
+      final data = (await _state(u.uid).get(const GetOptions(source: Source.server))).data()?['data'];
+      if (user?.uid != u.uid) return; // signed out meanwhile
       // someone else's laps are on this phone (a shared phone, a family member signing in)
       final otherPerson = s.ownerUid != null && s.ownerUid != u.uid;
       if (data is String) {
-        final remoteSavedAt = (jsonDecode(data) as Map<String, dynamic>)['savedAt'] as int? ?? 0;
-        // A fresh install or another person's data always restores; otherwise the newer copy wins.
-        if (otherPerson || !s.onboarded || remoteSavedAt > s.savedAt) {
-          _pulling = true;
-          s.adoptCloud(data);
-          s.claim(u.uid);
-          _pulling = false;
+        final at = _savedAt(data);
+        // synced by a version that kept no record: the newer copy wins, as it did then
+        final noRecord = _seen.isEmpty && s.ownerUid == u.uid;
+        // A fresh install or another person's data always restores; so does a phone with nothing new.
+        if (otherPerson ||
+            !s.onboarded ||
+            (!_seen.contains(at) && _seen.firstOrNull == s.savedAt) ||
+            (noRecord && at > s.savedAt)) {
+          if (noRecord) await _keepOther(u.uid, s.snapshot());
+          _adopt(s, data, u.uid);
+          await _remember(u.uid, {at});
+          conflict = null;
+          _ready = u.uid;
           _set(synced: true);
           return;
         }
+        if (!_seen.contains(at) && !noRecord && data != s.snapshot()) return await _ask(data);
+        await _remember(u.uid, {..._seen, at});
       } else if (otherPerson) {
         _pulling = true;
         s.startFresh(u.uid); // nothing of theirs in the cloud yet: onboarding, not the last person's laps
         _pulling = false;
+        _ready = u.uid;
         return;
       }
       _pulling = true;
       s.claim(u.uid);
       _pulling = false;
-      await _push();
+      _ready = u.uid;
+      await _upload();
     } catch (e) {
       _pulling = false;
-      _fail('Sync failed: $e');
+      await _syncFailed(e, 'Sync');
     }
   }
 
@@ -210,24 +327,34 @@ class Cloud extends ChangeNotifier {
     }
   }
 
-  Future<void> _push() async {
+  Future<void> _upload() async {
     final u = user, s = _store;
-    if (u == null || s == null || _deleting) return;
-    final data = s.snapshot();
-    if (data.length > _maxBytes) {
+    if (u == null || s == null || _deleting || conflict != null || s.ownerUid != u.uid) return;
+    final data = s.snapshot(), at = s.savedAt;
+    if (utf8.encode(data).length > _maxBytes) {
       await _fail('Too much data to back up (${data.length ~/ 1000} KB).');
       return;
     }
     try {
-      await _state(u.uid).set({
-        'data': data,
-        'schema': _schema,
-        'device': kIsWeb ? 'web' : defaultTargetPlatform.name,
-        'updatedAt': FieldValue.serverTimestamp(),
+      // noted before it's sent: if the answer never arrives, this copy is still known as ours
+      await _remember(u.uid, {..._seen, at});
+      final unseen = await _db.runTransaction<String?>((tx) async {
+        final remote = (await tx.get(_state(u.uid))).data()?['data'];
+        if (remote is String && !_seen.contains(_savedAt(remote))) return remote;
+        tx.set(_state(u.uid), {
+          'data': data,
+          'schema': _schema,
+          'device': kIsWeb ? 'web' : defaultTargetPlatform.name,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+        return null;
       });
+      if (unseen != null) return await _ask(unseen);
+      await _remember(u.uid, {at});
       _set(synced: true);
     } catch (e) {
-      _fail('Backup failed: $e');
+      await _syncFailed(e, 'Backup');
+      return;
     }
     await pushBoard();
     await pushCoaching();

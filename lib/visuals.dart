@@ -729,7 +729,7 @@ Widget _popCard(BuildContext context, String title, List<Widget> children) {
     backgroundColor: t.card,
     surfaceTintColor: Colors.transparent,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-    child: Padding(
+    child: SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -820,6 +820,28 @@ Future<bool> confirmPop(
       ) ??
       false;
 }
+
+/// Two things to pick between, neither of them "Cancel". Null when put off.
+Future<bool?> eitherPop(
+  BuildContext context,
+  String title,
+  Widget body, {
+  required String first,
+  required String second,
+}) => showDialog<bool>(
+  context: context,
+  builder: (ctx) {
+    final t = Daur.of(ctx);
+    return _popCard(ctx, title, [
+      body,
+      const SizedBox(height: 20),
+      _popMain(t, first, () => Navigator.pop(ctx, true)),
+      const SizedBox(height: 8),
+      _popMain(t, second, () => Navigator.pop(ctx, false)),
+      _popSide(t, 'Decide later', () => Navigator.pop(ctx)),
+    ]);
+  },
+);
 
 /// A number as people type it: a comma is a decimal point ("65,5"), and Bangla digits count.
 String plainNumber(String s, {bool decimal = false}) {

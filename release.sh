@@ -21,6 +21,7 @@ echo "Daur build ${build}"
 
 flutter test
 flutter build apk --release --build-number="$build" --dart-define-from-file=dart_defines.json
+bash scripts/verify-family-signing.sh build/app/outputs/flutter-apk/app-release.apk family # or testers lose their data
 
 npx -y firebase-tools@latest appdistribution:distribute build/app/outputs/flutter-apk/app-release.apk \
   --app "$app_id" \

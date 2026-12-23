@@ -557,6 +557,13 @@ class _MealSheetState extends State<MealSheet> {
       value: portion,
       onChanged: (p) => setState(() => portion = p),
     ),
+    if (s.foodNotes.isNotEmpty) ...[
+      const SizedBox(height: 16),
+      Text(
+        'Your food notes: ${s.foodNotes}. Check the ingredients.',
+        style: t.sec(t.sheetInk2),
+      ),
+    ],
     if (m!.note.isNotEmpty) ...[
       const SizedBox(height: 16),
       Row(
