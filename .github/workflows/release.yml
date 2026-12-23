@@ -40,7 +40,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      CHANNEL: ${{ inputs.preview && 'preview' || 'family' }}
+      RELEASE_CHANNEL: ${{ inputs.preview && 'preview' || 'family' }}
       FIREBASE_APP_ID: ${{ inputs.preview && '1:179925532044:android:48c933d60808134954aaa9' || '1:179925532044:android:6756796d5a2804a454aaa9' }}
     steps:
       - uses: actions/checkout@v4
@@ -80,7 +80,7 @@ jobs:
           # 100 + commits on main: always higher than the last build, the same rule as release.sh
           BUILD=$((100 + $(git rev-list --count HEAD)))
           defines=(--dart-define-from-file=dart_defines.json)
-          if [[ "$CHANNEL" == preview ]]; then
+          if [[ "$RELEASE_CHANNEL" == preview ]]; then
             BUILD=$((BUILD + 100)) # Preview was already at 121, from a longer branch
             defines+=(--dart-define=DAUR_PREVIEW=true)
           fi
@@ -88,12 +88,12 @@ jobs:
           flutter build apk --release --build-number="$BUILD" "${defines[@]}"
 
       - name: Testers' phones can update to it (key and app id)
-        run: bash scripts/verify-family-signing.sh build/app/outputs/flutter-apk/app-release.apk "$CHANNEL"
+        run: bash scripts/verify-family-signing.sh build/app/outputs/flutter-apk/app-release.apk "$RELEASE_CHANNEL"
 
       - name: Release notes
         run: |
           {
-            if [[ "$CHANNEL" == preview ]]; then
+            if [[ "$RELEASE_CHANNEL" == preview ]]; then
               cat docs/preview-notes.txt
             else
               git log -1 --pretty=%B | sed '/^Merge pull request/d; /^Co-Authored-By/d; /^$/d' | head -6
