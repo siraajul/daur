@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'l10n.dart';
+import 'diet.dart';
 import 'activity_anim.dart' show SlideIn;
 import 'adaptive.dart';
 import 'plan.dart';
@@ -176,7 +177,21 @@ class _FoodScreenState extends State<FoodScreen> {
       ),
     ),
     SectionHead(tr('What goes with it')),
-    _names(t, Icons.set_meal_outlined, tr('Fish'), fish, fishSometimes),
+    if (diet == 'vegetarian') ...[
+      _names(t, Icons.egg_alt_outlined, tr('Protein'), vegProtein),
+      if (widget.store.usualProtein < widget.store.proteinRange.$1)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 10, 4, 4),
+          child: Text(
+            tr('The suggested meals have about {0} g of protein a day, and your target starts at {1}. More doi, milk, soya or whey makes up the rest.', [
+              widget.store.usualProtein,
+              widget.store.proteinRange.$1,
+            ]),
+            style: t.sec(),
+          ),
+        ),
+    ] else
+      _names(t, Icons.set_meal_outlined, tr('Fish'), fish, fishSometimes),
     const SizedBox(height: 10),
     _names(t, Icons.eco_outlined, tr('Vegetables'), vegetables),
   ];
@@ -305,3 +320,44 @@ class _FoodScreenState extends State<FoodScreen> {
     ];
   }
 }
+
+/// What you eat: everything, vegetarian, or fish but no meat. The menu and the food lists follow it.
+Future<void> pickDiet(BuildContext context, Store s) => showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  builder: (sheet) {
+    final t = Daur.of(sheet);
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(tr('What you eat'), style: t.title(t.sheetInk)),
+            const SizedBox(height: 8),
+            for (final d in diets)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                selected: s.eats == d,
+                title: Text(dietName(d), style: t.body(color: t.sheetInk)),
+                subtitle: Text(dietSub(d), style: t.sec(t.sheetInk2)),
+                trailing: s.eats == d ? Icon(Icons.check_rounded, color: t.accent) : null,
+                onTap: () {
+                  Navigator.pop(sheet);
+                  s.setDiet(d);
+                },
+              ),
+            const SizedBox(height: 8),
+            Text(
+              [
+                if (s.chartBy.isNotEmpty) tr('Your trainer\'s chart stays as it is; what doesn\'t fit is marked.'),
+                tr('Goes by the name of a dish. Check what\'s in mixed ones yourself.'),
+              ].join(' '),
+              style: t.sec(t.sheetInk2),
+            ),
+          ],
+        ),
+      ),
+    );
+  },
+);

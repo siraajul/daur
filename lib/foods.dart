@@ -1,4 +1,5 @@
 import 'l10n.dart';
+import 'diet.dart';
 import 'food_search.dart';
 
 /// Foods Dhaka working people commonly eat, for logging "something else".
@@ -22,7 +23,7 @@ List<(String, String)> get foodCategories => [
   ('office-lunch', tr('Office lunch')),
   ('street', tr('Street & tea stall')),
   ('staple', tr('Rice & roti')),
-  ('protein', tr('Fish, meat, egg')),
+  ('protein', diet == 'vegetarian' ? tr('Eggs & chola') : diet == 'pescatarian' ? tr('Fish & egg') : tr('Fish, meat, egg')),
   ('curry/veg', tr('Dal, veg & bhorta')),
   ('breakfast', tr('Breakfast')),
   ('fast-food', tr('Fast food')),

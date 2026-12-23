@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'l10n.dart';
+import 'diet.dart';
 import 'activity_anim.dart';
 import 'adaptive.dart';
 import 'build_channel.dart';
@@ -11,6 +12,7 @@ import 'dau.dart';
 import 'day_end.dart' show GoalDays;
 import 'journey.dart' show TrainingDays;
 import 'motion.dart';
+import 'food.dart' show pickDiet;
 import 'plan.dart';
 import 'splash.dart' show DaurMark;
 import 'steps.dart';
@@ -664,6 +666,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         child: ProfileFields(
           value: _profile,
           onChanged: (p) => setState(() => _profile = p),
+        ),
+      ),
+      const SizedBox(height: 10),
+      ListenableBuilder(
+        listenable: widget.store,
+        builder: (context, _) => RowGroup(
+          children: [
+            RowLine(
+              icon: Icons.eco_outlined,
+              title: tr('What you eat'),
+              value: dietName(widget.store.eats),
+              onTap: () => pickDiet(context, widget.store),
+            ),
+          ],
         ),
       ),
       const SizedBox(height: 10),

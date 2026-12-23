@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import 'l10n.dart';
 import 'adaptive.dart';
+import 'diet.dart';
 import 'theme.dart';
 
 /// One icon vocabulary for food across the app (outlined/rounded Material, ink colour).
@@ -21,7 +22,7 @@ IconData categoryIcon(String cat) => switch (cat) {
   'office-lunch' => Icons.dinner_dining_outlined,
   'street' => Icons.storefront_outlined,
   'staple' => Icons.rice_bowl_outlined,
-  'protein' => Icons.set_meal_outlined,
+  'protein' => diet == 'vegetarian' ? Icons.egg_alt_outlined : Icons.set_meal_outlined,
   'curry/veg' => Icons.soup_kitchen_outlined,
   'breakfast' => Icons.breakfast_dining_outlined,
   'fast-food' => Icons.fastfood_outlined,

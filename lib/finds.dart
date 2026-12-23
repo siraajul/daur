@@ -1,3 +1,4 @@
+import 'diet.dart' show diet;
 import 'l10n.dart' as l10n;
 import 'foods.dart' show foods;
 import 'plan.dart' show MealOption;
@@ -63,6 +64,12 @@ const finds = [
 Find findById(String id) => finds.firstWhere((f) => f.id == id);
 Iterable<Find> findSet({required bool fish}) => finds.where((f) => f.fish == fish);
 
+/// The ones there are to find: a vegetarian isn't waiting on fish, but keeps those already found.
+List<Find> findsFor(Map<String, String> found) => [
+  for (final f in finds)
+    if (!f.fish || diet != 'vegetarian' || found.containsKey(f.id)) f,
+];
+
 /// Drinks, sweets and snacks named after a fruit aren't the fruit.
 const _not = {
   'juice', 'shake', 'milkshake', 'smoothie', 'lassi', 'sharbat', 'cola', 'coca', 'jam', 'jelly', 'pie', 'cake', //
@@ -72,19 +79,19 @@ const _fishWords = {'fish', 'mach', 'maach', 'মাছ', 'মাছের'};
 final _split = RegExp(r'[^\p{L}\p{M}]+', unicode: true);
 
 /// Bangla letters with a dot below can be typed as one character or two: always two here.
-String _plain(String s) => s
+String plainText(String s) => s
     .toLowerCase()
     .replaceAll('\u09DC', '\u09A1\u09BC')
     .replaceAll('\u09DD', '\u09A2\u09BC')
     .replaceAll('\u09DF', '\u09AF\u09BC');
 
 final _index = [
-  for (final f in finds) (id: f.id, words: {for (final w in f.words) _plain(w)}),
+  for (final f in finds) (id: f.id, words: {for (final w in f.words) plainText(w)}),
 ];
 
 /// What a line of text names, in the collection's order.
 List<String> findsIn(String text) {
-  final plain = _plain(text);
+  final plain = plainText(text);
   final words = plain.split(_split).toSet();
   if (words.any(_not.contains)) return const [];
   final spaced = ' ${plain.split(_split).join(' ')}';
@@ -104,7 +111,7 @@ List<String> findsInFood(String name, {required bool rare, required String cat})
   final found = <String>{};
   List<String>? ask;
   for (final line in o.items.isEmpty ? [o.name] : o.items) {
-    final words = _plain(line).split(_split).toSet();
+    final words = plainText(line).split(_split).toSet();
     if (words.intersection(const {'or', 'optional', 'বা', 'অথবা'}).isNotEmpty) continue;
     final all = findsIn(line);
     if (all.length == 1) {

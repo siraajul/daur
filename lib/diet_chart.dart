@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'l10n.dart';
+import 'diet.dart';
 import 'activity_anim.dart' show SlideIn;
 import 'cloud.dart';
 import 'meal_ai.dart';
@@ -47,11 +48,13 @@ class DietChartEditor extends StatefulWidget {
     required this.ownerName,
     required this.initial,
     required this.kcalGoal,
+    this.eats = 'any',
     required this.store,
   });
   final String owner, ownerName;
   final List<Meal> initial;
   final int kcalGoal;
+  final String eats; // what they eat (diet.dart), so the chart can fit it
   final Store store;
   @override
   State<DietChartEditor> createState() => _DietChartEditorState();
@@ -123,7 +126,10 @@ class _DietChartEditorState extends State<DietChartEditor> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    PageHeader(tr('Diet chart'), sub: widget.ownerName),
+                    PageHeader(
+                      tr('Diet chart'),
+                      sub: [widget.ownerName, if (widget.eats != 'any') dietName(widget.eats)].join(' · '),
+                    ),
                     const SizedBox(height: 12),
                     // a typical day (each meal's first option) against their target
                     Panel(
@@ -266,6 +272,8 @@ class _DietChartEditorState extends State<DietChartEditor> {
                           children: [
                             Text(tr('{0} kcal', [o.kcal]), style: t.x(15)),
                             Text(tr('{0} g protein', [o.protein]), style: t.meta()),
+                            if (clash(o, widget.eats) case final why?)
+                              Text(why, style: t.meta(t.ink).copyWith(fontWeight: FontWeight.w700)),
                             if (j == 0 && m.options.length > 1)
                               Text(
                                 tr('Typical day'),

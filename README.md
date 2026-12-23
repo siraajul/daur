@@ -13,7 +13,7 @@ Four meals a day, push / pull / legs at the gym, and a running track that fills 
 ![Dart](https://img.shields.io/badge/Dart-3.13-0175C2?logo=dart&logoColor=white)
 ![Firebase](https://img.shields.io/badge/Firebase-Auth%20·%20Firestore%20·%20AI%20Logic-FFCA28?logo=firebase&logoColor=black)
 ![Platforms](https://img.shields.io/badge/Android%20·%20iOS%20·%20Web-supported-AD3B26)
-![Tests](https://img.shields.io/badge/tests-146%20passing-2E7D32)
+![Tests](https://img.shields.io/badge/tests-166%20passing-2E7D32)
 
 </div>
 
@@ -140,6 +140,7 @@ Your partner, friends and family on one page. Invite a trainer and a family memb
 | **Friends** | Together → Friends: a group of up to 20 with a code · this week's leaderboards (Saturday to Friday): **Overall** race points (up to 300 a day for meals, water and steps, each against your own targets), **Steps**, **Lifted** (kg × reps), **Consistency** (full days), **Water** and **Extra kcal** (eaten over your own target; the couple's page and the family board show it too) · only kept meals score (eaten, or fasted by plan; a meal skipped by hand earns nothing) · steps typed in by hand are marked ✎ · the top three on a podium, everyone else with a bar against the leader, their streak and today's meals |
 | **Coaching** | Invite a **trainer** and a **family helper** with a code each · they see a live summary of your day, weight and (trainer) gym and strength, never your spending · notes both ways · the trainer writes your **diet chart** and your **workout** (push / pull / legs, sets, reps, kg), and each reaches your phone with Undo · a helper can swap today's meals within the trainer's options |
 | **Trainer** | A **Students** dashboard: who needs you first and why (not opened in days, no gym, weight not moving for their goal, over or short today), filters by goal, one-tap feedback, a Sunday "3 of 8 need you" |
+| **What you eat** | Everything, vegetarian (eggs and milk stay) or fish but no meat, chosen at the start or in Plan · the plan's meals change to ones that fit (soya, chhana, dal, eggs) · browsing hides the rest, search still finds it · a trainer sees it on the student and in the chart editor, where a dish that doesn't fit is marked · goes by the name of a dish, so it's not an allergy check |
 | **Bangla** | The whole app in English or বাংলা, switched on the first screen or in Settings: every page, reminders, widgets and live notifications · figures stay 1 2 3 and exercises keep the names on the machines · a trainer and a student can each use their own language |
 | **Ma's page** | For the family member who cooks: did he eat (one sentence, four big circles), **what to cook today** with amounts, the whole chart to share or print, water and weight in plain words, one-tap replies · Bangla first, English one tap away |
 | **Money** | Spending by category against a monthly budget |
@@ -424,6 +425,7 @@ The workflow is `.github/workflows/release.yml`. Release notes come from the mer
 | `lib/gym.dart` · `workout.dart` | Push / pull / legs, set circles, rest bar, exercise and treadmill screens |
 | `lib/progress.dart` · `streak.dart` | Weight chart, strength rings, recap, streak calendar, medals |
 | `lib/food_search.dart` · `food_words.dart` · `foods.dart` | Matching, the researched vocabulary, the 201-food Dhaka list |
+| `lib/diet.dart` | Vegetarian or fish but no meat: which dishes fit, and the meals that replace the rest |
 | `lib/meal_ai.dart` | AI estimates: grounding, model fallback, quota, saved estimates |
 | `lib/cloud.dart` | Google sign-in, Firestore sync, family board, AI count, account deletion |
 | `lib/fasting.dart` · `spending.dart` · `family.dart` · `targets.dart` · `your_data.dart` | Drawer screens |
