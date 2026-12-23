@@ -57,7 +57,7 @@ String? dauSays(Store s) {
     final n = findSet(fish: fresh.fish).where((f) => old.contains(f.id)).length;
     must.add(tr('{0} yesterday. That\'s {1} {2} I\'ve seen you eat.', [fresh.label, n, fresh.fish ? tr('fish') : n == 1 ? tr('fruit') : tr('fruits')]));
   }
-  final left = findSet(fish: true).where((f) => !old.contains(f.id)).toList();
+  final left = s.eats == 'vegetarian' ? const <Find>[] : findSet(fish: true).where((f) => !old.contains(f.id)).toList();
   if (left.length == 1) may.add(tr('One fish left to find: {0}.', [left.first.name.toLowerCase()]));
   if (left.length == 2) {
     may.add(tr('Two fish left to find: {0} and {1}.', [left[0].name.toLowerCase(), left[1].name.toLowerCase()]));

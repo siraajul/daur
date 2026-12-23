@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'l10n.dart';
+import 'diet.dart';
 import 'dau.dart';
 import 'activity_anim.dart';
 import 'burn.dart';
@@ -575,7 +576,7 @@ class _NowCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            tr('{0} kcal · {1} g protein', [s.optKcal(m, opt), s.optProtein(m, opt)]),
+            [tr('{0} kcal · {1} g protein', [s.optKcal(m, opt), s.optProtein(m, opt)]), ?clash(opt)].join(' · '),
             style: t.body(color: t.onAccent),
           ),
           const SizedBox(height: 14),

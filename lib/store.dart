@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'l10n.dart';
+import 'diet.dart';
 import 'finds.dart';
 import 'food_search.dart';
 import 'foods.dart';
@@ -225,6 +226,7 @@ class Store extends ChangeNotifier {
   String gymBy = '', gymAt = ''; // the trainer's workout: who wrote it, when it was applied
   List<String> gymChanges = []; // what the last workout changed, in words ("Push: Dips added")
   String appLanguage = 'en'; // 'en' or 'bn', for the whole app (Preview build 121 saved it under the same name)
+  String eats = 'any'; // what they eat (diet.dart), saved under Preview build 121's name for it
   String helperLang = 'bn'; // a diet helper's page: 'bn' Bangla or 'en' English
   Map<String, String> chartSeen = {}; // owner -> the chart time this helper has already looked at
   int studentsNeed = 0, studentsTotal = 0; // a trainer's dashboard, for the Sunday digest
@@ -378,6 +380,7 @@ class Store extends ChangeNotifier {
     gymAt = j['gymAt'] as String? ?? '';
     gymChanges = [for (final x in (j['gymChanges'] as List? ?? const [])) x as String];
     lang = appLanguage = j['appLanguage'] == 'bn' ? 'bn' : 'en';
+    diet = eats = diets.contains(j['dietPreference']) ? j['dietPreference'] as String : 'any';
     helperLang = j['helperLang'] as String? ?? 'bn';
     chartSeen = Map<String, String>.from(j['chartSeen'] ?? {});
     studentsNeed = j['studentsNeed'] as int? ?? 0;
@@ -538,6 +541,7 @@ class Store extends ChangeNotifier {
     'gymAt': gymAt,
     'gymChanges': gymChanges,
     'appLanguage': appLanguage,
+    'dietPreference': eats,
     'helperLang': helperLang,
     'chartSeen': chartSeen,
     'studentsNeed': studentsNeed,
@@ -693,7 +697,16 @@ class Store extends ChangeNotifier {
   /// Day of the cut, 1-based ("Lap 23 of 84"). Never below 1: flying west can put today before day 1.
   int get lap => math.max(1, _date(today).difference(_date(startDay)).inDays + 1);
 
-  MealOption chosen(Meal m) => m.options[(option[m.id] ?? defaultOption[m.id] ?? 0).clamp(0, m.options.length - 1)];
+  MealOption chosen(Meal m) => m.options[(option[m.id] ?? _suggested(m)).clamp(0, m.options.length - 1)];
+
+  /// Nothing picked: the usual option, or the first that fits what they eat in a trainer's chart.
+  int _suggested(Meal m) {
+    final usual = (defaultOption[m.id] ?? 0).clamp(0, m.options.length - 1);
+    if (optionFits(m.options[usual])) return usual;
+    final i = m.options.indexWhere(optionFits);
+    return i < 0 ? usual : i;
+  }
+
   int get mealsDone => meals.where((m) => done.containsKey(m.id)).length;
 
   /// Legs of today's lap run: meals logged or deliberately skipped. Honest logging is the habit.
@@ -796,8 +809,37 @@ class Store extends ChangeNotifier {
   // ---- Ramadan ----
 
   /// Today's four meals: Ramadan's with today's times while it's on, else the chart or the plan.
-  void _useMeals() =>
-      useChart(ramadan ? withRamadanTimes(ramadanChart ?? ramadanMenu(chart ?? defaultMeals), DateTime.now()) : chart);
+  void _useMeals() {
+    final usual = chart ?? dietMenu(defaultMeals);
+    if (!ramadan) return useChart(usual);
+    final own = ramadanMenu(usual);
+    useChart(withRamadanTimes(ramadanChart ?? [...dietMenu(own.sublist(0, 2)), ...own.sublist(2)], DateTime.now()));
+  }
+
+  /// A day of the suggested meals, at this person's portions.
+  int get usualProtein => meals.fold(0, (a, m) => a + optProtein(m, m.options[_suggested(m)]));
+
+  /// What they eat changed: the app's menu follows from here on. A pick carries over by its dish,
+  /// and a meal already eaten that the new menu doesn't have stays in the day as what it was.
+  void setDiet(String to) {
+    if (to == eats || !diets.contains(to)) return;
+    final before = meals, picked = {for (final m in before) if (option.containsKey(m.id)) m.id: chosen(m).name};
+    diet = eats = to;
+    _useMeals();
+    for (final (i, m) in meals.indexed) {
+      final name = picked[m.id];
+      if (name == null) continue;
+      final now = m.options.indexWhere((o) => o.name == name);
+      if (done.containsKey(m.id) && !ateOther(m) && now < 0) {
+        final (kcal, protein) = ate[m.id] ?? _planned(before[i]);
+        other[m.id] = [Eaten(name, kcal, protein)];
+        ate.remove(m.id);
+        portion.remove(m.id);
+      }
+      now >= 0 && (done.containsKey(m.id) || optionFits(m.options[now])) ? option[m.id] = now : option.remove(m.id);
+    }
+    _save();
+  }
 
   /// A Ramadan fast kept on [day]: inside the Ramadan days, not missed, and iftar has come.
   bool _ramadanKept(String day, DateTime now) {
@@ -2063,6 +2105,7 @@ class Store extends ChangeNotifier {
     'protein': protein,
     'proteinRange': [proteinRange.$1, proteinRange.$2],
     'goal': goal,
+    'diet': eats,
     'burnLeft': burnLeft,
     'eatLeft': eatLeft,
     'water': water,
@@ -2165,7 +2208,7 @@ class Store extends ChangeNotifier {
       d['extras'] = [
         for (final e in d['extras'] as List) {'name': 'Extra', 'kcal': (e as Map)['kcal']},
       ];
-      for (final k in const ['chart', 'chartBy', 'chartChanges', 'chartAt']) {
+      for (final k in const ['chart', 'chartBy', 'chartChanges', 'chartAt', 'diet']) {
         d.remove(k);
       }
     }

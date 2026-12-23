@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'l10n.dart';
+import 'diet.dart';
 import 'activity_anim.dart' show SlideIn;
 import 'adaptive.dart' show Segments;
 import 'food_search.dart';
@@ -220,7 +221,7 @@ class _FoodDbScreenState extends State<FoodDbScreen> {
       if (s.customFoods.isNotEmpty)
         ('mine', tr('Yours'), s.customFoods.length, 0, 0),
       for (final (k, label) in foodCategories)
-        (k, label, foods.where((f) => f.cat == k).length, _min(k), _max(k)),
+        if (_shown.any((f) => f.cat == k)) (k, label, _shown.where((f) => f.cat == k).length, _min(k), _max(k)),
     ];
     final recent = _recent(s);
     return [
@@ -236,7 +237,7 @@ class _FoodDbScreenState extends State<FoodDbScreen> {
         sliver: SliverToBoxAdapter(
           child: SectionHead(
             tr('Categories'),
-            side: tr('{0} foods', [foods.length + s.customFoods.length]),
+            side: tr('{0} foods', [_shown.length + s.customFoods.length]),
           ),
         ),
       ),
@@ -269,7 +270,11 @@ class _FoodDbScreenState extends State<FoodDbScreen> {
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
-                      k == 'mine' ? tr('{0} added', [n]) : tr('{0} foods · {1}–{2} kcal', [n, lo, hi]),
+                      k == 'mine'
+                          ? tr('{0} added', [n])
+                          : n == 1
+                          ? tr('1 food · {0} kcal', [lo])
+                          : tr('{0} foods · {1}–{2} kcal', [n, lo, hi]),
                       style: t.meta(),
                     ),
                   ),
@@ -301,11 +306,14 @@ class _FoodDbScreenState extends State<FoodDbScreen> {
     ),
   );
 
-  int _min(String k) => foods
+  /// Browsing shows what they eat; a search looks through everything.
+  Iterable<Food> get _shown => foods.where((f) => fits('${f.name}. ${f.portion}'));
+
+  int _min(String k) => _shown
       .where((f) => f.cat == k)
       .map((f) => f.kcal)
       .fold(1 << 30, (a, b) => b < a ? b : a);
-  int _max(String k) => foods
+  int _max(String k) => _shown
       .where((f) => f.cat == k)
       .map((f) => f.kcal)
       .fold(0, (a, b) => b > a ? b : a);
@@ -325,7 +333,7 @@ class _FoodDbScreenState extends State<FoodDbScreen> {
             (q.isNotEmpty || e.cat == _cat))
           _Item.yours(e),
       if (_cat != 'mine')
-        for (final f in foods)
+        for (final f in q.isEmpty ? _shown : foods)
           if ((q.isNotEmpty && f.matches(q)) || (q.isEmpty && f.cat == _cat))
             _Item.of(f),
     ];

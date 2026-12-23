@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'l10n.dart';
+import 'diet.dart';
 import 'activity_anim.dart';
 import 'adaptive.dart';
 import 'cloud.dart';
@@ -1249,7 +1250,14 @@ class _DayPanel extends StatelessWidget {
                     const SizedBox(height: 12),
                     Figure(tr('{0} g', [n('protein')]), tr('protein'), size: 18),
                     const SizedBox(height: 10),
-                    ReasonTag(goalWords[n('goal')]),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        ReasonTag(goalWords[n('goal')]),
+                        if (diets.skip(1).contains(d['diet'])) ReasonTag(dietName(d['diet'] as String)),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -1628,6 +1636,7 @@ class _ChartSection extends StatelessWidget {
                 ownerName: ownerName,
                 initial: chart,
                 kcalGoal: (d['kcalGoal'] as num?)?.toInt() ?? 1800,
+                eats: d['diet'] as String? ?? 'any',
                 store: store,
               ),
             ),

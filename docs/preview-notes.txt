@@ -1,6 +1,7 @@
 Daur Preview: a new Daur. It installs beside your Daur app, so keep both.
 
 New in this update
+- Vegetarian, or fish but no meat: choose it in Plan > What you eat. The suggested meals and the food list follow it
 - Daur in Bangla. Change it on the first screen, or in You > Settings > Language
 - Dau's collection: 12 fish and 13 fruits, each drawn the first time you eat it. Find it on the You tab
 - When a meal only says "fish", Today asks which one it was
@@ -16,7 +17,8 @@ From the last update
 
 Good to know
 - In Bangla, exercises keep their English names and numbers stay 1 2 3
-- The vegetarian and pescatarian filter is not in it yet. Your food notes still show
+- Vegetarian keeps eggs and milk. It goes by the name of a dish, so check what's in mixed ones yourself
+- A chart from your trainer isn't changed: dishes with meat or fish are marked
 - If your backup was changed in the other app, Preview asks which copy to keep. The other one stays in Settings > Your data
 
-Please try: use Daur in Bangla for a day, and send a screenshot of any word that reads wrong.
+Please try: use Daur in Bangla for a day, and send a screenshot of any word that reads wrong. If you don't eat meat or fish, set it and tell us any dish that shouldn't be there.

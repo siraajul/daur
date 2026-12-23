@@ -3,10 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'l10n.dart';
+import 'diet.dart';
 import 'activity_anim.dart' show SlideIn;
 import 'adaptive.dart';
 import 'fasting.dart' show FastingScreen;
-import 'food.dart' show FoodScreen;
+import 'food.dart' show FoodScreen, pickDiet;
 import 'food_db.dart';
 import 'gym.dart' show GymScreen;
 import 'plan.dart';
@@ -120,6 +121,12 @@ class PlanScreen extends StatelessWidget {
                 title: tr('Your meals'),
                 sub: tr('What to eat, what to keep rare'),
                 onTap: () => _open(context, FoodScreen(store: s)),
+              ),
+              RowLine(
+                icon: Icons.eco_outlined,
+                title: tr('What you eat'),
+                value: dietName(s.eats),
+                onTap: () => pickDiet(context, s),
               ),
               RowLine(
                 icon: Icons.hourglass_bottom_rounded,

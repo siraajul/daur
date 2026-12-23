@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'l10n.dart';
+import 'diet.dart';
 import 'dau.dart';
 import 'find_art.dart';
 import 'finds.dart';
@@ -34,7 +35,7 @@ class CollectionScreen extends StatelessWidget {
         child: ListenableBuilder(
           listenable: store,
           builder: (context, _) {
-            final s = store, n = s.found.length;
+            final s = store, n = s.found.length, all = findsFor(s.found);
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
@@ -49,7 +50,7 @@ class CollectionScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Semantics(
-                              label: tr('{0} of {1} found', [n, finds.length]),
+                              label: tr('{0} of {1} found', [n, all.length]),
                               excludeSemantics: true,
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,
@@ -59,7 +60,7 @@ class CollectionScreen extends StatelessWidget {
                                   children: [
                                     Text('$n', style: t.x(46, weight: FontWeight.w800)),
                                     const SizedBox(width: 6),
-                                    Text(tr('of {0}', [finds.length]), style: t.x(20, color: t.ink2)),
+                                    Text(tr('of {0}', [all.length]), style: t.x(20, color: t.ink2)),
                                   ],
                                 ),
                               ),
@@ -67,7 +68,9 @@ class CollectionScreen extends StatelessWidget {
                             const SizedBox(height: 6),
                             Text(
                               n == 0
-                                  ? tr('Eat a fish or a fruit, and it gets drawn here.')
+                                  ? diet == 'vegetarian'
+                                        ? tr('Eat a fruit, and it gets drawn here.')
+                                        : tr('Eat a fish or a fruit, and it gets drawn here.')
                                   : tr('Each new one you eat gets drawn here. Once is enough.'),
                               style: t.sec(),
                             ),
@@ -79,10 +82,10 @@ class CollectionScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-                for (final fish in const [true, false]) ...[
+                for (final fish in [if (all.any((f) => f.fish)) true, false]) ...[
                   SectionHead(
                     fish ? tr('Fish') : tr('Fruit'),
-                    side: tr('{0} of {1}', [s.foundIn(fish: fish), findSet(fish: fish).length]),
+                    side: tr('{0} of {1}', [s.foundIn(fish: fish), all.where((f) => f.fish == fish).length]),
                   ),
                   Panel(
                     padding: const EdgeInsets.fromLTRB(8, 14, 8, 10),
@@ -92,7 +95,7 @@ class CollectionScreen extends StatelessWidget {
                         final across = big ? 2 : 3;
                         return Wrap(
                           children: [
-                            for (final f in findSet(fish: fish))
+                            for (final f in all.where((f) => f.fish == fish))
                               SizedBox(width: box.maxWidth / across, child: _Tile(store: s, find: f)),
                           ],
                         );
@@ -230,13 +233,14 @@ class CollectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Daur.of(context), s = store;
-    final mine = finds.where((f) => s.found.containsKey(f.id)).toList()
+    final all = findsFor(s.found);
+    final mine = all.where((f) => s.found.containsKey(f.id)).toList()
       ..sort((a, b) => s.found[b.id]!.compareTo(s.found[a.id]!));
     final month = DateTime.parse(s.today).month;
-    final next = finds.where((f) => !s.found.containsKey(f.id) && f.inSeason(month));
+    final next = all.where((f) => !s.found.containsKey(f.id) && f.inSeason(month));
     final row = [...mine.take(3), ...next.take(5 - mine.take(3).length)];
     return Panel(
-      semantics: tr('Dau\'s collection, {0} of {1} found', [mine.length, finds.length]),
+      semantics: tr('Dau\'s collection, {0} of {1} found', [mine.length, all.length]),
       onTap: () => openCollection(context, s),
       child: ExcludeSemantics(
         child: Column(
@@ -245,7 +249,7 @@ class CollectionCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(child: Text(tr('Dau\'s collection'), style: t.head())),
-                Text(tr('{0} of {1}', [mine.length, finds.length]), style: t.sec()),
+                Text(tr('{0} of {1}', [mine.length, all.length]), style: t.sec()),
                 Icon(Icons.chevron_right_rounded, color: t.ink2),
               ],
             ),

@@ -169,11 +169,13 @@ final medals = <Milestone>[
   ),
 ];
 
-/// The medals that fit this person's goal: kg-down for Lose, kg-up for Gain, neither for Keep.
+/// The medals that fit this person: kg-down for Lose, kg-up for Gain, neither for Keep, and no
+/// fish to collect for a vegetarian.
 List<Milestone> medalsFor(Store s) => [
   for (final m in medals)
     if (!(m.id.startsWith('kg-') && s.goal != 0) &&
-        !(m.id.startsWith('up-') && s.goal != 2))
+        !(m.id.startsWith('up-') && s.goal != 2) &&
+        !(m.id == 'fish-12' && s.eats == 'vegetarian' && !m.earned(s)))
       m,
 ];
 

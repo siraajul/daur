@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'l10n.dart';
+import 'diet.dart';
 import 'activity_anim.dart' show Stamp;
 import 'adaptive.dart';
 import 'food_db.dart' show editFood;
@@ -527,6 +528,8 @@ class _MealSheetState extends State<MealSheet> {
                           tr('{0} kcal · {1} g protein', [(s.optKcal(m!, o) * (i == opt ? portion : 1)).round(), (s.optProtein(m!, o) * (i == opt ? portion : 1)).round()]),
                           style: t.sec(),
                         ),
+                        if (clash(o) case final why?)
+                          Text(why, style: t.sec(t.ink).copyWith(fontWeight: FontWeight.w600)),
                         if (i == opt) ...[
                           const SizedBox(height: 6),
                           Text(o.items.map(tr).join(' · '), style: t.sec(t.ink)),
@@ -587,22 +590,26 @@ class _MealSheetState extends State<MealSheet> {
           .map((r) => foods.where((f) => f.name == r).map(Eaten.of).firstOrNull)
           .whereType<Eaten>(),
     ];
-    final list = foods
+    final found = foods
         .where(
           (f) => q.isEmpty ? (_cat == null || f.cat == _cat) : f.matches(q),
         )
         .map(Eaten.of)
         .toList();
     // foods the AI estimated before are searchable too: no AI the second time
-    list.addAll(
+    found.addAll(
       s.aiFoods.where(
         (e) =>
             (q.isNotEmpty
                 ? foodMatches(e.name, '', q)
                 : _cat != null && e.cat == _cat) &&
-            !list.any((f) => f.name == e.name),
+            !found.any((f) => f.name == e.name),
       ),
     );
+    // looking around shows what they eat; a search still finds the rest, after what fits
+    bool ok(Eaten e) => fits('${e.name}. ${e.portion}');
+    final list = [...found.where(ok), if (q.isNotEmpty) ...found.where((e) => !ok(e))];
+    final hidden = found.length - list.length;
     final mineFiltered = _cat != null && q.isEmpty
         ? s.customFoods.where((e) => e.cat == _cat).toList()
         : mine.where((f) => q.isEmpty || foodMatches(f.name, '', q)).toList();
@@ -671,7 +678,7 @@ class _MealSheetState extends State<MealSheet> {
         onChanged: (_) => setState(() {}),
         style: t.body(color: t.sheetInk, weight: FontWeight.w400),
         decoration: InputDecoration(
-          hintText: tr('Search, e.g. biryani, beef, singara'),
+          hintText: diet == 'any' ? tr('Search, e.g. biryani, beef, singara') : tr('Search, e.g. khichuri, paratha, singara'),
           hintStyle: t.sec(t.sheetInk2),
           prefixIcon: Icon(Icons.search, color: t.sheetInk2),
           suffixIcon: query.isEmpty
@@ -729,6 +736,16 @@ class _MealSheetState extends State<MealSheet> {
           ),
         ),
       ],
+      if (hidden > 0)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+          child: Text(
+            diet == 'vegetarian'
+                ? tr('{0} with meat or fish are hidden. Search still finds them.', [hidden])
+                : tr('{0} with meat are hidden. Search still finds them.', [hidden]),
+            style: t.meta(t.sheetInk2),
+          ),
+        ),
       const SizedBox(height: 12),
       if (mineFiltered.isNotEmpty) ...[
         Text(tr('Yours and recent'), style: t.sec(t.ink)),
