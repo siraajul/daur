@@ -683,7 +683,7 @@ class _MealSheetState extends State<MealSheet> {
           filled: true,
           fillColor: t.card,
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(Daur.rInner),
             borderSide: BorderSide.none,
           ),
         ),

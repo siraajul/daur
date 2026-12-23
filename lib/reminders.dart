@@ -204,7 +204,7 @@ class Reminders {
       }
 
       if (s.reminderOn('weigh') && !(d == 0 && s.weighedToday)) {
-        add(1, at(7, 30), 'weigh', 'Weigh-in · day $lap', 'After the bathroom, before breakfast.', 'weigh');
+        add(1, at(7, 30), 'weigh', 'Good morning. Scale first?', 'After the bathroom, before breakfast. Day $lap.', 'weigh');
       }
       // Ramadan's times move a minute a day: each day's meals get that day's
       final dayMeals = s.ramadan ? withRamadanTimes(meals, day) : meals;
@@ -214,7 +214,7 @@ class Reminders {
           if (s.fasted(m) || (d == 0 && (s.done.containsKey(m.id) || s.skipped.contains(m.id)))) continue;
           final p = m.window.split('–').first.split(':').map(int.parse).toList();
           final opt = s.chosen(m);
-          final last = i == meals.length - 1;
+          final after = 3 - (d == 0 ? s.legsDone : i); // meals still open once this one is in
           final (time, title, body) = switch (s.ramadan ? m.id : '') {
             // sehri: 45 minutes before it ends; iftar: 10 minutes before
             'm1' => (
@@ -229,8 +229,12 @@ class Reminders {
             ),
             _ => (
               at(p[0], p[1]),
-              '${m.name} · ${m.window.split('–').first}',
-              '${opt.name} · ${s.optKcal(m, opt)} kcal. ${last ? 'The last meal of the day.' : 'Log it in one tap.'}',
+              '${m.name} time: ${opt.name}',
+              '${s.optKcal(m, opt)} kcal. ${switch (after) {
+                <= 0 => 'Last one, then the day is yours.',
+                1 => 'One more after this.',
+                final n => '$n more after this one.',
+              }}',
             ),
           };
           add(10 + i, time, 'meals', title, body, 'meal:${m.id}');
@@ -250,7 +254,11 @@ class Reminders {
             at(h, mm),
             'water',
             d == 0 ? 'Water · ${litres(s.water)} of ${litres(s.waterGoal)} L' : 'Water',
-            'Aim for ${litres(goal)} L by now. One glass, 250 ml.',
+            d > 0
+                ? '${litres(goal)} L by now keeps you on pace.'
+                : goal - s.water == 1
+                ? 'One glass and you\'re on pace.'
+                : '${goal - s.water} glasses and you\'re on pace. Start with one.',
             'water',
             progress: d == 0 ? (s.water, s.waterGoal) : null,
           );
@@ -275,7 +283,7 @@ class Reminders {
             at(21, 15),
             'walk',
             'Evening walk',
-            'Short of ${thousands(target)} steps? 20 minutes after dinner covers most of it.',
+            'Short of ${thousands(target)} steps? 20 minutes after dinner goes a long way.',
             'walk',
           );
         } else if (steps < target) {
@@ -284,7 +292,7 @@ class Reminders {
             at(21, 15),
             'walk',
             'Walk · ${thousands(steps)} of ${thousands(target)}',
-            '20 minutes after dinner covers the rest.',
+            '${((target - steps) / 105).ceil().clamp(1, 999)} minutes of walking and you\'re there.',
             'walk',
             progress: (steps, target),
           );
@@ -403,8 +411,8 @@ class Reminders {
           _base + 390,
           when,
           'checkins',
-          'Day ${s.lapIn(2)} of your plan',
-          'One tap logs a meal. Pick up where you left off.',
+          'Day ${s.lapIn(2)}, whenever you\'re ready',
+          'Nothing to make up. Log one meal and you\'re going again.',
           'open',
         ),
       );

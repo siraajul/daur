@@ -135,6 +135,27 @@ final medals = <Milestone>[
     (s) => s.streak >= 21,
   ),
   Milestone(
+    'streak-42',
+    Icons.local_fire_department_rounded,
+    '42 days in a row',
+    'Half of the 12 weeks, and you were here for all of it.',
+    (s) => s.streak >= 42,
+  ),
+  Milestone(
+    'fruit-8',
+    Icons.eco_rounded,
+    'Eight fruits',
+    'Eight different ones. Dau is running out of pencils.',
+    (s) => s.foundIn(fish: false) >= 8,
+  ),
+  Milestone(
+    'fish-12',
+    Icons.set_meal_rounded,
+    'Every fish',
+    'All twelve, from rui to shutki.',
+    (s) => s.foundIn(fish: true) >= 12,
+  ),
+  Milestone(
     'cut-done',
     Icons.military_tech_outlined,
     '84 days',
@@ -150,6 +171,28 @@ List<Milestone> medalsFor(Store s) => [
         !(m.id.startsWith('up-') && s.goal != 2))
       m,
 ];
+
+/// The medal closest to being earned, and how far along it is: (medal, have, need). Null once the
+/// countable ones are all in. Weight has its own chart, so kilos aren't raced here.
+(Milestone, int, int)? nextMedal(Store s) {
+  final counts = {
+    'perfect-1': (s.perfectDays, 1),
+    'perfect-7': (s.perfectDays, 7),
+    'streak-7': (s.streak, 7),
+    'streak-21': (s.streak, 21),
+    'streak-42': (s.streak, 42),
+    'fruit-8': (s.foundIn(fish: false), 8),
+    'fish-12': (s.foundIn(fish: true), 12),
+    'cut-done': (s.lap, laps),
+  };
+  (Milestone, int, int)? best;
+  for (final m in medalsFor(s)) {
+    final (have, need) = counts[m.id] ?? (0, 0);
+    if (need == 0 || have >= need || s.seenHints.contains('badge:${m.id}')) continue;
+    if (best == null || have / need > best.$2 / best.$3) best = (m, have, need);
+  }
+  return best;
+}
 
 /// Show medals for anything newly earned, one after another. Call after a weigh-in or a lap.
 Future<void> checkBadges(BuildContext context, Store s) async {

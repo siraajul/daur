@@ -284,7 +284,8 @@ class _PopOutState extends State<PopOut> with SingleTickerProviderStateMixin {
           );
         }
         return SizedBox(
-          height: 216,
+          // nothing under the middle, nothing to leave room for
+          height: widget.items.length > 4 ? 216 : 184,
           child: Stack(
             alignment: Alignment.center,
             clipBehavior: Clip.none,

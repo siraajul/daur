@@ -20,8 +20,9 @@ import 'widget_sync.dart';
 /// Onboarding after onboarding (design/onboarding-research.md): one contextual
 /// hint a day, and the end-of-cut choice, as a single card at the top of Today.
 class CoachCard extends StatelessWidget {
-  const CoachCard({super.key, required this.store});
+  const CoachCard({super.key, required this.store, this.dayDone = false});
   final Store store;
+  final bool dayDone; // nothing is asked for under a finished day
 
   /// Starts the two weeks, says the new target, and offers Undo.
   void _push(BuildContext context, String kind) {
@@ -59,6 +60,8 @@ class CoachCard extends StatelessWidget {
         onClose: () => s.dismissHint(stall),
       );
     }
+    // a hint about what just happened may still show; the queue waits for tomorrow
+    if (dayDone && (s.hintDay != s.today || Store.cardHints.contains(s.hintToday))) return const SizedBox.shrink();
     final h = s.coachCard();
     if (h == null) return const SizedBox.shrink();
     void done() => s.dismissHint(h);
@@ -67,7 +70,7 @@ class CoachCard extends StatelessWidget {
       'reminders' => _Card(
         icon: Icons.notifications_outlined,
         title: 'A nudge at each meal?',
-        body: 'Quiet once logged.',
+        body: 'And one at 21:30 if your streak needs it. Quiet once logged.',
         visual: Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -79,10 +82,35 @@ class CoachCard extends StatelessWidget {
         primary: (
           'Turn on reminders',
           () async {
-            if (await RemindersScreen.turnOn(context, s)) done();
+            if (await RemindersScreen.turnOn(context, s, only: const {'meals', 'streak'})) done();
           },
         ),
         secondary: ('Not now', done),
+      ),
+      'more-reminders' => _Card(
+        icon: Icons.notifications_outlined,
+        title: 'Remind you of anything else?',
+        body: 'You only get meals and the streak now.',
+        visual: const Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            _Pill(Icons.water_drop_outlined, 'Water'),
+            _Pill(Icons.directions_walk_rounded, 'Evening walk'),
+            _Pill(Icons.insights_rounded, 'Sunday recap'),
+          ],
+        ),
+        primary: (
+          'Pick',
+          () {
+            done();
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => RemindersScreen(store: s)),
+            );
+          },
+        ),
+        secondary: ('This is enough', done),
       ),
       'backup' => _Card(
         icon: Icons.cloud_upload_outlined,
@@ -277,8 +305,9 @@ class _Card extends StatelessWidget {
                       FilledButton(
                         onPressed: primary!.$2,
                         style: FilledButton.styleFrom(
-                          backgroundColor: t.accent,
-                          foregroundColor: t.onAccent,
+                          // tinted: the one solid green thing on Today is the step to do now
+                          backgroundColor: t.accentSoft,
+                          foregroundColor: t.accent,
                           minimumSize: const Size(0, 44),
                           shape: const StadiumBorder(),
                         ),

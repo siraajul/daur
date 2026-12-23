@@ -24,6 +24,7 @@ import 'onboarding.dart';
 import 'opening.dart';
 import 'plan.dart';
 import 'progress.dart';
+import 'collection.dart' show FindBanner;
 import 'coach.dart' show freezeSaved, welcomeBack;
 import 'meal_ai.dart';
 import 'settings.dart';
@@ -142,6 +143,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     // notification taps that need a screen (Something else, Log weight, Water…)
     Reminders.route.addListener(_notificationRoute);
     widget.store.addListener(_watchLap);
+    _found = widget.store.found.keys.toSet();
+    widget.store.addListener(_watchFinds);
     Reminders.handleLaunch();
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkWelcomeBack());
   }
@@ -192,6 +195,29 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     _endSoon();
   }
 
+  /// Something new for the collection: Dau says so once the card or sheet it was logged on has gone.
+  late Set<String> _found; // set at launch: read any later, the first find would already be in it
+  Timer? _finding;
+  void _watchFinds() {
+    final s = widget.store, now = s.found.keys.toSet();
+    final fresh = [
+      for (final id in now.difference(_found))
+        if (s.found[id] == s.today) id,
+    ];
+    _found = now;
+    if (fresh.isEmpty) return;
+    _finding?.cancel();
+    _finding = Timer(const Duration(milliseconds: 900), () {
+      final still = fresh.where(s.found.containsKey).toList(); // or it was undone
+      if (!mounted || still.isEmpty) return;
+      FindBanner.show(context, s, still);
+      // the last of a set is worth a medal
+      Future.delayed(const Duration(milliseconds: 4400), () {
+        if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) checkBadges(context, s);
+      });
+    });
+  }
+
   /// The day's last page comes once the finished card has flown off, and only over Today: while a
   /// medal, a sheet or another page is up, it waits its turn.
   Timer? _ending;
@@ -203,6 +229,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       if (!mounted || !dayEnds(s, DateTime.now(), steps: _steps)) return;
       final clear =
           _tab == 0 &&
+          !FindBanner.showing &&
           (ModalRoute.of(context)?.isCurrent ?? false) &&
           !(_opening.currentState?.greeting ?? false) &&
           (WidgetsBinding.instance.lifecycleState ??
@@ -344,6 +371,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     _links?.cancel();
     Reminders.route.removeListener(_notificationRoute);
     widget.store.removeListener(_watchLap);
+    widget.store.removeListener(_watchFinds);
+    _finding?.cancel();
+    FindBanner.hide();
     Cloud.instance.planEvents.removeListener(_planEvent);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();

@@ -116,7 +116,7 @@ class _TileFrame extends StatelessWidget {
     final t = Daur.of(context);
     final ic = Icon(icon, size: 18, color: t.ink);
     return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(Daur.rInner),
       child: Container(
         color: t.card,
         child: Stack(
@@ -682,7 +682,7 @@ class ActivityCard extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
           decoration: BoxDecoration(
             color: t.card,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(Daur.rInner),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

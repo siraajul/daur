@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'finds.dart';
 import 'food_search.dart';
 import 'foods.dart';
 import 'plan.dart';
@@ -176,6 +177,11 @@ class Store extends ChangeNotifier {
   List<Eaten> extras = []; // eaten between meals today
   List<Eaten> customFoods = []; // foods typed in by hand, offered again next time
   List<String> recentFoods = []; // names, most recent first (max 12)
+  // Dau's collection (finds.dart)
+  Map<String, String> found = {}; // find -> the day it was first eaten ('' = before there was a collection)
+  Map<String, List<String>> mealFinds = {}; // meal id -> what it counted for today
+  String? fishAsk; // the meal logged today that only said "fish"
+  int fishNo = 0; // times in a row "which fish?" was waved away: after three it stops asking
   Map<String, int> waterHistory = {}; // day -> glasses
   Map<String, int> stepsHistory = {}; // day -> steps typed in by hand (web / no health store)
   Map<String, int> junkHistory = {}; // day -> junk meals (meals or extras with a keep-rare food)
@@ -377,6 +383,15 @@ class Store extends ChangeNotifier {
     // re-filed under today's key rules, so estimates saved by an older version still match
     aiMeals = {for (final e in (j['aiMeals'] as Map? ?? {}).entries) canonicalKey(e.key as String): eaten(e.value)};
     aiFoods = eaten(j['aiFoods']);
+    mealFinds = {
+      for (final e in (j['mealFinds'] as Map? ?? {}).entries) e.key as String: List<String>.from(e.value as List),
+    };
+    fishAsk = j['fishAsk'] as String?;
+    fishNo = j['fishNo'] as int? ?? 0;
+    // the first time: start from the foods it still remembers
+    found = j['found'] == null
+        ? {for (final id in findsInNames(recentFoods)) id: ''}
+        : Map<String, String>.from(j['found'] as Map);
     // meals logged before defaults changed keep the option they were logged with
     for (final m in meals) {
       if (done.containsKey(m.id)) option.putIfAbsent(m.id, () => 0);
@@ -467,6 +482,10 @@ class Store extends ChangeNotifier {
     'extras': [for (final x in extras) x.toJson()],
     'customFoods': [for (final x in customFoods) x.toJson()],
     'recentFoods': recentFoods,
+    'found': found,
+    'mealFinds': mealFinds,
+    'fishAsk': fishAsk,
+    'fishNo': fishNo,
     'waterHistory': waterHistory,
     'stepsHistory': stepsHistory,
     'junkHistory': junkHistory,
@@ -542,6 +561,7 @@ class Store extends ChangeNotifier {
   void _save() {
     // today's line in every history, always in sync with today
     void put(Map<String, int> h, int v) => v == 0 ? h.remove(today) : h[today] = v;
+    _noteFinds();
     put(junkHistory, rareToday);
     put(lapHistory, legsDone);
     put(keptHistory, mealsKept);
@@ -591,6 +611,8 @@ class Store extends ChangeNotifier {
     other = {};
     skipped = {};
     extras = [];
+    mealFinds = {};
+    fishAsk = null;
     _useMeals(); // Ramadan's times move a minute a day
     _useFreezes();
     _save();
@@ -1037,7 +1059,10 @@ class Store extends ChangeNotifier {
 
   void choose(Meal m, int i) {
     option[m.id] = i;
-    if (ate.containsKey(m.id)) ate[m.id] = _planned(m);
+    if (ate.containsKey(m.id)) {
+      ate[m.id] = _planned(m);
+      _findIn(m, null);
+    }
     _save();
   }
 
@@ -1053,6 +1078,7 @@ class Store extends ChangeNotifier {
     option.putIfAbsent(m.id, () => m.options.indexOf(chosen(m))); // keeps the option it was logged as
     ateOther(m) ? ate.remove(m.id) : ate[m.id] = _planned(m);
     _noteRecent(instead ?? const []);
+    _findIn(m, instead);
     _save();
   }
 
@@ -1062,12 +1088,58 @@ class Store extends ChangeNotifier {
     other.remove(m.id);
     portion.remove(m.id);
     ate.remove(m.id);
+    mealFinds.remove(m.id);
+    if (fishAsk == m.id) fishAsk = null;
     _save();
   }
 
   void skipMeal(Meal m) {
     unlogMeal(m);
     skipped.add(m.id);
+    _save();
+  }
+
+  // ---- Dau's collection ----
+
+  static List<String> _findsOf(Eaten e) => findsInFood(e.name, rare: e.rare, cat: e.cat);
+
+  /// What [m] just logged counts for. A plan that only says "fish" leaves a question on Today, until
+  /// all the fish are found or it has been waved away three times.
+  void _findIn(Meal m, List<Eaten>? instead) {
+    if (fishAsk == m.id) fishAsk = null;
+    if (instead != null && instead.isNotEmpty) {
+      mealFinds[m.id] = {for (final e in instead) ..._findsOf(e)}.toList();
+      return;
+    }
+    final p = findsInPlan(chosen(m));
+    mealFinds[m.id] = p.found;
+    if (p.ask != null && fishNo < 3 && foundIn(fish: true) < findSet(fish: true).length) fishAsk = m.id;
+  }
+
+  /// The collection follows today's log, so an undo takes back what it found. Earlier days are kept.
+  void _noteFinds() {
+    final now = {
+      for (final m in _eatenMeals) ...?mealFinds[m.id],
+      for (final e in extras) ..._findsOf(e),
+    };
+    found.removeWhere((id, day) => day == today && !now.contains(id));
+    for (final id in now) {
+      found.putIfAbsent(id, () => today);
+    }
+  }
+
+  int foundIn({required bool fish}) => findSet(fish: fish).where((f) => found.containsKey(f.id)).length;
+
+  /// The meal waiting to hear which fish it was.
+  Meal? get fishMeal => meals.where((m) => m.id == fishAsk && done.containsKey(m.id)).firstOrNull;
+
+  /// The answer to "which fish?"; null waves it away.
+  void nameFish(String? id) {
+    final m = fishAsk;
+    if (m == null) return;
+    fishAsk = null;
+    fishNo = id == null ? fishNo + 1 : 0;
+    if (id != null) mealFinds[m] = {...?mealFinds[m], id}.toList();
     _save();
   }
 
@@ -1483,7 +1555,7 @@ class Store extends ChangeNotifier {
 
   // ---- hints: one coach card a day, each shown once ----
 
-  static const cardHints = ['reminders', 'backup', 'widget', 'pace', 'junk-rule'];
+  static const cardHints = ['reminders', 'backup', 'widget', 'pace', 'junk-rule', 'more-reminders'];
 
   /// Which card hint is eligible today (order = priority), ignoring the once-a-day limit.
   String? get _eligibleHint {
@@ -1495,6 +1567,8 @@ class Store extends ChangeNotifier {
         'widget' => lapHistory.values.any((v) => v == 4),
         'pace' => lap >= 28 && lap <= 30 && weights.length >= 2,
         'junk-rule' => lap >= 31 && lap <= 37,
+        // a few days on from turning on meals and the streak alone
+        'more-reminders' => lap >= 5 && remindersOn && moreReminders.every((x) => !reminderOn(x)),
         _ => false,
       };
       if (ok) return h;
@@ -1535,11 +1609,21 @@ class Store extends ChangeNotifier {
     return last == null ? 0 : _date(today).difference(_date(last)).inDays;
   }
 
-  void setReminders(bool on) {
+  /// [only] turns on just those kinds: what the person was asked about, and nothing else. A choice
+  /// already made in Settings stays.
+  void setReminders(bool on, {Set<String>? only}) {
     remindersOn = on;
     if (on) seenHints.add('reminders');
+    if (on && only != null && reminderTypes.isEmpty) {
+      reminderTypes = {
+        for (final x in const ['meals', 'water', 'weigh', 'walk', 'streak', 'checkins']) x: only.contains(x),
+      };
+    }
     _save();
   }
+
+  /// What the first question leaves out, offered later in one go.
+  static const moreReminders = ['water', 'walk', 'checkins'];
 
   bool reminderOn(String type) => remindersOn && (reminderTypes[type] ?? true);
 

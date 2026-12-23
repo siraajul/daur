@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'activity_anim.dart';
 import 'dau.dart';
 import 'badges.dart';
+import 'collection.dart' show CollectionCard;
 import 'motion.dart';
 import 'plan.dart';
 import 'store.dart';
@@ -103,6 +104,8 @@ class ProgressScreen extends StatelessWidget {
             ),
           ),
           _weekTiles(context, t, s),
+          const SizedBox(height: 10),
+          CollectionCard(store: s),
           SectionHead(
             'Strength',
             side: s.strength.isEmpty

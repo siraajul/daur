@@ -148,7 +148,7 @@ class Segments<T extends Object> extends StatelessWidget {
       width: double.infinity,
       decoration: BoxDecoration(
         color: t.faint,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(Daur.rInner),
       ),
       child: Stack(
         children: [
@@ -167,7 +167,7 @@ class Segments<T extends Object> extends StatelessWidget {
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: t.isDark ? t.accentSoft : t.card,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(Daur.rInner - 4),
                       boxShadow: t.lift,
                     ),
                   ),
@@ -185,7 +185,7 @@ class Segments<T extends Object> extends StatelessWidget {
                     selected: v == value,
                     inMutuallyExclusiveGroup: true,
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(Daur.rInner - 4),
                       onTap: v == value ? null : () => pick(v),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 6),

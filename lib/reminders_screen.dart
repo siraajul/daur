@@ -55,12 +55,13 @@ class RemindersScreen extends StatelessWidget {
       Icons.event_available_outlined,
       'checkins',
       'Check-ins',
-      'Day 28 pace, day 31 junk rule, day 84, a nudge after 2 days away',
+      'Sunday recap, day 28 pace, day 84, a nudge after 2 days away',
     ),
   ];
 
   /// Turn reminders on, asking for notification permission right here (in context).
-  static Future<bool> turnOn(BuildContext context, Store s) async {
+  /// [only] keeps it to the kinds the person was just asked about.
+  static Future<bool> turnOn(BuildContext context, Store s, {Set<String>? only}) async {
     final ok = await Reminders.requestPermission();
     if (!ok) {
       if (context.mounted) {
@@ -73,7 +74,7 @@ class RemindersScreen extends StatelessWidget {
       }
       return false;
     }
-    s.setReminders(true);
+    s.setReminders(true, only: only);
     HapticFeedback.mediumImpact();
     return true;
   }

@@ -2,8 +2,13 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'activity_anim.dart' show SlideIn;
+import 'cloud.dart';
+import 'collection.dart' show openCollection;
 import 'dau.dart';
 import 'day.dart';
+import 'find_art.dart';
+import 'finds.dart';
+import 'friends.dart' show Face;
 import 'motion.dart' show Springs;
 import 'plan.dart' show meals;
 import 'store.dart';
@@ -92,6 +97,11 @@ class _Body extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       ListenableBuilder(listenable: store, builder: (c, _) => _page(c));
+
+  List<Find> get _found => [
+    for (final f in finds)
+      if (store.found[f.id] == store.today) f,
+  ];
 
   Widget _page(BuildContext context) {
     final t = Daur.of(context), s = store, n = s.streak;
@@ -185,6 +195,11 @@ class _Body extends StatelessWidget {
                   '${s.gymHour.toString().padLeft(2, '0')}:00',
                 ),
         ),
+        if (_found.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          SlideIn(i: 2, child: _FoundToday(store: s, found: _found)),
+        ],
+        CloseWith(store: s),
         if (s.offerGoal) ...[
           const SizedBox(height: 8),
           SlideIn(i: 2, child: _GoalOffer(store: s)),
@@ -213,6 +228,123 @@ class _Next extends StatelessWidget {
           const SizedBox(width: 8),
           Text(when, style: t.sec()),
         ],
+      ),
+    );
+  }
+}
+
+/// What today added to the collection.
+class _FoundToday extends StatelessWidget {
+  const _FoundToday({required this.store, required this.found});
+  final Store store;
+  final List<Find> found;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Daur.of(context), f = found.first;
+    return Panel(
+      onTap: () => openCollection(context, store),
+      padding: const EdgeInsets.fromLTRB(12, 8, 16, 8),
+      child: Row(
+        children: [
+          FindArt(f.id, size: 44),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              found.length == 1 ? 'Found ${f.name.toLowerCase()}' : 'Found ${found.length} new ones',
+              style: t.body(),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            '${store.foundIn(fish: f.fish)} of ${findSet(fish: f.fish).length} ${f.fish ? 'fish' : 'fruits'}',
+            style: t.sec(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The friends and family who have closed today too. Only good news: nobody is named for not having.
+class CloseWith extends StatefulWidget {
+  const CloseWith({super.key, required this.store});
+  final Store store;
+  @override
+  State<CloseWith> createState() => _CloseWithState();
+}
+
+class _CloseWithState extends State<CloseWith> {
+  late final _boards = [
+    if (widget.store.signedIn)
+      for (final code in {widget.store.familyId, widget.store.friendsId}.nonNulls) Cloud.instance.board(code),
+  ];
+
+  @override
+  Widget build(BuildContext context) => _with(_boards, const []);
+
+  /// One board's stream inside the other's: their rows together.
+  Widget _with(List<Stream<List<Map<String, dynamic>>>> left, List<Map<String, dynamic>> rows) => left.isEmpty
+      ? ClosedToo(rows: rows, me: widget.store.signedIn ? Cloud.instance.user?.uid : null, today: widget.store.today)
+      : StreamBuilder(
+          stream: left.first,
+          builder: (_, snap) => _with(left.sublist(1), [...rows, ...?snap.data]),
+        );
+}
+
+class ClosedToo extends StatelessWidget {
+  const ClosedToo({super.key, required this.rows, required this.me, required this.today});
+  final List<Map<String, dynamic>> rows; // board rows (Cloud.board); one person can be on two boards
+  final String? me;
+  final String today;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Daur.of(context);
+    final who = {
+      for (final r in rows)
+        if (r['uid'] != me && r['day'] == today && (r['legs'] as num? ?? 0) >= 4) r['uid']: r,
+    }.values.toList();
+    if (who.isEmpty) return const SizedBox.shrink();
+    String name(int i) => (who[i]['name'] as String? ?? '').trim().split(' ').first;
+    final text = switch (who.length) {
+      1 => '${name(0)} closed today too',
+      2 => '${name(0)} and ${name(1)} closed today too',
+      final n => '${name(0)}, ${name(1)} and ${n - 2} more closed today too',
+    };
+    final shown = who.take(3).toList();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Panel(
+        padding: const EdgeInsets.fromLTRB(12, 10, 16, 10),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 40 + (shown.length - 1) * 24,
+              height: 40,
+              child: Stack(
+                children: [
+                  for (final (i, r) in shown.indexed)
+                    Positioned(
+                      left: i * 24,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: t.card, width: 2),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(2),
+                          child: Face(name: r['name'] as String? ?? '', photo: r['photoUrl'] as String?, size: 36),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Text(text, style: t.body())),
+          ],
+        ),
       ),
     );
   }

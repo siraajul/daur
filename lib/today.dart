@@ -7,6 +7,7 @@ import 'dau.dart';
 import 'activity_anim.dart';
 import 'burn.dart';
 import 'coach.dart';
+import 'collection.dart';
 import 'coaching.dart' show NoteCard;
 import 'day.dart';
 import 'day_end.dart';
@@ -309,7 +310,8 @@ class _TodayScreenState extends State<TodayScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          // Dau stands on the card's edge; on a finished day he's on the card itself
+          if (step == null) const SizedBox(height: 12) else DauLine(store: s),
           Confetti(
             burst: s.legsDone == 4,
             // a finished step is stamped and thrown off; the next one is under it
@@ -337,7 +339,8 @@ class _TodayScreenState extends State<TodayScreen> {
           ),
           const SizedBox(height: 10),
           _Balance(store: s, onFood: _openBurn),
-          CoachCard(store: s),
+          // one question at a time
+          if (s.fishMeal != null) FishAsk(store: s) else CoachCard(store: s, dayDone: step == null),
           NoteCard(store: s),
           if (s.fastPlan != null || s.ramadan) FastBar(store: s),
           SectionHead('Your day', side: '$done of $counted done'),
@@ -430,6 +433,7 @@ class _NowCard extends StatelessWidget {
     required this.onWalk,
     required this.onSteps,
   });
+  static const side = 20.0; // its padding left and right
   final Store store;
   final DayStep step;
   final DateTime now;
@@ -606,7 +610,7 @@ class _NowCard extends StatelessWidget {
     }
     return Panel(
       tint: t.accent,
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+      padding: const EdgeInsets.fromLTRB(side, 14, side, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -826,7 +830,19 @@ class _Pills extends StatelessWidget {
     final t = Daur.of(context);
     return SizedBox(
       height: 44,
-      child: ListView.separated(
+      // out to the card's edges, so a choice half in view runs under the edge and not into thin air
+      child: LayoutBuilder(
+        builder: (context, box) => OverflowBox(
+          minWidth: box.maxWidth + _NowCard.side * 2,
+          maxWidth: box.maxWidth + _NowCard.side * 2,
+          child: _row(t),
+        ),
+      ),
+    );
+  }
+
+  Widget _row(Daur t) => ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: _NowCard.side),
         scrollDirection: Axis.horizontal,
         itemCount: labels.length,
         separatorBuilder: (_, _) => const SizedBox(width: 8),
@@ -869,9 +885,7 @@ class _Pills extends StatelessWidget {
             ),
           );
         },
-      ),
-    );
-  }
+      );
 }
 
 /// Every step done or let go: Dau cheers and the day is summed up in one line.
@@ -912,7 +926,7 @@ class _Closed extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           Text(
             'Day ${s.lap} is done',
             style: t.x(26, weight: FontWeight.w800),
@@ -1354,7 +1368,9 @@ class Cta extends StatelessWidget {
               Expanded(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
+                  alignment: trailing == null
+                      ? Alignment.center
+                      : Alignment.centerLeft,
                   child: Text(
                     label,
                     maxLines: 1,

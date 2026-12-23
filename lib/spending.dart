@@ -236,7 +236,7 @@ class _SpendingScreenState extends State<SpendingScreen> {
               padding: const EdgeInsets.fromLTRB(8, 6, 12, 6),
               decoration: BoxDecoration(
                 color: by <= 0 ? t.accentSoft : t.faint,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(99),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,

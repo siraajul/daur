@@ -384,11 +384,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   child: Row(
                     children: [
                       if (_page > 0)
-                        IconButton(
-                          tooltip: 'Back',
-                          onPressed: _back,
-                          icon: Icon(backIcon(context), color: t.ink),
-                        ),
+                        BackArrow(onTap: _back),
                       Expanded(
                         child: Semantics(
                           label: 'Step ${_page + 1} of 5',

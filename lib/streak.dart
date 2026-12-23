@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+
 import 'package:material_ui/material_ui.dart';
 
 import 'badges.dart';
@@ -197,6 +200,10 @@ class StreakScreen extends StatelessWidget {
               ),
             ),
             const SectionHead('Medals'),
+            if (nextMedal(s) case final next?) ...[
+              _NextMedal(next),
+              const SizedBox(height: 10),
+            ],
             Panel(
               child: GridView(
                 shrinkWrap: true,
@@ -305,6 +312,95 @@ class _Day extends StatelessWidget {
   }
 }
 
+/// The one that's nearly there, with what's left to do for it.
+class _NextMedal extends StatelessWidget {
+  const _NextMedal(this.next);
+  final (Milestone, int, int) next;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Daur.of(context);
+    final (m, have, need) = next;
+    final left = need - have;
+    return Panel(
+      padding: const EdgeInsets.fromLTRB(14, 14, 16, 16),
+      child: Row(
+        children: [
+          MedalDisc(m.icon, earned: false, size: 56),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Next: ${m.title.toLowerCase()}', style: t.body()),
+                Text(left == 1 ? 'One to go' : '$left to go', style: t.meta()),
+                const SizedBox(height: 8),
+                Meter(frac: have / need),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A medal: a pressed-metal edge, a ring inside it, its own picture. One still to come is the same
+/// medal without its colour, not a padlock.
+class MedalDisc extends StatelessWidget {
+  const MedalDisc(this.icon, {super.key, required this.earned, this.size = 68});
+  final IconData icon;
+  final bool earned;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Daur.of(context);
+    return CustomPaint(
+      size: Size.square(size),
+      painter: _DiscPainter(
+        edge: earned ? t.accent : t.faint,
+        face: earned ? t.accentSoft : t.card,
+        ring: earned ? t.accent.withValues(alpha: .35) : t.faint,
+      ),
+      child: SizedBox.square(
+        dimension: size,
+        child: Icon(icon, size: size * .4, color: earned ? t.accent : t.outline),
+      ),
+    );
+  }
+}
+
+class _DiscPainter extends CustomPainter {
+  const _DiscPainter({required this.edge, required this.face, required this.ring});
+  final Color edge, face, ring;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero), r = size.width / 2;
+    const waves = 16;
+    final path = Path();
+    for (var i = 0; i <= 192; i++) {
+      final a = i / 192 * math.pi * 2;
+      final p = c + Offset.fromDirection(a, r * (.965 + .035 * math.cos(a * waves)));
+      i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
+    }
+    canvas.drawPath(path, Paint()..color = edge);
+    canvas.drawCircle(c, r * .84, Paint()..color = face);
+    canvas.drawCircle(
+      c,
+      r * .74,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..color = ring,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_DiscPainter o) => o.edge != edge || o.face != face || o.ring != ring;
+}
+
 class _Medal extends StatelessWidget {
   const _Medal({required this.m, required this.earned});
   final Milestone m;
@@ -315,19 +411,7 @@ class _Medal extends StatelessWidget {
     final t = Daur.of(context);
     return Column(
       children: [
-        Container(
-          width: 64,
-          height: 64,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: earned ? t.accent : t.faint,
-          ),
-          child: Icon(
-            earned ? m.icon : Icons.lock_outline_rounded,
-            color: earned ? t.onAccent : t.outline,
-            size: 28,
-          ),
-        ),
+        MedalDisc(m.icon, earned: earned),
         const SizedBox(height: 6),
         Text(
           m.title,

@@ -674,6 +674,26 @@ class _PacePainter extends CustomPainter {
   bool shouldRepaint(_PacePainter o) => o.v != v || o.t != t || o.goal != goal;
 }
 
+/// Back, with the arrow itself on the page's margin, in line with the cards under it.
+class BackArrow extends StatelessWidget {
+  const BackArrow({super.key, this.onTap, this.close = false});
+  final VoidCallback? onTap;
+  final bool close;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    onPressed: onTap ?? () => Navigator.maybePop(context),
+    tooltip: close ? 'Close' : 'Back',
+    padding: EdgeInsets.zero,
+    alignment: Alignment.centerLeft,
+    style: IconButton.styleFrom(
+      minimumSize: const Size(40, 48),
+      overlayColor: Colors.transparent, // a circle round an arrow that isn't in its middle
+    ),
+    icon: Icon(backIcon(context, close: close), color: Daur.of(context).ink),
+  );
+}
+
 /// The one header for every screen you open: back (or a down chevron for a session you close),
 /// the big title on the same line, actions on the right, one short line under it.
 class PageHeader extends StatelessWidget {
@@ -699,11 +719,7 @@ class PageHeader extends StatelessWidget {
       children: [
         Row(
           children: [
-            IconButton(
-              onPressed: onBack ?? () => Navigator.maybePop(context),
-              tooltip: close ? 'Close' : 'Back',
-              icon: Icon(backIcon(context, close: close), color: t.ink),
-            ),
+            BackArrow(onTap: onBack, close: close),
             Expanded(
               child: Text(
                 title,
@@ -728,7 +744,7 @@ Widget _popCard(BuildContext context, String title, List<Widget> children) {
   return Dialog(
     backgroundColor: t.card,
     surfaceTintColor: Colors.transparent,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Daur.rSheet)),
     child: SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
       child: Column(

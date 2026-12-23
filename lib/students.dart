@@ -168,7 +168,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
               children: [
                 Row(
                   children: [
-                    if (!widget.standalone) const BackButton(),
+                    if (!widget.standalone) const BackArrow(),
                     Expanded(child: Text('Students', style: t.title())),
                   ],
                 ),

@@ -155,7 +155,7 @@ class ReasonTag extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: over ? t.alertSoft : t.faint,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(99),
       ),
       child: Text(
         text,
@@ -684,13 +684,24 @@ class _NotesThreadState extends State<NotesThread> {
                   (_) => widget.store.seeNotes(newest),
                 );
             }
+            if (snap.hasError &&
+                snap.connectionState != ConnectionState.waiting) {
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Trouble(
+                  what: 'the notes',
+                  small: true,
+                  onRetry: () => setState(
+                    () => _notes = Cloud.instance.notes(widget.owner),
+                  ),
+                ),
+              );
+            }
             if (notes.isEmpty) {
               return Padding(
                 padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
                 child: Text(
-                  snap.hasError
-                      ? 'Couldn\'t load the notes'
-                      : snap.connectionState == ConnectionState.waiting
+                  snap.connectionState == ConnectionState.waiting
                       ? ''
                       : 'No notes yet',
                   style: t.sec(),
@@ -943,7 +954,7 @@ class HelperView extends StatefulWidget {
 }
 
 class _HelperViewState extends State<HelperView> {
-  late final _progress = Cloud.instance.progress(widget.owner);
+  late var _progress = Cloud.instance.progress(widget.owner);
   final _notes = GlobalKey();
   final _sent = <String>{}; // quick feedback sent from this page
 
@@ -1038,9 +1049,15 @@ class _HelperViewState extends State<HelperView> {
                         child: CircularProgressIndicator.adaptive(),
                       ),
                     ),
-                  if (snap.hasError)
-                    Text('Couldn\'t load: ${snap.error}', style: t.sec()),
-                  if (p == null &&
+                  if (snap.hasError &&
+                      snap.connectionState != ConnectionState.waiting)
+                    Trouble(
+                      what: '$name\'s day',
+                      onRetry: () => setState(
+                        () => _progress = Cloud.instance.progress(owner),
+                      ),
+                    )
+                  else if (p == null &&
                       snap.connectionState != ConnectionState.waiting)
                     const Panel(
                       child: Tip(
@@ -1735,7 +1752,7 @@ class PeopleScreen extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    if (!standalone) const BackButton(),
+                    if (!standalone) const BackArrow(),
                     Expanded(
                       child: Text(
                         standalone ? 'Daur' : title,

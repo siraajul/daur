@@ -16,7 +16,7 @@ import 'water_walk.dart' show litres;
 // round-trips exactly (rounding error under half an inch).
 int cmToInches(int cm) => (cm / 2.54).round();
 int inchesToCm(int inches) => (inches * 2.54).round();
-String feetInches(int cm) => "${cmToInches(cm) ~/ 12}′ ${cmToInches(cm) % 12}″";
+String feetInches(int cm) => '${cmToInches(cm) ~/ 12} ft ${cmToInches(cm) % 12}';
 
 /// A choice chip on the page: light outline, green when picked (the default chip
 /// colours are meant for light surfaces and go dark-on-red here).

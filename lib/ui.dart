@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/physics.dart';
 
+import 'dau.dart';
 import 'motion.dart';
 import 'theme.dart';
 import 'visuals.dart';
@@ -463,7 +464,7 @@ class WeekStrip extends StatelessWidget {
                     decoration: d.today
                         ? BoxDecoration(
                             color: t.card,
-                            borderRadius: BorderRadius.circular(16),
+                            borderRadius: BorderRadius.circular(Daur.rInner),
                             boxShadow: t.lift,
                           )
                         : null,
@@ -708,6 +709,63 @@ class Intro extends StatelessWidget {
             a,
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// Something from the internet didn't load: say so plainly, what it means for their own day, and the
+/// way to try again. [small] is for a card among others, without the bird.
+class Trouble extends StatelessWidget {
+  const Trouble({super.key, required this.what, required this.onRetry, this.small = false});
+  final String what; // "the board", "the notes"
+  final VoidCallback onRetry;
+  final bool small;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Daur.of(context);
+    final again = FilledButton(
+      onPressed: onRetry,
+      style: FilledButton.styleFrom(
+        backgroundColor: t.accentSoft,
+        foregroundColor: t.accent,
+        minimumSize: const Size(0, 44),
+        shape: const StadiumBorder(),
+      ),
+      child: const Text('Try again', style: TextStyle(fontWeight: FontWeight.w700)),
+    );
+    if (small) {
+      return Panel(
+        padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
+        child: Row(
+          children: [
+            Expanded(child: Text('Couldn\'t get $what', style: t.sec(t.ink))),
+            const SizedBox(width: 8),
+            again,
+          ],
+        ),
+      );
+    }
+    return Panel(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+      child: SizedBox(
+        width: double.infinity,
+        child: Column(
+          children: [
+            const Dau(mood: DauMood.waiting, size: 104),
+            const SizedBox(height: 8),
+            Text('Couldn\'t get $what', style: t.x(22), textAlign: TextAlign.center),
+            const SizedBox(height: 6),
+            Text(
+              'Usually it\'s the internet. Your own day is safe on this phone.',
+              style: t.sec(),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            again,
+          ],
+        ),
       ),
     );
   }

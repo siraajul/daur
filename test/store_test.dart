@@ -202,7 +202,7 @@ void main() {
       today.any((x) => x.contains('Breakfast')),
       isFalse,
     ); // logged → quiet
-    expect(today.any((x) => x.contains('Lunch · 13:00')), isTrue);
+    expect(today.any((x) => x.contains('Lunch time: ')), isTrue);
     expect(
       today.where((x) => x.contains('water')).length,
       1,
@@ -586,8 +586,8 @@ void main() {
   test(
     'height in feet and inches: 5′ 7″ is 170 cm, and inch steps round-trip',
     () {
-      expect(feetInches(170), '5′ 7″');
-      expect(feetInches(inchesToCm(5 * 12 + 11)), '5′ 11″');
+      expect(feetInches(170), '5 ft 7');
+      expect(feetInches(inchesToCm(5 * 12 + 11)), '5 ft 11');
       for (var i = 48; i < 86; i++) {
         expect(cmToInches(inchesToCm(i)), i);
       }

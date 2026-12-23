@@ -248,13 +248,11 @@ class _TogetherScreenState extends State<TogetherScreen> {
   ) => StreamBuilder<List<Map<String, dynamic>>>(
     stream: _boards.putIfAbsent(code, () => Cloud.instance.board(code)),
     builder: (context, snap) {
-      final t = Daur.of(context);
-      if (snap.hasError) {
-        return Panel(
-          child: Text(
-            'Couldn\'t load this. Check your internet.',
-            style: t.sec(),
-          ),
+      if (snap.hasError && snap.connectionState != ConnectionState.waiting) {
+        return Trouble(
+          what: 'the board',
+          small: true,
+          onRetry: () => setState(() => _boards.remove(code)),
         );
       }
       return snap.hasData

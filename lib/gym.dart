@@ -310,7 +310,7 @@ class _GymScreenState extends State<GymScreen> {
                 children: [
                   Row(
                     children: [
-                      const BackButton(),
+                      const BackArrow(),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Column(

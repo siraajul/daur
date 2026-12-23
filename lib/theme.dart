@@ -171,7 +171,7 @@ ThemeData buildTheme(Brightness b) {
     popupMenuTheme: PopupMenuThemeData(
       color: t.card,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Daur.rCard)),
       labelTextStyle: WidgetStateProperty.resolveWith(
         (s) => GoogleFonts.figtree(
           fontSize: 15,
@@ -190,7 +190,7 @@ ThemeData buildTheme(Brightness b) {
         color: t.ground,
       ),
       actionTextColor: t.isDark ? Daur.light.accent : Daur.dark.accent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Daur.rCard)),
       elevation: 6,
       insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
     ),

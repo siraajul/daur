@@ -28,7 +28,7 @@ class Cloud extends ChangeNotifier {
   @visibleForTesting
   Cloud.forTesting(this._auth, this._db, Store store) : _store = store;
 
-  static final instance = Cloud._();
+  static Cloud instance = Cloud._(); // tests and tool/screens.dart put a stand-in here
 
   static const _databaseId = 'daur'; // Enterprise edition requires a named database
   static const _schema = 1;

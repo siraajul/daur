@@ -89,7 +89,7 @@ class WaterScreen extends StatelessWidget {
                         (Icons.local_drink_outlined, '$g', 'of $goal glasses'),
                         (
                           Icons.schedule_rounded,
-                          '$behind',
+                          behind == 0 ? 'Yes' : '$behind',
                           behind == 0 ? 'on pace' : 'behind pace',
                         ),
                         (
@@ -881,8 +881,8 @@ class _RingHeroState extends State<RingHero>
                 if (w.kind == RingKind.sleep && w.frac > 0) ...[
                   const Positioned.fill(child: _Stars()),
                   const Positioned(
-                    left: 128,
-                    top: 30,
+                    left: 122,
+                    top: 16,
                     width: 70,
                     height: 60,
                     child: Zzz(at: Offset(4, 34)),
@@ -933,7 +933,7 @@ class _RingHeroState extends State<RingHero>
                                   ),
                                   decoration: BoxDecoration(
                                     color: w.done ? t.accent : t.accentSoft,
-                                    borderRadius: BorderRadius.circular(20),
+                                    borderRadius: BorderRadius.circular(99),
                                   ),
                                   child: Text(
                                     w.pill,

@@ -128,12 +128,12 @@ class _FriendsScreenState extends State<FriendsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           if (alone) ...[invite, const SizedBox(height: 10)],
-                          if (snap.hasError)
-                            Panel(
-                              child: Text(
-                                'Couldn\'t load the board.',
-                                style: t.sec(),
-                              ),
+                          // asking again keeps the old error until the answer comes
+                          if (snap.hasError &&
+                              snap.connectionState != ConnectionState.waiting)
+                            Trouble(
+                              what: 'the board',
+                              onRetry: () => setState(() {}),
                             )
                           else if (!snap.hasData)
                             const Panel(

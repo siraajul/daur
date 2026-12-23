@@ -26,6 +26,9 @@ class DayOpening extends StatefulWidget {
   final int? steps;
   final DateTime Function()? now; // tests
 
+  /// The greeting is up, with Dau on it: Today keeps its own Dau back until it has gone.
+  static final showing = ValueNotifier(false);
+
   @override
   State<DayOpening> createState() => DayOpeningState();
 }
@@ -57,6 +60,7 @@ class DayOpeningState extends State<DayOpening>
     if (_checked) return;
     _checked = true;
     if (_unwanted) _open = false;
+    DayOpening.showing.value = _open;
   }
 
   /// Less motion asked for, or a screen reader that would lose its place.
@@ -82,7 +86,9 @@ class DayOpeningState extends State<DayOpening>
   /// Straight to the page: opened for something else (a notification, a widget).
   void skip() {
     _hold?.cancel();
-    if (_open && mounted) setState(() => _open = false);
+    if (!_open || !mounted) return;
+    setState(() => _open = false);
+    DayOpening.showing.value = false;
   }
 
   /// Greets again, after hours away.
@@ -90,6 +96,7 @@ class DayOpeningState extends State<DayOpening>
     if (_open || _unwanted) return;
     _c.value = 0;
     setState(() => _open = true);
+    DayOpening.showing.value = true;
     _wait();
   }
 
@@ -97,6 +104,7 @@ class DayOpeningState extends State<DayOpening>
   void dispose() {
     SplashIntro.done.removeListener(_wait);
     _hold?.cancel();
+    if (_open) Future.microtask(() => DayOpening.showing.value = false);
     _c.dispose();
     super.dispose();
   }
