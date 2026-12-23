@@ -14,10 +14,78 @@
       },
       "oauth_client": [
         {
+          "client_id": "179925532044-3o6actugi98it213645a6gompat9ckco.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.siraj.daur",
+            "certificate_hash": "df5aac2e21c705dee20da3957848edb560804b79"
+          }
+        },
+        {
+          "client_id": "179925532044-6ikt69lvdcftbq5h3nianojpe8a0ict0.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.siraj.daur",
+            "certificate_hash": "3787fd2a7d58235dd37d6e5de1f80cd144e90692"
+          }
+        },
+        {
+          "client_id": "179925532044-la6li4q9qh4apgp5j8tgjm9pttpdmmso.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.siraj.daur",
+            "certificate_hash": "bcb6bc320c1ff258eee76d49933557fcbb097942"
+          }
+        },
+        {
           "client_id": "179925532044-uhdmntns5466kjvpavdlv60n5f5imr1j.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.siraj.daur",
+            "certificate_hash": "73b4b3ceb5f504913af3653063dc26caafd1915a"
+          }
+        },
+        {
+          "client_id": "179925532044-qgiffj4m3vs4vgt4n0sjo5vunvian539.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDKp5dMZOawNskJMJktu_53MnmccEaUzZk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "179925532044-qgiffj4m3vs4vgt4n0sjo5vunvian539.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "179925532044-0vbu0hp2odi7ekq9h470sakm5j81hc2i.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.siraj.daur"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:179925532044:android:48c933d60808134954aaa9",
+        "android_client_info": {
+          "package_name": "com.siraj.daur.preview"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "179925532044-o3p3kn08gbcnt49vvmo0o9tq5eenh61d.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.siraj.daur.preview",
             "certificate_hash": "73b4b3ceb5f504913af3653063dc26caafd1915a"
           }
         },

@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     // START: FlutterFire Configuration
@@ -6,6 +8,12 @@ plugins {
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// --dart-define=DAUR_PREVIEW=true builds "Daur Preview": its own app beside the original, with its own data
+val previewRelease = providers.gradleProperty("dart-defines").getOrElse("")
+    .split(',').filter { it.isNotBlank() }
+    .map { String(Base64.getDecoder().decode(it)) }
+    .contains("DAUR_PREVIEW=true")
 
 android {
     namespace = "com.siraj.daur"
@@ -20,7 +28,8 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.siraj.daur"
+        applicationId = if (previewRelease) "com.siraj.daur.preview" else "com.siraj.daur"
+        manifestPlaceholders["daurAppLabel"] = if (previewRelease) "Daur Preview" else "Daur"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 26 // Health Connect needs Android 8+
@@ -33,11 +42,19 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        // Named outright: the implicit debug key is made afresh on a CI machine that has none
+        create("family") {
+            storeFile = file(System.getenv("DAUR_FAMILY_KEYSTORE") ?: "${System.getProperty("user.home")}/.android/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("family")
             // Keep all resources: notification icons are named only from Dart, which the shrinker
             // can't see, so it stripped ic_stat_daur and every reminder failed in release builds.
             isShrinkResources = false

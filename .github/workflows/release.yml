@@ -1,10 +1,17 @@
 # Every merge to main: test, build a signed release APK, send it to the Family testers in
 # Firebase App Tester. Release notes come from the merged commit.
 #
+# By hand with "preview": Daur Preview instead, a separate app (com.siraj.daur.preview) that sits
+# beside the original with its own data. Its notes are docs/preview-notes.txt.
+#
+# scripts/verify-family-signing.sh refuses an APK the testers' phones couldn't update to, before
+# anything is sent. The stored key is Preview's: the original app's build 112 was signed with another
+# one, so the original can't be released from here until that key is found (or testers reinstall).
+#
 # Secrets (Settings → Secrets and variables → Actions):
 #   FIREBASE_SERVICE_ACCOUNT  JSON key of github-release@daurfit (role: Firebase App Distribution Admin only)
 #   APPCHECK_DEBUG_TOKEN      App Check token, so the AI meal estimate works in these builds
-#   ANDROID_SIGNING_KEYSTORE  base64 of the Mac's ~/.android/debug.keystore (SHA-1 73:b4:b3:…:91:5a). Must be
+#   ANDROID_SIGNING_KEYSTORE  base64 of the keystore with SHA-1 73:b4:b3:…:91:5a. Must be
 #                             that key: Google sign-in only works for keys registered in Firebase, and
 #                             an installed build only updates with the same key (a different one makes
 #                             App Tester uninstall first, wiping the app's data). Check a build with
@@ -15,6 +22,14 @@ on:
   push:
     branches: [main]
   workflow_dispatch: # or run it by hand from the Actions tab
+    inputs:
+      preview:
+        description: Send Daur Preview, the separate app beside the original
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
 
 concurrency:
   group: release
@@ -24,6 +39,9 @@ jobs:
   release:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      RELEASE_CHANNEL: ${{ inputs.preview && 'preview' || 'family' }}
+      FIREBASE_APP_ID: ${{ inputs.preview && '1:179925532044:android:48c933d60808134954aaa9' || '1:179925532044:android:6756796d5a2804a454aaa9' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,38 +50,54 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.47.6
+          flutter-version: 3.50.3
           channel: stable
           cache: true
 
       - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
       - run: flutter test
+      - run: flutter test test/build_channel_test.dart --dart-define=DAUR_PREVIEW=true
 
       - name: Signing key (the same one the installed builds use)
         env:
           KEYSTORE: ${{ secrets.ANDROID_SIGNING_KEYSTORE }}
         run: |
-          mkdir -p ~/.android
-          echo "$KEYSTORE" | base64 -d > ~/.android/debug.keystore
+          test -n "$KEYSTORE" || { echo "No signing key stored"; exit 1; }
+          umask 077
+          printf '%s' "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/daur-family.keystore"
 
       - name: Build the release APK
         env:
           TOKEN: ${{ secrets.APPCHECK_DEBUG_TOKEN }}
+          DAUR_FAMILY_KEYSTORE: ${{ runner.temp }}/daur-family.keystore
         run: |
           printf '{"APPCHECK_DEBUG_TOKEN": "%s"}' "$TOKEN" > dart_defines.json
           # 100 + commits on main: always higher than the last build, the same rule as release.sh
           BUILD=$((100 + $(git rev-list --count HEAD)))
+          defines=(--dart-define-from-file=dart_defines.json)
+          if [[ "$RELEASE_CHANNEL" == preview ]]; then
+            BUILD=$((BUILD + 100)) # Preview was already at 121, from a longer branch
+            defines+=(--dart-define=DAUR_PREVIEW=true)
+          fi
           echo "BUILD=$BUILD" >> "$GITHUB_ENV"
-          flutter build apk --release --build-number="$BUILD" --dart-define-from-file=dart_defines.json
+          flutter build apk --release --build-number="$BUILD" "${defines[@]}"
 
-      - name: Release notes from the merged commit
+      - name: Testers' phones can update to it (key and app id)
+        run: bash scripts/verify-family-signing.sh build/app/outputs/flutter-apk/app-release.apk "$RELEASE_CHANNEL"
+
+      - name: Release notes
         run: |
           {
-            git log -1 --pretty=%B | sed '/^Merge pull request/d; /^Co-Authored-By/d; /^$/d' | head -6
+            if [[ "$RELEASE_CHANNEL" == preview ]]; then
+              cat docs/preview-notes.txt
+            else
+              git log -1 --pretty=%B | sed '/^Merge pull request/d; /^Co-Authored-By/d; /^$/d' | head -6
+            fi
             echo
             echo "Build $BUILD · ${GITHUB_SHA::7}"
           } > release-notes.txt
@@ -74,10 +108,13 @@ jobs:
           SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
           echo "$SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
-          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" npx -y firebase-tools@latest \
+          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" npx -y firebase-tools@14.17.0 \
             appdistribution:distribute build/app/outputs/flutter-apk/app-release.apk \
-            --app 1:179925532044:android:6756796d5a2804a454aaa9 \
+            --app "$FIREBASE_APP_ID" \
             --groups family \
             --release-notes-file release-notes.txt \
             --project daurfit
-          rm -f "$RUNNER_TEMP/sa.json"
+
+      - name: Remove the keys from the machine
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sa.json" "$RUNNER_TEMP/daur-family.keystore" dart_defines.json

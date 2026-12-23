@@ -128,7 +128,7 @@ class Reminders {
         channelDescription: desc,
         importance: channel == 'meals' ? Importance.high : Importance.defaultImportance,
         priority: channel == 'meals' ? Priority.high : Priority.defaultPriority,
-        color: const Color(0xFFAD3B26),
+        color: const Color(0xFF1B7A4B),
         icon: 'ic_stat_daur',
         groupKey: 'daur',
         largeIcon: DrawableResourceAndroidBitmap('notif_$channel'),
@@ -204,7 +204,7 @@ class Reminders {
       }
 
       if (s.reminderOn('weigh') && !(d == 0 && s.weighedToday)) {
-        add(1, at(7, 30), 'weigh', 'Weigh-in · day $lap', 'After the bathroom, before breakfast.', 'weigh');
+        add(1, at(7, 30), 'weigh', 'Good morning. Scale first?', 'After the bathroom, before breakfast. Day $lap.', 'weigh');
       }
       // Ramadan's times move a minute a day: each day's meals get that day's
       final dayMeals = s.ramadan ? withRamadanTimes(meals, day) : meals;
@@ -214,7 +214,7 @@ class Reminders {
           if (s.fasted(m) || (d == 0 && (s.done.containsKey(m.id) || s.skipped.contains(m.id)))) continue;
           final p = m.window.split('–').first.split(':').map(int.parse).toList();
           final opt = s.chosen(m);
-          final last = i == meals.length - 1;
+          final after = 3 - (d == 0 ? s.legsDone : i); // meals still open once this one is in
           final (time, title, body) = switch (s.ramadan ? m.id : '') {
             // sehri: 45 minutes before it ends; iftar: 10 minutes before
             'm1' => (
@@ -229,8 +229,12 @@ class Reminders {
             ),
             _ => (
               at(p[0], p[1]),
-              '${m.name} · ${m.window.split('–').first}',
-              '${opt.name} · ${s.optKcal(m, opt)} kcal. ${last ? 'The last meal of the day.' : 'Log it in one tap.'}',
+              '${m.name} time: ${opt.name}',
+              '${s.optKcal(m, opt)} kcal. ${switch (after) {
+                <= 0 => 'Last one, then the day is yours.',
+                1 => 'One more after this.',
+                final n => '$n more after this one.',
+              }}',
             ),
           };
           add(10 + i, time, 'meals', title, body, 'meal:${m.id}');
@@ -250,22 +254,26 @@ class Reminders {
             at(h, mm),
             'water',
             d == 0 ? 'Water · ${litres(s.water)} of ${litres(s.waterGoal)} L' : 'Water',
-            'Aim for ${litres(goal)} L by now. One glass, 250 ml.',
+            d > 0
+                ? '${litres(goal)} L by now keeps you on pace.'
+                : goal - s.water == 1
+                ? 'One glass and you\'re on pace.'
+                : '${goal - s.water} glasses and you\'re on pace. Start with one.',
             'water',
             progress: d == 0 ? (s.water, s.waterGoal) : null,
           );
         }
       }
       if (s.reminderOn('walk')) {
-        final target = stepTargetForDay(lap);
-        if (d == 0 && s.burnLeft > 0) {
+        final target = s.stepTargetOn(dayKey(day));
+        if (d == 0 && s.burnAsk > 0 && !s.isPassed('burn')) {
           // over today's target: the evening walk becomes the way to burn it off
-          final min = s.minutesFor(s.burnLeft, burnWays.first.$4);
+          final min = s.minutesFor(s.burnAsk, burnWays.first.$4);
           add(
             30,
             at(21, 15),
             'walk',
-            'Walk off ${thousands(s.burnLeft)} kcal',
+            'Walk off ${thousands(s.burnAsk)} kcal',
             '${hoursMinutes(min)} brisk walk covers it, about ${thousands((min / 60 * 5.6 * 1350).round())} steps.',
             'burn',
           );
@@ -275,7 +283,7 @@ class Reminders {
             at(21, 15),
             'walk',
             'Evening walk',
-            'Short of ${thousands(target)} steps? 20 minutes after dinner covers most of it.',
+            'Short of ${thousands(target)} steps? 20 minutes after dinner goes a long way.',
             'walk',
           );
         } else if (steps < target) {
@@ -284,7 +292,7 @@ class Reminders {
             at(21, 15),
             'walk',
             'Walk · ${thousands(steps)} of ${thousands(target)}',
-            '20 minutes after dinner covers the rest.',
+            '${((target - steps) / 105).ceil().clamp(1, 999)} minutes of walking and you\'re there.',
             'walk',
             progress: (steps, target),
           );
@@ -316,17 +324,25 @@ class Reminders {
           );
         }
       }
-      // the streak at risk: today only when it's really open; later days as a plain check-in
+      // today only when it's really open: the streak if nothing is logged yet, else what's left of the
+      // day; later days as a plain check-in
       if (s.reminderOn('streak') && (d > 0 || s.legsDone < 4)) {
         final left = 4 - s.legsDone;
-        final n = d == 0 ? s.streak : 0;
+        final kept = d == 0 && s.counts(s.today);
+        final n = d == 0 && !kept ? s.streak : 0;
         add(
           31,
           at(21, 30),
           'streak',
-          n > 0 ? 'Your $n-day streak ends at midnight' : 'Close today',
-          d == 0
-              ? 'Log the last ${left == 1 ? 'meal' : '$left meals'}, or mark ${left == 1 ? 'it' : 'them'} skipped.'
+          n > 0
+              ? s.freezes > 0
+                    ? 'Keep your $n-day streak'
+                    : 'Your $n-day streak ends at midnight'
+              : 'Close today',
+          n > 0
+              ? 'One logged meal keeps it.'
+              : d == 0
+              ? '${kept ? 'Your streak is safe. ' : ''}Log the last ${left == 1 ? 'meal' : '$left meals'}, or mark ${left == 1 ? 'it' : 'them'} skipped.'
               : 'Log what\'s left before midnight.',
           'open',
           progress: d == 0 ? (s.legsDone, 4) : null,
@@ -337,10 +353,10 @@ class Reminders {
                   for (final m in meals)
                     if (!s.fasted(m) && !s.done.containsKey(m.id) && !s.skipped.contains(m.id))
                       '${m.name} · not logged yet',
-                  if (s.burnLeft > 0) 'Burn · ${thousands(s.burnLeft)} kcal over',
+                  if (s.burnAsk > 0 && !s.isPassed('burn')) 'Burn off · ${thousands(s.burnAsk)} kcal',
                   if (s.water < s.waterGoal) 'Water · ${litres(s.waterGoal - s.water)} L to go',
-                  if (steps != null && steps < stepTargetForDay(lap))
-                    'Steps · ${thousands(stepTargetForDay(lap) - steps)} short',
+                  if (steps != null && steps < s.stepTargetOn(dayKey(day)))
+                    'Steps · ${thousands(s.stepTargetOn(dayKey(day)) - steps)} short',
                 ],
         );
       }
@@ -395,8 +411,8 @@ class Reminders {
           _base + 390,
           when,
           'checkins',
-          'Day ${s.lapIn(2)} of your plan',
-          'One tap logs a meal. Pick up where you left off.',
+          'Day ${s.lapIn(2)}, whenever you\'re ready',
+          'Nothing to make up. Log one meal and you\'re going again.',
           'open',
         ),
       );
@@ -524,15 +540,15 @@ class Planned {
 }
 
 /// The Sunday recap as a picture for the notification: full days big, the week as 7 discs
-/// (yellow = perfect, cream = all 4 meals, an arc for part of a day), the numbers under it.
+/// (green = perfect, soft green = all 4 meals, an arc for part of a day), the numbers under it.
 Future<Uint8List?> recapPicture(Store s) async {
   try {
     const w = 1024.0, h = 512.0;
-    const red = ui.Color(0xFFAD3B26), ink = ui.Color(0xFFFFF8F3), ink2 = ui.Color(0xFFFFD9CC);
-    const yellow = ui.Color(0xFFFFD23F), dark = ui.Color(0xFF3A1208);
+    const page = ui.Color(0xFFFFFFFF), ink = ui.Color(0xFF16211B), ink2 = ui.Color(0xFF5B6861);
+    const green = ui.Color(0xFF1B7A4B), soft = ui.Color(0xFFBFE3CE), faint = ui.Color(0xFFE3E9E4);
     final rec = ui.PictureRecorder();
     final c = ui.Canvas(rec);
-    c.drawRect(const ui.Rect.fromLTWH(0, 0, w, h), ui.Paint()..color = red);
+    c.drawRect(const ui.Rect.fromLTWH(0, 0, w, h), ui.Paint()..color = page);
     void text(String t, double x, double y, double size, ui.Color color, {ui.FontWeight weight = ui.FontWeight.w700}) {
       final b = ui.ParagraphBuilder(ui.ParagraphStyle(fontSize: size, fontWeight: weight))
         ..pushStyle(ui.TextStyle(color: color))
@@ -541,18 +557,18 @@ Future<Uint8List?> recapPicture(Store s) async {
     }
 
     final wk = s.week, days = s.lastDays(7);
-    text('YOUR WEEK', 56, 36, 32, ink2, weight: ui.FontWeight.w600);
+    text('Your week', 56, 36, 32, ink2, weight: ui.FontWeight.w600);
     text('${wk.full} of 7 full days', 56, 76, 84, ink, weight: ui.FontWeight.w900);
     for (final (i, d) in days.indexed) {
       final cx = 56 + 54 + i * 136.0, cy = 296.0, r = 54.0;
       final legs = d == s.today ? s.legsDone : s.lapHistory[d] ?? 0;
       final ring = ui.Paint()
         ..style = ui.PaintingStyle.stroke
-        ..strokeWidth = 6;
+        ..strokeWidth = 8;
       if (s.perfect(d) || legs >= 4) {
-        c.drawCircle(ui.Offset(cx, cy), r, ui.Paint()..color = s.perfect(d) ? yellow : ink);
+        c.drawCircle(ui.Offset(cx, cy), r, ui.Paint()..color = s.perfect(d) ? green : soft);
       } else {
-        c.drawCircle(ui.Offset(cx, cy), r - 3, ring..color = ink.withValues(alpha: .35));
+        c.drawCircle(ui.Offset(cx, cy), r - 3, ring..color = faint);
         if (legs > 0) {
           c.drawArc(
             ui.Rect.fromCircle(center: ui.Offset(cx, cy), radius: r - 3),
@@ -560,13 +576,13 @@ Future<Uint8List?> recapPicture(Store s) async {
             legs / 4 * 6.2832,
             false,
             ring
-              ..color = ink
+              ..color = green
               ..strokeCap = ui.StrokeCap.round,
           );
         }
       }
       final letter = 'MTWTFSS'[DateTime.parse(d).weekday - 1];
-      text(letter, cx - 11, cy - 19, 34, s.perfect(d) || legs >= 4 ? dark : ink);
+      text(letter, cx - 11, cy - 19, 34, s.perfect(d) ? page : ink);
     }
     final kg = wk.kgChange;
     text(

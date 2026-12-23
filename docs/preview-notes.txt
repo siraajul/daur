@@ -1,0 +1,21 @@
+Daur Preview: a new Daur. It installs beside your Daur app, so keep both.
+
+New in this update
+- Dau's collection: 12 fish and 13 fruits, each drawn the first time you eat it. Find it on the You tab
+- When a meal only says "fish", Today asks which one it was
+- Dau stands on Today's card and remembers something you did
+- The day's last page shows who else in your family or friends group closed the day
+- Your closest medal comes first, with what's left to earn it
+- Friendlier reminders. If you turn them on from the card on Today, you get only meals and the streak, and the rest is offered later
+- If friends, family or notes can't load, there is a Try again button that works
+
+From the last update
+- One logged meal a day keeps your streak
+- Dau is on the home-screen widgets. To add one: You > Settings > Home-screen widget
+
+Good to know
+- This version is in English only. Bangla from the last Preview is not in it yet
+- The vegetarian and pescatarian filter is not in it yet. Your food notes still show
+- If your backup was changed in the other app, Preview asks which copy to keep. The other one stays in Settings > Your data
+
+Please try: log a fish or a fruit, open Dau's collection, and say what was confusing.

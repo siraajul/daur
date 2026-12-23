@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tartan ground (plain, like the iPhone widgets). Corners follow the launcher via clipToOutline on the root view. -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item><shape android:shape="rectangle"><solid android:color="#AD3B26" /><corners android:radius="28dp" /></shape></item>
-</layer-list>
+<!-- The white card (dark at night). Corners follow the launcher via clipToOutline on the root view. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/widget_card" />
+    <corners android:radius="28dp" />
+</shape>

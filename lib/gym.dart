@@ -1,8 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
-import 'package:flutter/physics.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'activity_anim.dart';
@@ -12,21 +11,51 @@ import 'motion.dart';
 import 'plan.dart';
 import 'store.dart';
 import 'theme.dart';
-import 'today.dart' show MenuButton;
+import 'today.dart' show Cta, openSession, thousands;
+import 'ui.dart';
 import 'workout.dart';
 import 'visuals.dart';
 
-String planText(ExPlan p) =>
-    p.timed ? '${p.sets} × ${p.reps} s' : '${p.sets} × ${p.reps}${p.kg > 0 ? ' · ${kgText(p.kg)} kg' : ''}';
+String planText(ExPlan p) => p.timed
+    ? '${p.sets} × ${p.reps} s'
+    : '${p.sets} × ${p.reps}${p.kg > 0 ? ' · ${kgText(p.kg)} kg' : ''}';
+
+/// The plan as shown: without a number until the person has given their own.
+String planTextFor(Store s, String ex) {
+  final p = s.plan(ex);
+  return s.needsWeight(ex)
+      ? '${p.sets} × ${p.reps} · set your weight'
+      : planText(p);
+}
+
+/// The first time on a weighted exercise, asks what to start with and keeps it as the plan.
+/// False when there is still no weight, so nothing gets logged.
+Future<bool> askStartWeight(BuildContext context, Store s, String ex) async {
+  if (!s.needsWeight(ex)) return true;
+  final kg = await askNumber(
+    context,
+    ex,
+    hint: 'Weight for ${s.plan(ex).reps} good reps',
+    suffix: 'kg',
+    decimal: true,
+    min: 1,
+    max: 500,
+  );
+  if (kg == null) return false;
+  s.setStartWeight(ex, kg);
+  return true;
+}
+
 IconData dayIcon(String day) => switch (day) {
   'Push' => Icons.north_east_rounded,
   'Pull' => Icons.south_west_rounded,
   _ => Icons.directions_run_rounded,
 };
-String kgText(double kg) => kg == kg.roundToDouble() ? kg.toInt().toString() : kg.toString();
+String kgText(double kg) =>
+    kg == kg.roundToDouble() ? kg.toInt().toString() : kg.toString();
 
-/// Gym session: each exercise shows its sets as circles; tap the next one to log it at the plan,
-/// and a rest bar counts down at the top. Tap the exercise for reps, weight or stopping early.
+/// Gym session: a card per exercise with a button per set; tap the green one to log it at the plan,
+/// and a rest bar counts down at the bottom. Tap the card for reps, weight or stopping early.
 class GymScreen extends StatefulWidget {
   const GymScreen({super.key, required this.store});
   final Store store;
@@ -39,11 +68,34 @@ class _GymScreenState extends State<GymScreen> {
   String _restNext = '';
   Timer? _tick;
   bool _buzzed = false;
+  int _restTotal = restSeconds; // with any +15 s
+  String _restEx = '', _restSet = ''; // for the lock-screen countdown
+  bool _offerLock = false; // notifications are off: offer the countdown, once
 
-  int get _left => _restEnd == null ? 0 : _restEnd!.difference(DateTime.now()).inSeconds.clamp(0, 3600);
+  static const _lockHint = 'rest-lock';
+
+  Future<void> _checkLock() async {
+    if (widget.store.seenHints.contains(_lockHint)) return;
+    final off = await Live.blocked();
+    if (mounted && off != _offerLock) setState(() => _offerLock = off);
+  }
+
+  Future<void> _allowLock() async {
+    final ok = await Live.allow();
+    if (!mounted) return;
+    widget.store.dismissHint(_lockHint);
+    setState(() => _offerLock = false);
+    if (ok && _restEnd != null && _left > 0)
+      Live.rest(end: _restEnd!, exercise: _restEx, next: _restSet);
+  }
+
+  int get _left => _restEnd == null
+      ? 0
+      : _restEnd!.difference(DateTime.now()).inSeconds.clamp(0, 3600);
 
   /// One tap logs the next set: today's last weight and reps, else the plan.
-  void _logNext(String ex) {
+  Future<void> _logNext(String ex) async {
+    if (!await askStartWeight(context, widget.store, ex) || !mounted) return;
     final s = widget.store, p = s.plan(ex), logged = s.setsToday(ex);
     final last = logged.isEmpty ? null : logged.last;
     final reps = last?.reps ?? p.reps, kg = last?.kg ?? p.kg;
@@ -54,26 +106,45 @@ class _GymScreenState extends State<GymScreen> {
       _stopRest();
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(behavior: SnackBarBehavior.floating, content: Text(msg ?? '$ex done')));
+        ..showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            content: Text(msg ?? '$ex done'),
+          ),
+        );
       return;
     }
     HapticFeedback.mediumImpact();
-    _startRest(ex, 'Set ${n + 1} · ${p.timed ? '$reps s' : '$reps × ${kgText(kg)} kg'}');
+    _startRest(
+      ex,
+      'Set ${n + 1} · ${p.timed ? '$reps s' : '$reps × ${kgText(kg)} kg'}',
+    );
   }
 
   void _startRest(String ex, String next) {
     _tick?.cancel();
     setState(() {
       _restEnd = DateTime.now().add(const Duration(seconds: restSeconds));
-      _restNext = '$ex · $next';
+      _restNext = '$next · $ex'; // the set first: a long name is what gets cut
+      _restEx = ex;
+      _restSet = next;
       _buzzed = false;
+      _restTotal = restSeconds;
     });
-    Live.rest(end: _restEnd!, exercise: ex, next: next); // lock-screen countdown
+    Live.rest(
+      end: _restEnd!,
+      exercise: ex,
+      next: next,
+    ); // lock-screen countdown
+    _checkLock();
     _tick = Timer.periodic(const Duration(milliseconds: 500), (_) {
       if (_left == 0 && !_buzzed) {
         _buzzed = true;
         HapticFeedback.vibrate();
-        Future.delayed(const Duration(milliseconds: 350), HapticFeedback.vibrate);
+        Future.delayed(
+          const Duration(milliseconds: 350),
+          HapticFeedback.vibrate,
+        );
         Future.delayed(const Duration(seconds: 6), () {
           if (mounted && _left == 0) _stopRest();
         });
@@ -95,39 +166,106 @@ class _GymScreenState extends State<GymScreen> {
     super.dispose();
   }
 
+  /// Floats over the list while resting: the ring empties, then the whole bar turns green for Go.
   Widget _restBar(Daur t) {
     final go = _left == 0;
-    return Container(
+    final fg = go ? t.onAccent : t.ink;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 260),
       margin: const EdgeInsets.symmetric(horizontal: 16),
-      padding: const EdgeInsets.fromLTRB(16, 10, 6, 10),
+      padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
       decoration: BoxDecoration(
-        color: go ? t.accent : t.infield,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 16, offset: Offset(0, 4))],
+        color: go ? t.accent : t.card,
+        borderRadius: BorderRadius.circular(Daur.rCard),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x2E0B1F14),
+            blurRadius: 28,
+            offset: Offset(0, 10),
+          ),
+        ],
       ),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(go ? Icons.play_arrow_rounded : Icons.timer_outlined, color: go ? t.onAccent : t.ink),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          Row(
+            children: [
+              if (go)
+                SizedBox.square(
+                  dimension: 44,
+                  child: Icon(Icons.play_arrow_rounded, size: 30, color: fg),
+                )
+              else
+                Ring(
+                  frac: _left / _restTotal,
+                  size: 44,
+                  stroke: 5,
+                  child: Icon(Icons.timer_outlined, size: 18, color: t.accent),
+                ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      go ? 'Go' : 'Rest ${clock(_left)}',
+                      style: t.x(20, color: fg),
+                    ),
+                    Text(
+                      _restNext,
+                      style: t.meta(go ? t.onAccent : null),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              if (!go)
+                TextButton(
+                  onPressed: () {
+                    setState(() {
+                      _restEnd = _restEnd!.add(const Duration(seconds: 15));
+                      _restTotal += 15;
+                    });
+                    Live.rest(
+                      end: _restEnd!,
+                      exercise: _restEx,
+                      next: _restSet,
+                    );
+                  },
+                  child: Text('+15 s', style: t.body(color: t.accent)),
+                ),
+              IconButton(
+                onPressed: _stopRest,
+                tooltip: go ? 'Close' : 'Skip rest',
+                icon: Icon(
+                  go ? Icons.close_rounded : Icons.skip_next_rounded,
+                  color: fg,
+                ),
+              ),
+            ],
+          ),
+          if (_offerLock && !go)
+            Row(
               children: [
-                Text(go ? 'Go' : 'Rest ${clock(_left)}', style: t.x(20, color: go ? t.onAccent : t.ink)),
-                Text(_restNext, style: t.meta(go ? t.onAccent : null), maxLines: 1, overflow: TextOverflow.ellipsis),
+                const SizedBox(width: 4),
+                Icon(Icons.lock_clock_outlined, size: 20, color: t.ink2),
+                const SizedBox(width: 10),
+                Expanded(child: Text('Lock-screen countdown?', style: t.sec())),
+                TextButton(
+                  onPressed: _allowLock,
+                  child: Text('Turn on', style: t.body(color: t.accent)),
+                ),
+                IconButton(
+                  onPressed: () {
+                    widget.store.dismissHint(_lockHint);
+                    setState(() => _offerLock = false);
+                  },
+                  tooltip: 'No thanks',
+                  icon: Icon(Icons.close_rounded, size: 20, color: t.ink2),
+                ),
               ],
             ),
-          ),
-          if (!go)
-            TextButton(
-              onPressed: () => setState(() => _restEnd = _restEnd!.add(const Duration(seconds: 15))),
-              child: Text('+15 s', style: t.body()),
-            ),
-          IconButton(
-            onPressed: _stopRest,
-            tooltip: go ? 'Close' : 'Skip rest',
-            icon: Icon(go ? Icons.close_rounded : Icons.skip_next_rounded, color: go ? t.onAccent : t.ink),
-          ),
         ],
       ),
     );
@@ -135,114 +273,293 @@ class _GymScreenState extends State<GymScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.store,
+      builder: (context, _) => _page(context),
+    );
+  }
+
+  Widget _page(BuildContext context) {
     final t = Daur.of(context);
     final s = widget.store;
-    final day = s.gymDay, list = s.dayExercises; // push / pull / legs: only today's exercises
+    final day = s.gymDay,
+        list = s.dayExercises; // push / pull / legs: only today's exercises
     final done = list.where(s.exerciseDone).length;
+    // the one to do now: started but not finished, else the first left
+    final left = list.where((e) => !s.exerciseDone(e));
+    final current =
+        left.where((e) => s.setsToday(e).isNotEmpty).firstOrNull ??
+        left.firstOrNull;
     final cardioMin = s.cardio.fold(0, (a, c) => a + c.seconds) ~/ 60;
     final cardioKm = s.cardio.fold(0.0, (a, c) => a + c.km);
 
     // the rest bar floats above the tab bar: in the thumb zone, and the list doesn't jump
-    return SafeArea(
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: ListView(
-              padding: EdgeInsets.fromLTRB(20, 8, 20, _restEnd == null ? 24 : 110),
-              children: [
-                Row(
-                  children: [
-                    const MenuButton(),
-                    Expanded(child: Text('Gym', style: t.title())),
-                    MoreButton([
-                      MenuItem('Clear today', s.clearGymTicks, destructive: true),
-                      MenuItem('Restore default list', s.restoreGym),
-                    ]),
-                  ],
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  8,
+                  16,
+                  _restEnd == null ? 32 : (_offerLock ? 170 : 120),
                 ),
-                // the rule is 3–5 sessions a week, not every day: say where the week stands
-                Text(
-                  s.gymToday
-                      ? '$day day · session ${s.gymThisWeek} this week · ${s.setsDoneOn(list)} of ${s.setsPlannedOn(list)} sets'
-                      : s.gymThisWeek >= 5
-                      ? '${s.gymThisWeek} sessions this week · rest day'
-                      : '$day day next · ${s.gymThisWeek} of 3–5 sessions this week',
-                  style: t.sec(),
-                ),
-                if (s.gymBy.isNotEmpty) Text('Workout from ${s.gymBy}', style: t.meta()),
-                const SizedBox(height: 14),
-                // the split: today's day is picked from the rotation; tap another to switch
-                Segments<String>(
-                  items: [for (final d in Store.splitDays) (d, d, dayIcon(d))],
-                  value: day,
-                  onChanged: s.pickGymDay,
-                ),
-                const SizedBox(height: 20),
-                // the count rolls; finishing the session throws confetti
-                Confetti(
-                  burst: list.isNotEmpty && done == list.length,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Row(
                     children: [
-                      Pop(
-                        trigger: done,
-                        child: Odometer(
-                          text: '$done',
-                          style: t.x(68, weight: FontWeight.w900),
+                      const BackArrow(),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Workout', style: t.title()),
+                            // the rule is 3–5 sessions a week, not every day: say where the week stands
+                            Text(
+                              s.gymToday
+                                  ? 'Session ${s.gymThisWeek} this week'
+                                  : s.gymThisWeek >= 5
+                                  ? '${s.gymThisWeek} sessions this week · rest day'
+                                  : '${s.gymThisWeek} of 3–5 sessions this week',
+                              style: t.meta(),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: 10),
-                      Text('of ${list.length}', style: t.x(28)),
+                      MoreButton([
+                        MenuItem(
+                          'Clear today',
+                          s.clearGymTicks,
+                          destructive: true,
+                        ),
+                        MenuItem('Restore default list', s.restoreGym),
+                      ]),
                     ],
                   ),
-                ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  height: 48,
-                  child: Hurdles(n: list.length, cleared: done),
-                ),
-                const SizedBox(height: 12),
-                for (final (i, ex) in list.indexed)
-                  Play(
-                    key: ValueKey('$day$ex'), // a new day slides its list in again
-                    delay: Duration(milliseconds: 120 + 60 * i),
-                    duration: const Duration(milliseconds: 480),
-                    builder: (context, v, child) => Opacity(
-                      opacity: v,
-                      child: Transform.translate(offset: Offset(28 * (1 - v), 0), child: child),
+                  const SizedBox(height: 14),
+                  // the split: today's day is picked from the rotation; tap another to switch
+                  Segments<String>(
+                    items: [
+                      for (final d in Store.splitDays) (d, d, dayIcon(d)),
+                    ],
+                    value: day,
+                    onChanged: s.pickGymDay,
+                  ),
+                  const SizedBox(height: 12),
+                  _SessionCard(store: s, day: day, list: list, done: done),
+                  if (list.isNotEmpty && done < list.length) ...[
+                    const SizedBox(height: 10),
+                    Cta(
+                      label: s.setsDoneOn(list) == 0
+                          ? 'Start session'
+                          : 'Continue session',
+                      onTap: () => openSession(context, s),
                     ),
-                    child: _ExerciseRow(store: s, ex: ex, index: i, onLogNext: () => _logNext(ex)),
+                  ],
+                  const SectionHead('Exercises'),
+                  for (final (i, ex) in list.indexed)
+                    Padding(
+                      key: ValueKey(
+                        '$day$ex',
+                      ), // a new day slides its list in again
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: SlideIn(
+                        i: i,
+                        child: _ExerciseCard(
+                          store: s,
+                          ex: ex,
+                          index: i,
+                          current: ex == current && s.setsToday(ex).isNotEmpty,
+                          onLogNext: () => _logNext(ex),
+                        ),
+                      ),
+                    ),
+                  _AddExercise(store: s),
+                  const SectionHead('Cardio'),
+                  Panel(
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        fullscreenDialog: true,
+                        builder: (_) => TreadmillScreen(store: s),
+                      ),
+                    ),
+                    padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+                    child: Row(
+                      children: [
+                        const IconDisc(Icons.directions_walk_rounded, size: 46),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Treadmill', style: t.body()),
+                              Text(
+                                s.cardio.isEmpty
+                                    ? 'Optional · 20–30 min'
+                                    : '$cardioMin min · ${cardioKm.toStringAsFixed(2)} km today',
+                                style: t.sec(),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_right_rounded, color: t.ink2),
+                      ],
+                    ),
                   ),
-                _Row(
-                  leading: Icon(Icons.directions_walk, color: t.ink),
-                  title: 'Treadmill',
-                  sub: s.cardio.isEmpty
-                      ? 'Cardio, optional · 20–30 min'
-                      : '$cardioMin min · ${cardioKm.toStringAsFixed(2)} km today',
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(fullscreenDialog: true, builder: (_) => TreadmillScreen(store: s)),
+                  const SizedBox(height: 16),
+                  const Tip(
+                    Icons.fitness_center_rounded,
+                    'Keep the muscle, lose the fat',
+                  ),
+                ],
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 12,
+              child: AnimatedSwitcher(
+                duration: reduceMotion(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 320),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, a) => FadeTransition(
+                  opacity: a,
+                  child: SlideTransition(
+                    position: Tween(
+                      begin: const Offset(0, .6),
+                      end: Offset.zero,
+                    ).animate(a),
+                    child: child,
                   ),
                 ),
-                _AddExercise(store: s),
-                const SizedBox(height: 24),
-                const Tip(Icons.fitness_center_rounded, 'Keep the muscle, lose the fat'),
-              ],
+                child: _restEnd == null ? const SizedBox.shrink() : _restBar(t),
+              ),
             ),
-          ),
-          if (_restEnd != null) Positioned(left: 0, right: 0, bottom: 8, child: _restBar(t)),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
-class _ExerciseRow extends StatelessWidget {
-  const _ExerciseRow({required this.store, required this.ex, required this.index, required this.onLogNext});
+/// The session so far: exercises, sets and kilos moved, over one bar per set. The last exercise
+/// throws confetti.
+class _SessionCard extends StatelessWidget {
+  const _SessionCard({
+    required this.store,
+    required this.day,
+    required this.list,
+    required this.done,
+  });
+  final Store store;
+  final String day;
+  final List<String> list;
+  final int done;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Daur.of(context), s = store;
+    final sets = s.setsDoneOn(list), planned = s.setsPlannedOn(list);
+    var volume = 0.0;
+    for (final ex in list) {
+      if (s.plan(ex).timed) continue;
+      for (final x in s.setsToday(ex)) {
+        volume += x.reps * x.kg;
+      }
+    }
+    final all = list.isNotEmpty && done == list.length;
+    Widget stat(String value, String of, String label) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Odometer(
+                  text: value,
+                  style: t.x(28, weight: FontWeight.w800),
+                ),
+                Text(of, style: t.sec()),
+              ],
+            ),
+          ),
+          Text(label, style: t.meta()),
+        ],
+      ),
+    );
+    return Confetti(
+      burst: all,
+      child: Panel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text('$day day', style: t.head())),
+                if (all)
+                  Pop(
+                    trigger: done,
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(8, 4, 12, 4),
+                      decoration: BoxDecoration(
+                        color: t.accentSoft,
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.check_rounded, size: 18, color: t.accent),
+                          const SizedBox(width: 4),
+                          Text('Done', style: t.sec(t.accent)),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            if (s.gymBy.isNotEmpty)
+              Text('Workout from ${s.gymBy}', style: t.meta()),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                stat('$done', ' / ${list.length}', 'Exercises'),
+                const SizedBox(width: 12),
+                stat('$sets', ' / $planned', 'Sets'),
+                const SizedBox(width: 12),
+                stat(thousands(volume.round()), ' kg', 'Volume'),
+              ],
+            ),
+            const SizedBox(height: 14),
+            StepBar(n: planned, done: sets),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One exercise: its plan, and a button per set. The one with a + logs the next set at the plan;
+/// the card opens it for other reps or weight.
+class _ExerciseCard extends StatelessWidget {
+  const _ExerciseCard({
+    required this.store,
+    required this.ex,
+    required this.index,
+    required this.current,
+    required this.onLogNext,
+  });
   final Store store;
   final String ex;
   final int index;
+  final bool current; // its next set gets the solid green button
   final VoidCallback onLogNext;
 
   @override
@@ -251,281 +568,164 @@ class _ExerciseRow extends StatelessWidget {
     final p = store.plan(ex);
     final logged = store.setsToday(ex);
     final done = store.exerciseDone(ex);
-    final inProgress = logged.isNotEmpty && !done;
-    return _Row(
-      leading: Stamp(
-        on: done,
-        child: Container(
-          width: 26,
-          height: 26,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: done ? t.ink : null,
-            border: Border.all(
-              color: done
-                  ? t.ink
-                  : inProgress
-                  ? t.accent
-                  : t.lane,
-              width: inProgress ? 2.5 : 1.5,
-            ),
-          ),
-          child: done ? Icon(Icons.check, size: 16, color: t.ground) : null,
-        ),
-      ),
-      title: ex,
-      titleColor: done ? t.ink2 : t.ink,
-      bold: inProgress,
-      sub: planText(p),
-      // one circle per set: filled = done (reps inside), yellow ring = tap to log the next one
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var k = 0; k < math.max(p.sets, logged.length); k++)
-            _SetDot(
-              label: k < logged.length ? '${logged[k].reps}' : '${k + 1}',
-              state: k < logged.length
-                  ? _Dot.done
-                  : done
-                  ? _Dot.skipped
-                  : k == logged.length
-                  ? _Dot.next
-                  : _Dot.todo,
-              onTap: !done && k >= logged.length ? onLogNext : null,
-              semantics: k < logged.length ? 'Set ${k + 1} done' : 'Log set ${logged.length + 1} of $ex',
-            ),
-        ],
-      ),
+    final n = math.max(p.sets, logged.length);
+    return Panel(
       onTap: () => Navigator.push(
         context,
         MaterialPageRoute(
           builder: (_) => ExerciseScreen(store: store, ex: ex, index: index),
         ),
       ),
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Stamp(
+                on: done,
+                child: done
+                    ? Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: t.accent,
+                        ),
+                        child: Icon(
+                          Icons.check_rounded,
+                          size: 22,
+                          color: t.onAccent,
+                        ),
+                      )
+                    : IconDisc(
+                        p.timed
+                            ? Icons.timer_outlined
+                            : Icons.fitness_center_rounded,
+                        size: 40,
+                      ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(ex, style: t.body(color: done ? t.ink2 : t.ink)),
+                    Text(planTextFor(store, ex), style: t.sec()),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: t.ink2),
+            ],
+          ),
+          const SizedBox(height: 10),
+          // up to four sets a row, so every button stays wide enough to hit mid-workout
+          for (var from = 0; from < n; from += 4)
+            Padding(
+              padding: EdgeInsets.only(top: from == 0 ? 0 : 6),
+              child: Row(
+                children: [
+                  for (var k = from; k < from + (n > 4 ? 4 : n); k++) ...[
+                    if (k > from) const SizedBox(width: 6),
+                    Expanded(
+                      child: k >= n
+                          ? const SizedBox.shrink()
+                          : _SetButton(
+                              label: k < logged.length
+                                  ? '${logged[k].reps}${p.timed ? ' s' : ''}'
+                                  : 'Set ${k + 1}',
+                              state: k < logged.length
+                                  ? _SetState.done
+                                  : done
+                                  ? _SetState.skipped
+                                  : k == logged.length
+                                  ? current
+                                        ? _SetState.next
+                                        : _SetState.ready
+                                  : _SetState.todo,
+                              onTap: !done && k >= logged.length
+                                  ? onLogNext
+                                  : null,
+                              semantics: k < logged.length
+                                  ? 'Set ${k + 1} done'
+                                  : 'Log set ${logged.length + 1} of $ex',
+                            ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
 
-enum _Dot { done, next, todo, skipped }
+enum _SetState { done, next, ready, todo, skipped }
 
-class _SetDot extends StatelessWidget {
-  const _SetDot({required this.label, required this.state, required this.onTap, required this.semantics});
+class _SetButton extends StatelessWidget {
+  const _SetButton({
+    required this.label,
+    required this.state,
+    required this.onTap,
+    required this.semantics,
+  });
   final String label, semantics;
-  final _Dot state;
+  final _SetState state;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final t = Daur.of(context);
-    final fill = state == _Dot.done ? t.ink : null;
-    final border = switch (state) {
-      _Dot.done => t.ink,
-      _Dot.next => t.accent,
-      _ => t.lane,
+    final (bg, fg) = switch (state) {
+      _SetState.done => (t.accentSoft, t.accent),
+      _SetState.next => (t.accent, t.onAccent),
+      _SetState.ready => (t.accentSoft, t.accent),
+      _ => (t.faint, t.ink2),
+    };
+    final icon = switch (state) {
+      _SetState.done => Icons.check_rounded,
+      _SetState.next || _SetState.ready => Icons.add_rounded,
+      _SetState.skipped => Icons.remove_rounded,
+      _SetState.todo => null,
     };
     return Semantics(
       button: onTap != null,
       label: semantics,
-      child: InkResponse(
-        onTap: onTap,
-        radius: 24,
-        child: SizedBox(
-          width: 40,
-          height: 44,
-          child: Center(
-            // a logged set stamps down
-            child: Stamp(
-              on: state == _Dot.done,
-              child: Container(
-                width: 32,
-                height: 32,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: fill,
-                  border: Border.all(color: border, width: state == _Dot.next ? 2.5 : 1.5),
+      excludeSemantics: true,
+      child: Press(
+        scale: .93,
+        enabled: onTap != null,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          // a logged set stamps down
+          child: Stamp(
+            on: state == _SetState.done,
+            child: AnimatedContainer(
+              duration: reduceMotion(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 220),
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: bg,
+                borderRadius: BorderRadius.circular(Daur.rInner),
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (icon != null) ...[
+                      Icon(icon, size: 18, color: fg),
+                      const SizedBox(width: 4),
+                    ],
+                    Text(label, style: t.x(15, color: fg)),
+                  ],
                 ),
-                child: state == _Dot.skipped
-                    ? Icon(Icons.remove_rounded, size: 16, color: t.ink2)
-                    : Text(
-                        label,
-                        // small text: ink, not yellow (yellow on red is only legible large); the ring says "next"
-                        style: t.x(
-                          12,
-                          color: state == _Dot.done
-                              ? t.ground
-                              : state == _Dot.next
-                              ? t.ink
-                              : t.ink2,
-                        ),
-                      ),
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Row extends StatelessWidget {
-  const _Row({
-    required this.leading,
-    required this.title,
-    required this.sub,
-    required this.onTap,
-    this.trailing,
-    this.titleColor,
-    this.bold = false,
-  });
-  final Widget leading;
-  final String title, sub;
-  final VoidCallback onTap;
-  final Widget? trailing;
-  final Color? titleColor;
-  final bool bold;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Daur.of(context);
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 56),
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: t.rule, width: .5)),
-        ),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 40,
-              child: Align(alignment: Alignment.centerLeft, child: leading),
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    title,
-                    style: t.body(weight: bold ? FontWeight.w600 : FontWeight.w400, color: titleColor),
-                  ),
-                  Text(sub, style: t.meta(bold ? t.ink : null)),
-                ],
-              ),
-            ),
-            ?trailing,
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Exercises as hurdles on a straight: cleared ones solid, the runner just past the last one.
-/// Exercises (or sets) as hurdles on a straight. [pos] is how far along the runner is (0..n,
-/// fractional while it runs); between hurdles it hops a parabola over the next one.
-class HurdlesPainter extends CustomPainter {
-  HurdlesPainter(this.n, this.pos, this.t, {this.wobble = 0, this.wobbleAt = -1});
-  final int n;
-  final double pos, wobble; // wobble: the just-cleared hurdle rocking (radians, decays)
-  final int wobbleAt;
-  final Daur t;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height, mid = h / 2;
-    final lane = Paint()
-      ..color = t.lane
-      ..strokeWidth = 1.5;
-    canvas.drawLine(Offset(0, 2), Offset(w, 2), lane);
-    canvas.drawLine(Offset(0, h - 2), Offset(w, h - 2), lane);
-    if (n == 0) return;
-    final gap = n == 1 ? 0.0 : (w - 48) / (n - 1);
-    double x(int i) => 24 + i * gap;
-    double rest(int k) => k == 0 ? 10.0 : (x(k - 1) + (gap == 0 ? 20 : gap / 2)).clamp(0, w - 10).toDouble();
-    final p = pos.clamp(0, n.toDouble()).toDouble();
-    final k = p.floor().clamp(0, n), f = p - k;
-    final rx = k >= n ? rest(n) : rest(k) + (rest(k + 1) - rest(k)) * f;
-    final lift = k < n ? math.sin(f * math.pi) * (h * .55) : 0.0; // hop over hurdle k
-
-    for (var i = 0; i < n; i++) {
-      canvas.save();
-      canvas.translate(x(i), h - 8);
-      if (i == wobbleAt) canvas.rotate(wobble);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(-2.5, -(h - 16), 5, h - 16), const Radius.circular(2.5)),
-        Paint()..color = i < p.round() ? t.ink : t.faint,
-      );
-      canvas.restore();
-    }
-    canvas.drawLine(
-      Offset(0, mid),
-      Offset(rx, mid),
-      Paint()
-        ..color = t.ink
-        ..strokeWidth = 5
-        ..strokeCap = StrokeCap.round,
-    );
-    final c = Offset(rx, mid - lift);
-    canvas.drawCircle(c, 11.75, Paint()..color = t.ground);
-    canvas.drawCircle(c, 10, Paint()..color = t.accent);
-  }
-
-  @override
-  bool shouldRepaint(HurdlesPainter o) =>
-      o.n != n || o.pos != pos || o.t != t || o.wobble != wobble || o.wobbleAt != wobbleAt;
-}
-
-/// The hurdle rail, animated: when [cleared] goes up the runner hops the next hurdle on a spring,
-/// the hurdle it clipped rocks and settles, with a haptic on each landing.
-class Hurdles extends StatefulWidget {
-  const Hurdles({super.key, required this.n, required this.cleared, this.height = 48});
-  final int n, cleared;
-  final double height;
-  @override
-  State<Hurdles> createState() => _HurdlesState();
-}
-
-class _HurdlesState extends State<Hurdles> with TickerProviderStateMixin {
-  late final _pos = AnimationController.unbounded(vsync: this, value: widget.cleared.toDouble());
-  late final _wob = AnimationController.unbounded(vsync: this, value: 0);
-  int _wobbleAt = -1;
-
-  @override
-  void didUpdateWidget(Hurdles old) {
-    super.didUpdateWidget(old);
-    if (old.cleared == widget.cleared) return;
-    if (reduceMotion(context)) {
-      _pos.value = widget.cleared.toDouble();
-      return;
-    }
-    final up = widget.cleared > old.cleared;
-    _pos.animateWith(SpringSimulation(Springs.runner, _pos.value, widget.cleared.toDouble(), _pos.velocity)).then((_) {
-      if (!mounted || !up) return;
-      HapticFeedback.mediumImpact();
-      _wobbleAt = widget.cleared - 1;
-      _wob.animateWith(SpringSimulation(Springs.bouncy, 0, 0, 2.2)); // a rock, then still
-    });
-  }
-
-  @override
-  void dispose() {
-    _pos.dispose();
-    _wob.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Daur.of(context);
-    return SizedBox(
-      height: widget.height,
-      child: AnimatedBuilder(
-        animation: Listenable.merge([_pos, _wob]),
-        builder: (context, _) => CustomPaint(
-          painter: HurdlesPainter(widget.n, _pos.value, t, wobble: _wob.value.clamp(-.5, .5), wobbleAt: _wobbleAt),
-          size: Size.infinite,
         ),
       ),
     );
@@ -559,14 +759,20 @@ class _AddExerciseState extends State<_AddExercise> {
         hintText: 'Add an exercise, e.g. Leg curl',
         hintStyle: t.sec(),
         counterText: '',
-        prefixIcon: Icon(Icons.add, color: t.ink),
+        prefixIcon: Icon(Icons.add_rounded, color: t.accent),
         suffixIcon: IconButton(
           onPressed: _add,
           tooltip: 'Add exercise',
-          icon: Icon(Icons.check, color: t.ink),
+          icon: Icon(Icons.check_rounded, color: t.accent),
         ),
-        enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: t.rule)),
-        focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: t.ink)),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(Daur.rCard),
+          borderSide: BorderSide(color: t.outline),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(Daur.rCard),
+          borderSide: BorderSide(color: t.accent, width: 2),
+        ),
       ),
     );
   }

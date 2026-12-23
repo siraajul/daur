@@ -1,20 +1,21 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
 import 'activity_anim.dart';
 import 'adaptive.dart';
 import 'motion.dart';
-import 'plan.dart';
 import 'steps.dart';
 import 'store.dart';
 import 'theme.dart';
+import 'ui.dart';
 import 'today.dart' show Cta, thousands, niceDate;
 import 'visuals.dart';
 
-String litres(int glasses) => glasses % 4 == 0 ? '${glasses ~/ 4}' : '${glasses / 4}'; // 0, 0.25, 1.75, 2
+String litres(int glasses) =>
+    glasses % 4 == 0 ? '${glasses ~/ 4}' : '${glasses / 4}'; // 0, 0.25, 1.75, 2
 const _dayLetters = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /// Water: a ring to today's goal, the glasses to tap, how far behind the day's pace you are.
@@ -30,13 +31,19 @@ class WaterScreen extends StatelessWidget {
         final s = store, g = s.water, goal = s.waterGoal;
         final days = s.lastDays(7);
         final full = g >= goal;
-        final values = [for (final d in days) d == s.today ? g : s.waterHistory[d] ?? 0];
+        final values = [
+          for (final d in days) d == s.today ? g : s.waterHistory[d] ?? 0,
+        ];
         final drank = values.where((v) => v > 0).toList();
-        final avg = drank.isEmpty ? 0 : drank.reduce((a, b) => a + b) / drank.length;
+        final avg = drank.isEmpty
+            ? 0
+            : drank.reduce((a, b) => a + b) / drank.length;
         final hit = values.where((v) => v >= goal).length;
         // pace: the goal spread evenly over 07:00–21:00
         final now = DateTime.now();
-        final due = (goal * ((now.hour + now.minute / 60 - 7) / 14).clamp(0.0, 1.0)).floor();
+        final due =
+            (goal * ((now.hour + now.minute / 60 - 7) / 14).clamp(0.0, 1.0))
+                .floor();
         final behind = (due - g).clamp(0, goal);
         final perRow = (goal / 2).ceil();
         return Scaffold(
@@ -45,69 +52,123 @@ class WaterScreen extends StatelessWidget {
               children: [
                 Expanded(
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                     children: [
                       _Header(
                         title: 'Water',
                         sub: '${niceDate(now)} · each glass is 250 ml',
                         menu: [
-                          MenuItem('Undo last glass', g > 0 ? () => s.setWater(g - 1) : null),
-                          MenuItem('Reset today', g > 0 ? () => s.setWater(0) : null, destructive: true),
+                          MenuItem(
+                            'Undo last glass',
+                            g > 0 ? () => s.setWater(g - 1) : null,
+                          ),
+                          MenuItem(
+                            'Reset today',
+                            g > 0 ? () => s.setWater(0) : null,
+                            destructive: true,
+                          ),
                         ],
                       ),
                       const SizedBox(height: 16),
-                      RingHero(
-                        frac: g / goal,
-                        big: '${litres(g)} L',
-                        small: 'of ${litres(goal)} L',
-                        pill: full ? 'Goal done' : '${goal - g} ${goal - g == 1 ? 'glass' : 'glasses'} to go',
-                        done: full,
-                        label: '${litres(g)} of ${litres(goal)} litres',
-                        kind: RingKind.water,
+                      Panel(
+                        padding: const EdgeInsets.symmetric(vertical: 20),
+                        child: RingHero(
+                          frac: g / goal,
+                          big: '${litres(g)} L',
+                          small: 'of ${litres(goal)} L',
+                          pill: full
+                              ? 'Goal done'
+                              : '${goal - g} ${goal - g == 1 ? 'glass' : 'glasses'} to go',
+                          done: full,
+                          label: '${litres(g)} of ${litres(goal)} litres',
+                          kind: RingKind.water,
+                        ),
                       ),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 10),
                       Tiles([
                         (Icons.local_drink_outlined, '$g', 'of $goal glasses'),
-                        (Icons.schedule_rounded, '$behind', behind == 0 ? 'on pace' : 'behind pace'),
-                        (Icons.event_available_rounded, '$hit of 7', 'days on goal'),
+                        (
+                          Icons.schedule_rounded,
+                          behind == 0 ? 'Yes' : '$behind',
+                          behind == 0 ? 'on pace' : 'behind pace',
+                        ),
+                        (
+                          Icons.event_available_rounded,
+                          '$hit of 7',
+                          'days on goal',
+                        ),
                       ]),
-                      const SizedBox(height: 24),
-                      _Head('Tap a glass', '${g * 250} ml'),
                       const SizedBox(height: 10),
-                      GridView.count(
-                        clipBehavior: Clip.none, // droplets fly above the glasses
-                        crossAxisCount: perRow,
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        mainAxisSpacing: 10,
-                        crossAxisSpacing: 8,
-                        childAspectRatio: .7,
-                        children: [
-                          for (var i = 0; i < goal; i++)
-                            Semantics(
-                              button: true,
-                              label: 'Glass ${i + 1}, ${i < g ? 'drunk' : 'not yet'}',
-                              child: GestureDetector(
-                                // tap glass n to set the count to n; tap the last full glass to empty it
-                                onTap: () {
-                                  HapticFeedback.selectionClick();
-                                  s.setWater(g == i + 1 ? i : i + 1);
-                                },
-                                child: WaterGlass(full: i < g, next: i == g, wave: full, index: i),
-                              ),
+                      Panel(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _Head('Tap a glass', '${g * 250} ml'),
+                            const SizedBox(height: 10),
+                            GridView.count(
+                              clipBehavior:
+                                  Clip.none, // droplets fly above the glasses
+                              crossAxisCount: perRow,
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              mainAxisSpacing: 10,
+                              crossAxisSpacing: 8,
+                              childAspectRatio: .7,
+                              children: [
+                                for (var i = 0; i < goal; i++)
+                                  Semantics(
+                                    button: true,
+                                    label:
+                                        'Glass ${i + 1}, ${i < g ? 'drunk' : 'not yet'}',
+                                    child: GestureDetector(
+                                      // tap glass n to set the count to n; tap the last full glass to empty it
+                                      onTap: () {
+                                        HapticFeedback.selectionClick();
+                                        s.setWater(g == i + 1 ? i : i + 1);
+                                      },
+                                      child: WaterGlass(
+                                        full: i < g,
+                                        next: i == g,
+                                        wave: full,
+                                        index: i,
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
-                        ],
+                          ],
+                        ),
                       ),
-                      const SizedBox(height: 24),
-                      _Head('This week', 'avg ${litres((avg).round())} L a day'),
                       const SizedBox(height: 10),
-                      WeekBars(days: days, values: values, target: goal, max: goal + 3),
-                      const SizedBox(height: 24),
+                      Panel(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _Head(
+                              'This week',
+                              'avg ${litres((avg).round())} L a day',
+                            ),
+                            const SizedBox(height: 10),
+                            WeekBars(
+                              days: days,
+                              values: values,
+                              target: goal,
+                              max: goal + 3,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 18),
                       const _TipChips([
                         (Icons.fitness_center_rounded, 'Gym day: drink more'),
                         (Icons.wb_sunny_outlined, 'Hot day: drink more'),
                         (Icons.local_cafe_outlined, 'Plain tea counts'),
-                        (Icons.medical_services_outlined, 'Doctor limits fluids? Follow that'),
+                        (
+                          Icons.medical_services_outlined,
+                          'Doctor limits fluids? Follow that',
+                        ),
                       ]),
                     ],
                   ),
@@ -121,7 +182,9 @@ class WaterScreen extends StatelessWidget {
                           trailing: 'glass ${g + 1} of $goal',
                           onTap: () {
                             s.setWater(g + 1);
-                            g + 1 == goal ? HapticFeedback.heavyImpact() : HapticFeedback.lightImpact();
+                            g + 1 == goal
+                                ? HapticFeedback.heavyImpact()
+                                : HapticFeedback.lightImpact();
                           },
                         ),
                 ),
@@ -139,7 +202,8 @@ class SleepScreen extends StatelessWidget {
   const SleepScreen({super.key, required this.store});
   final Store store;
 
-  static String hours(int min) => (min / 60).toStringAsFixed(min % 60 == 0 ? 0 : 1);
+  static String hours(int min) =>
+      (min / 60).toStringAsFixed(min % 60 == 0 ? 0 : 1);
 
   Future<void> _fromHealth(BuildContext context) async {
     final min = await Steps.sleepLastNight(ask: true);
@@ -149,7 +213,9 @@ class SleepScreen extends StatelessWidget {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           behavior: SnackBarBehavior.floating,
-          content: Text('No sleep in Health yet · a watch or sleep app adds it'),
+          content: Text(
+            'No sleep in Health yet · a watch or sleep app adds it',
+          ),
         ),
       );
     }
@@ -166,23 +232,17 @@ class SleepScreen extends StatelessWidget {
         final days = s.lastDays(7);
         final values = [for (final d in days) s.sleepHistory[d] ?? 0];
         final slept = values.where((v) => v > 0).toList();
-        final avg = slept.isEmpty ? 0 : slept.reduce((a, b) => a + b) ~/ slept.length;
+        final avg = slept.isEmpty
+            ? 0
+            : slept.reduce((a, b) => a + b) ~/ slept.length;
         final hit = values.where((v) => v >= goal).length;
         void nudge(int by) {
           HapticFeedback.selectionClick();
           s.setSleep(((m ?? goal) + (m == null ? 0 : by)).clamp(60, 16 * 60));
         }
 
-        Widget round(IconData icon, String tip, VoidCallback f) => IconButton.filled(
-          tooltip: tip,
-          onPressed: f,
-          style: IconButton.styleFrom(
-            backgroundColor: t.infield,
-            foregroundColor: t.ink,
-            fixedSize: const Size(48, 48),
-          ),
-          icon: Icon(icon),
-        );
+        Widget round(IconData icon, String tip, VoidCallback f) =>
+            RoundAction(label: tip, onTap: f, icon: icon, size: 48);
 
         return Scaffold(
           body: SafeArea(
@@ -190,48 +250,93 @@ class SleepScreen extends StatelessWidget {
               children: [
                 Expanded(
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                     children: [
                       _Header(
                         title: 'Sleep',
                         sub: 'Last night · aim for 7–8 hours',
                         menu: [
-                          MenuItem('Clear last night', m != null ? () => s.setSleep(null) : null, destructive: true),
+                          MenuItem(
+                            'Clear last night',
+                            m != null ? () => s.setSleep(null) : null,
+                            destructive: true,
+                          ),
                         ],
                       ),
                       const SizedBox(height: 16),
-                      RingHero(
-                        frac: (m ?? 0) / goal,
-                        big: m == null ? '–' : '${hours(m)} h',
-                        small: 'of 7–8 hours',
-                        pill: m == null
-                            ? 'Not added yet'
-                            : m >= goal
-                            ? 'Enough sleep'
-                            : '${hours(goal - m)} h short',
-                        done: m != null && m >= goal,
-                        label: m == null ? 'Sleep not added' : '${hours(m)} hours slept',
-                        kind: RingKind.sleep,
+                      Panel(
+                        padding: const EdgeInsets.symmetric(vertical: 20),
+                        child: RingHero(
+                          frac: (m ?? 0) / goal,
+                          big: m == null ? '–' : '${hours(m)} h',
+                          small: 'of 7–8 hours',
+                          pill: m == null
+                              ? 'Not added yet'
+                              : m >= goal
+                              ? 'Enough sleep'
+                              : '${hours(goal - m)} h short',
+                          done: m != null && m >= goal,
+                          label: m == null
+                              ? 'Sleep not added'
+                              : '${hours(m)} hours slept',
+                          kind: RingKind.sleep,
+                        ),
                       ),
-                      const SizedBox(height: 20),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text('Hours slept', style: t.body(weight: FontWeight.w400)),
-                          ),
-                          round(Icons.remove, 'Half an hour less', () => nudge(-30)),
-                          SizedBox(
-                            width: 84,
-                            child: Text(m == null ? '–' : hours(m), textAlign: TextAlign.center, style: t.x(24)),
-                          ),
-                          round(Icons.add, 'Half an hour more', () => nudge(30)),
-                        ],
-                      ),
-                      const SizedBox(height: 24),
-                      _Head('This week', slept.isEmpty ? 'nothing yet' : 'avg ${hours(avg)} h · $hit of 7 enough'),
                       const SizedBox(height: 10),
-                      WeekBars(days: days, values: values, target: goal, max: 600),
-                      const SizedBox(height: 24),
+                      Panel(
+                        padding: const EdgeInsets.all(16),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Hours slept',
+                                style: t.body(weight: FontWeight.w400),
+                              ),
+                            ),
+                            round(
+                              Icons.remove,
+                              'Half an hour less',
+                              () => nudge(-30),
+                            ),
+                            SizedBox(
+                              width: 84,
+                              child: Text(
+                                m == null ? '–' : hours(m),
+                                textAlign: TextAlign.center,
+                                style: t.x(24),
+                              ),
+                            ),
+                            round(
+                              Icons.add,
+                              'Half an hour more',
+                              () => nudge(30),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Panel(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _Head(
+                              'This week',
+                              slept.isEmpty
+                                  ? 'nothing yet'
+                                  : 'avg ${hours(avg)} h · $hit of 7 enough',
+                            ),
+                            const SizedBox(height: 10),
+                            WeekBars(
+                              days: days,
+                              values: values,
+                              target: goal,
+                              max: 600,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 18),
                       const _TipChips([
                         (Icons.restaurant_rounded, 'Short sleep = more hunger'),
                         (Icons.schedule_rounded, 'Same bedtime every night'),
@@ -244,7 +349,11 @@ class SleepScreen extends StatelessWidget {
                 if (Steps.supported)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                    child: Cta(label: 'Get from Health', muted: m != null, onTap: () => _fromHealth(context)),
+                    child: Cta(
+                      label: 'Get from Health',
+                      muted: m != null,
+                      onTap: () => _fromHealth(context),
+                    ),
                   ),
               ],
             ),
@@ -257,7 +366,12 @@ class SleepScreen extends StatelessWidget {
 
 /// Walk: today's steps against this week's target, the build-up ladder and the week.
 class WalkScreen extends StatefulWidget {
-  const WalkScreen({super.key, required this.store, required this.steps, required this.onRefresh});
+  const WalkScreen({
+    super.key,
+    required this.store,
+    required this.steps,
+    required this.onRefresh,
+  });
   final Store store;
   final int? steps; // from Health Connect / Apple Health, null if unavailable
   final Future<void> Function() onRefresh;
@@ -299,6 +413,7 @@ class _WalkScreenState extends State<WalkScreen> {
       'Steps today',
       initial: s.manualSteps?.toString(),
       hint: 'From your phone\'s step counter',
+      max: 100000,
     );
     if (v != null) s.setManualSteps(v.round());
   }
@@ -311,17 +426,24 @@ class _WalkScreenState extends State<WalkScreen> {
       builder: (context, _) {
         final fromHealth = _steps != null;
         final walked = _steps ?? s.manualSteps ?? 0;
-        final target = stepTargetForDay(s.lap);
+        final target = s.stepTargetOn(s.today);
         final togo = (target - walked).clamp(0, 1 << 30);
         final km = walked / 1350; // ~0.74 m per step at your height
         final kcal = km * .5 * s.bodyKg; // walking ≈ 0.5 kcal per kg per km
         final week = (s.lap - 1) ~/ 7 + 1;
         final days = s.lastDays(7);
 
-        final weekValues = [for (final d in days) d == s.today ? walked : _week?[d] ?? s.stepsHistory[d] ?? 0];
+        final weekValues = [
+          for (final d in days)
+            d == s.today ? walked : _week?[d] ?? s.stepsHistory[d] ?? 0,
+        ];
         final logged = weekValues.where((v) => v > 0).toList();
-        final avg = logged.isEmpty ? 0 : logged.reduce((a, b) => a + b) ~/ logged.length;
-        final hit = [for (final (i, d) in days.indexed) weekValues[i] >= s.stepTargetOn(d)].where((x) => x).length;
+        final avg = logged.isEmpty
+            ? 0
+            : logged.reduce((a, b) => a + b) ~/ logged.length;
+        final hit = [
+          for (final (i, d) in days.indexed) weekValues[i] >= s.stepTargetOn(d),
+        ].where((x) => x).length;
         final stage = s.lap <= 14
             ? 0
             : s.lap <= 28
@@ -336,80 +458,154 @@ class _WalkScreenState extends State<WalkScreen> {
                   child: RefreshIndicator.adaptive(
                     onRefresh: _load,
                     child: ListView(
-                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                       children: [
-                        _Header(title: 'Walk', sub: 'Week $week · target ${thousands(target)} steps'),
-                        const SizedBox(height: 16),
-                        RingHero(
-                          frac: walked / target,
-                          big: thousands(walked),
-                          small: 'of ${thousands(target)} steps',
-                          pill: togo == 0 ? 'Target done' : '${thousands(togo)} to go',
-                          done: togo == 0,
-                          label: '${thousands(walked)} of ${thousands(target)} steps',
-                          kind: RingKind.walk,
+                        _Header(
+                          title: 'Walk',
+                          sub:
+                              'Week $week · target ${thousands(target)} steps${s.push == 'steps' ? ' until ${niceDate(DateTime.parse(s.pushUntil!))}' : ''}',
                         ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 16),
+                        Panel(
+                          padding: const EdgeInsets.symmetric(vertical: 20),
+                          child: RingHero(
+                            frac: walked / target,
+                            big: thousands(walked),
+                            small: 'of ${thousands(target)} steps',
+                            pill: togo == 0
+                                ? 'Target done'
+                                : '${thousands(togo)} to go',
+                            done: togo == 0,
+                            label:
+                                '${thousands(walked)} of ${thousands(target)} steps',
+                            kind: RingKind.walk,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
                         Tiles([
-                          (Icons.straighten_rounded, km.toStringAsFixed(1), 'km'),
-                          (Icons.local_fire_department_rounded, '${kcal.round()}', 'kcal'),
-                          (Icons.timer_outlined, togo == 0 ? '0' : '${(togo / 105).ceil()}', 'min to go'),
+                          (
+                            Icons.straighten_rounded,
+                            km.toStringAsFixed(1),
+                            'km',
+                          ),
+                          (
+                            Icons.local_fire_department_rounded,
+                            '${kcal.round()}',
+                            'kcal',
+                          ),
+                          (
+                            Icons.timer_outlined,
+                            togo == 0 ? '0' : '${(togo / 105).ceil()}',
+                            'min to go',
+                          ),
                         ]),
                         if (_hours != null && _hours!.any((h) => h > 0)) ...[
-                          const SizedBox(height: 24),
-                          _Head('Today by the hour', 'most at ${_peak(_hours!)}:00'),
                           const SizedBox(height: 10),
-                          SizedBox(
-                            height: 84,
-                            child: Play(
-                              duration: const Duration(milliseconds: 1200),
-                              curve: Curves.linear,
-                              builder: (context, v, _) =>
-                                  CustomPaint(painter: _HourBars(_hours!, t, v), size: Size.infinite),
+                          Panel(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _Head(
+                                  'Today by the hour',
+                                  'most at ${_peak(_hours!)}:00',
+                                ),
+                                const SizedBox(height: 10),
+                                SizedBox(
+                                  height: 84,
+                                  child: Play(
+                                    duration: const Duration(
+                                      milliseconds: 1200,
+                                    ),
+                                    curve: Curves.linear,
+                                    builder: (context, v, _) => CustomPaint(
+                                      painter: _HourBars(_hours!, t, v),
+                                      size: Size.infinite,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
-                        const SizedBox(height: 24),
-                        _Head('This week', 'avg ${thousands(avg)} · $hit of 7 on target'),
                         const SizedBox(height: 10),
-                        WeekBars(days: days, values: weekValues, target: target, max: 12000),
-                        const SizedBox(height: 24),
-                        Text('The build-up', style: t.meta()),
-                        const SizedBox(height: 10),
-                        // three steps of the plan; the yellow one is where you are
-                        Row(
-                          children: [
-                            for (final (i, (weeks, steps)) in const [
-                              ('Weeks 1–2', '7k'),
-                              ('Weeks 3–4', '8k'),
-                              ('Weeks 5–12', '10k'),
-                            ].indexed) ...[
-                              if (i > 0) const SizedBox(width: 6),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Container(
-                                      height: 8,
-                                      decoration: BoxDecoration(
-                                        color: i == stage
-                                            ? t.accent
-                                            : i < stage
-                                            ? t.ink
-                                            : t.lane.withValues(alpha: .35),
-                                        borderRadius: BorderRadius.circular(4),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Text(steps, style: t.x(18, color: i == stage ? t.ink : t.ink2)),
-                                    Text(i == stage ? '$weeks · now' : weeks, style: t.meta(i == stage ? t.ink : null)),
-                                  ],
-                                ),
+                        Panel(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _Head(
+                                'This week',
+                                'avg ${thousands(avg)} · $hit of 7 on target',
+                              ),
+                              const SizedBox(height: 10),
+                              WeekBars(
+                                days: days,
+                                values: weekValues,
+                                target: target,
+                                max: target > 10000 ? target + 2000 : 12000,
                               ),
                             ],
-                          ],
+                          ),
                         ),
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 10),
+                        Panel(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('The build-up', style: t.head()),
+                              const SizedBox(height: 10),
+                              // three steps of the plan; filled up to where you are
+                              Row(
+                                children: [
+                                  for (final (i, (weeks, steps)) in const [
+                                    ('Weeks 1–2', '7k'),
+                                    ('Weeks 3–4', '8k'),
+                                    ('Weeks 5–12', '10k'),
+                                  ].indexed) ...[
+                                    if (i > 0) const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Container(
+                                            height: 8,
+                                            decoration: BoxDecoration(
+                                              color: i <= stage
+                                                  ? t.accent
+                                                  : t.faint,
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 8),
+                                          Text(
+                                            steps,
+                                            style: t.x(
+                                              18,
+                                              color: i == stage
+                                                  ? t.ink
+                                                  : t.ink2,
+                                            ),
+                                          ),
+                                          Text(
+                                            i == stage ? '$weeks · now' : weeks,
+                                            style: t.meta(
+                                              i == stage ? t.ink : null,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 18),
                         const _TipChips([
                           (Icons.wb_sunny_outlined, '15–20 min after lunch'),
                           (Icons.bedtime_outlined, '15–20 min after dinner'),
@@ -436,7 +632,11 @@ class _WalkScreenState extends State<WalkScreen> {
                           muted: true,
                           onTap: _loading ? null : _load,
                         )
-                      : Cta(label: 'Enter today\'s steps', trailing: thousands(walked), onTap: _enter),
+                      : Cta(
+                          label: 'Enter today\'s steps',
+                          trailing: thousands(walked),
+                          onTap: _enter,
+                        ),
                 ),
               ],
             ),
@@ -455,7 +655,7 @@ class _WalkScreenState extends State<WalkScreen> {
   }
 }
 
-/// The day's steps as a ring: lane track, ink arc (yellow once the target is done), runner dot.
+/// The day as a ring: a quiet track, a green arc, a dot at its tip.
 class _Ring extends CustomPainter {
   _Ring(this.frac, this.t, {this.prints = false});
   final double frac;
@@ -465,7 +665,8 @@ class _Ring extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     const stroke = 16.0;
-    final c = size.center(Offset.zero), r = size.shortestSide / 2 - stroke / 2 - 4;
+    final c = size.center(Offset.zero),
+        r = size.shortestSide / 2 - stroke / 2 - 4;
     final f = frac.clamp(0.0, 1.0);
     canvas.drawCircle(
       c,
@@ -473,7 +674,7 @@ class _Ring extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = stroke
-        ..color = t.ink.withValues(alpha: .12),
+        ..color = t.faint,
     );
     if (f <= 0) return;
     canvas.drawArc(
@@ -485,7 +686,7 @@ class _Ring extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = stroke
         ..strokeCap = StrokeCap.round
-        ..color = f >= 1 ? t.accent : t.ink,
+        ..color = t.accent,
     );
     if (prints) {
       // a left-right trail along the inside of the ring, one print per 1/24 of the lap
@@ -496,8 +697,11 @@ class _Ring extends CustomPainter {
         canvas.save();
         canvas.translate(at.dx, at.dy);
         canvas.rotate(a + 1.5708 * 2);
-        final paint = Paint()..color = t.ink.withValues(alpha: .28);
-        canvas.drawOval(Rect.fromCenter(center: Offset.zero, width: 4.5, height: 8), paint);
+        final paint = Paint()..color = t.accent.withValues(alpha: .28);
+        canvas.drawOval(
+          Rect.fromCenter(center: Offset.zero, width: 4.5, height: 8),
+          paint,
+        );
         canvas.drawCircle(const Offset(0, -6), 1.8, paint);
         canvas.restore();
       }
@@ -511,20 +715,22 @@ class _Ring extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 3
-        ..color = t.ground,
+        ..color = t.card,
     );
   }
 
   @override
-  bool shouldRepaint(_Ring o) => o.frac != frac || o.t != t || o.prints != prints;
+  bool shouldRepaint(_Ring o) =>
+      o.frac != frac || o.t != t || o.prints != prints;
 }
 
-/// Steps per hour from 5:00 to now; the busiest hour in yellow.
+/// Steps per hour from 5:00 to now; the busiest hour solid.
 class _HourBars extends CustomPainter {
   _HourBars(this.h, this.t, [this.grow = 1]);
   final List<int> h;
   final Daur t;
-  final double grow; // 0..1: the bars rise left to right, like a wave going through
+  final double
+  grow; // 0..1: the bars rise left to right, like a wave going through
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -536,26 +742,38 @@ class _HourBars extends CustomPainter {
     for (var hr = first; hr <= last; hr++) {
       final v = hr < h.length ? h[hr] : 0;
       final x = (hr - first) * slot;
-      final k = Curves.easeOutBack.transform((grow * 1.6 - (hr - first) / (last - first + 1) * .6).clamp(0, 1));
-      final barH = v == 0 ? 2.0 : math.max(2.0, (size.height - labelH) * v / top * k);
+      final k = Curves.easeOutBack.transform(
+        (grow * 1.6 - (hr - first) / (last - first + 1) * .6).clamp(0, 1),
+      );
+      final barH = v == 0
+          ? 2.0
+          : math.max(2.0, (size.height - labelH) * v / top * k);
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromLTWH(x + slot * .18, size.height - labelH - barH, slot * .64, barH),
+          Rect.fromLTWH(
+            x + slot * .18,
+            size.height - labelH - barH,
+            slot * .64,
+            barH,
+          ),
           const Radius.circular(3),
         ),
         Paint()
           ..color = hr == peak
               ? t.accent
               : hr < h.length
-              ? t.ink
-              : t.lane.withValues(alpha: .3),
+              ? Color.lerp(t.accentSoft, t.accent, .35)!
+              : t.faint,
       );
       if (hr % 6 == 0) {
         final tp = TextPainter(
           text: TextSpan(text: '$hr', style: t.meta()),
           textDirection: TextDirection.ltr,
         )..layout();
-        tp.paint(canvas, Offset(x + slot / 2 - tp.width / 2, size.height - tp.height));
+        tp.paint(
+          canvas,
+          Offset(x + slot / 2 - tp.width / 2, size.height - tp.height),
+        );
       }
     }
   }
@@ -570,14 +788,18 @@ class _Header extends StatelessWidget {
   final List<MenuItem> menu;
 
   @override
-  Widget build(BuildContext context) => PageHeader(title, sub: sub, actions: [if (menu.isNotEmpty) MoreButton(menu)]);
+  Widget build(BuildContext context) => PageHeader(
+    title,
+    sub: sub,
+    actions: [if (menu.isNotEmpty) MoreButton(menu)],
+  );
 }
 
 /// What lives inside a [RingHero]: liquid for water, footprints round the lane for steps, a night
 /// sky for sleep.
 enum RingKind { plain, water, walk, sleep }
 
-/// A ring that fills to today's target, a yellow dot at its tip; the number inside, a pill under it.
+/// A ring that fills to today's target, a dot at its tip; the number inside, a pill under it.
 /// The ring runs to its value on a spring (again on every change), the number rolls, and reaching
 /// the target throws confetti.
 class RingHero extends StatefulWidget {
@@ -600,7 +822,8 @@ class RingHero extends StatefulWidget {
   State<RingHero> createState() => _RingHeroState();
 }
 
-class _RingHeroState extends State<RingHero> with SingleTickerProviderStateMixin {
+class _RingHeroState extends State<RingHero>
+    with SingleTickerProviderStateMixin {
   late final _f = AnimationController.unbounded(vsync: this, value: 0);
   bool _started = false;
 
@@ -644,7 +867,7 @@ class _RingHeroState extends State<RingHero> with SingleTickerProviderStateMixin
         child: Confetti(
           burst: w.done,
           child: SizedBox.square(
-            dimension: 220,
+            dimension: 236,
             child: Stack(
               children: [
                 // inside the ring
@@ -657,41 +880,74 @@ class _RingHeroState extends State<RingHero> with SingleTickerProviderStateMixin
                   ),
                 if (w.kind == RingKind.sleep && w.frac > 0) ...[
                   const Positioned.fill(child: _Stars()),
-                  const Positioned(left: 128, top: 30, width: 70, height: 60, child: Zzz(at: Offset(4, 34))),
+                  const Positioned(
+                    left: 122,
+                    top: 16,
+                    width: 70,
+                    height: 60,
+                    child: Zzz(at: Offset(4, 34)),
+                  ),
                 ],
                 Positioned.fill(
                   child: AnimatedBuilder(
                     animation: _f,
-                    builder: (context, _) => CustomPaint(painter: _Ring(_f.value, t, prints: w.kind == RingKind.walk)),
+                    builder: (context, _) => CustomPaint(
+                      painter: _Ring(
+                        _f.value,
+                        t,
+                        prints: w.kind == RingKind.walk,
+                      ),
+                    ),
                   ),
                 ),
                 Center(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 30),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        FittedBox(
-                          child: Odometer(
-                            text: w.big,
-                            style: t.x(44, weight: FontWeight.w900),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 30,
+                      vertical: 24,
+                    ),
+                    // large text shrinks to stay inside the ring
+                    child: LayoutBuilder(
+                      builder: (context, box) => FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: box.maxWidth),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              FittedBox(
+                                child: Odometer(
+                                  text: w.big,
+                                  style: t.x(44, weight: FontWeight.w800),
+                                ),
+                              ),
+                              Text(w.small, style: t.sec()),
+                              const SizedBox(height: 8),
+                              Pop(
+                                trigger: w.done,
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 300),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: w.done ? t.accent : t.accentSoft,
+                                    borderRadius: BorderRadius.circular(99),
+                                  ),
+                                  child: Text(
+                                    w.pill,
+                                    textAlign: TextAlign.center,
+                                    style: t.meta(
+                                      w.done ? t.onAccent : t.accent,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        Text(w.small, style: t.sec()),
-                        const SizedBox(height: 8),
-                        Pop(
-                          trigger: w.done,
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 300),
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                            decoration: BoxDecoration(
-                              color: w.done ? t.accent : t.infield,
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(w.pill, style: t.meta(w.done ? t.onAccent : t.ink)),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -726,7 +982,15 @@ class _StarPainter extends CustomPainter {
   final double v;
   final Daur t;
 
-  static const _at = [(.32, .30), (.66, .26), (.24, .62), (.76, .66), (.5, .2), (.42, .78), (.62, .8)];
+  static const _at = [
+    (.32, .30),
+    (.66, .26),
+    (.24, .62),
+    (.76, .66),
+    (.5, .2),
+    (.42, .78),
+    (.62, .8),
+  ];
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -734,10 +998,15 @@ class _StarPainter extends CustomPainter {
       final k = ((v - i * .1) / .3).clamp(0.0, 1.0);
       if (k == 0) continue;
       final twinkle = 1 + .6 * math.sin(math.pi * k); // flares as it appears
-      final c = Offset(size.width * x, size.height * y), r = (i.isEven ? 2.2 : 1.6) * twinkle;
+      final c = Offset(size.width * x, size.height * y),
+          r = (i.isEven ? 2.2 : 1.6) * twinkle;
       final p = Paint()..color = t.ink.withValues(alpha: .35 * k);
       canvas.drawCircle(c, r, p);
-      canvas.drawLine(c - Offset(r * 2, 0), c + Offset(r * 2, 0), p..strokeWidth = .8);
+      canvas.drawLine(
+        c - Offset(r * 2, 0),
+        c + Offset(r * 2, 0),
+        p..strokeWidth = .8,
+      );
       canvas.drawLine(c - Offset(0, r * 2), c + Offset(0, r * 2), p);
     }
   }
@@ -757,7 +1026,7 @@ class Tiles extends StatelessWidget {
     return Row(
       children: [
         for (final (i, (icon, value, label)) in items.indexed) ...[
-          if (i > 0) const SizedBox(width: 8),
+          if (i > 0) const SizedBox(width: 10),
           Expanded(
             // the tiles pop up one after another
             child: Play(
@@ -766,22 +1035,29 @@ class Tiles extends StatelessWidget {
               curve: Curves.easeOutBack,
               builder: (context, v, child) => Opacity(
                 opacity: v.clamp(0, 1),
-                child: Transform.translate(offset: Offset(0, 16 * (1 - v)), child: child),
+                child: Transform.translate(
+                  offset: Offset(0, 16 * (1 - v)),
+                  child: child,
+                ),
               ),
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-                decoration: BoxDecoration(color: t.infield, borderRadius: BorderRadius.circular(16)),
+              child: Panel(
+                padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(icon, size: 18, color: t.ink),
-                    const SizedBox(height: 6),
+                    Icon(icon, size: 20, color: t.accent),
+                    const SizedBox(height: 8),
                     FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
                       child: Text(value, style: t.x(22)),
                     ),
-                    Text(label, style: t.meta(), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text(
+                      label,
+                      style: t.meta(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ],
                 ),
               ),
@@ -803,14 +1079,15 @@ class _Head extends StatelessWidget {
     final t = Daur.of(context);
     return Row(
       children: [
-        Expanded(child: Text(left, style: t.meta())),
-        Text(right, style: t.meta(t.ink)),
+        Expanded(child: Text(left, style: t.head())),
+        const SizedBox(width: 8),
+        RowEnd(share: .5, child: Text(right, style: t.sec())),
       ],
     );
   }
 }
 
-/// Tips as outlined chips, one icon and a few words each.
+/// Tips as quiet chips, one icon and a few words each.
 class _TipChips extends StatelessWidget {
   const _TipChips(this.tips);
   final List<(IconData, String)> tips;
@@ -826,7 +1103,8 @@ class _TipChips extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: ShapeDecoration(
-              shape: StadiumBorder(side: BorderSide(color: t.lane, width: 1.5)),
+              color: t.accentSoft,
+              shape: const StadiumBorder(),
             ),
             child: Stat(icon, text, color: t.ink, size: 13),
           ),
@@ -835,9 +1113,15 @@ class _TipChips extends StatelessWidget {
   }
 }
 
-/// Seven daily bars with a dashed target line; today solid.
+/// Seven daily capsules with a dashed target line; the days that met it are solid.
 class WeekBars extends StatelessWidget {
-  const WeekBars({super.key, required this.days, required this.values, required this.target, required this.max});
+  const WeekBars({
+    super.key,
+    required this.days,
+    required this.values,
+    required this.target,
+    required this.max,
+  });
   final List<String> days;
   final List<int> values;
   final int target, max;
@@ -845,47 +1129,67 @@ class WeekBars extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Daur.of(context);
-    const h = 72.0;
+    const h = 92.0;
     return SizedBox(
-      height: h + 22,
+      height: h + 24,
       child: Stack(
         children: [
           Positioned(
             left: 0,
             right: 0,
-            bottom: 22 + h * (target / max).clamp(0, 1),
-            child: CustomPaint(painter: _Dash(t.lane), size: const Size.fromHeight(1.5)),
+            bottom: 24 + h * (target / max).clamp(0, 1),
+            child: CustomPaint(
+              painter: _Dash(t.outline),
+              size: const Size.fromHeight(1.5),
+            ),
           ),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               for (final (i, d) in days.indexed)
                 Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 5),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        // the week grows in, day by day
-                        Play(
-                          delay: Duration(milliseconds: 150 + 60 * i),
-                          duration: const Duration(milliseconds: 700),
-                          curve: Curves.easeOutBack,
-                          builder: (context, v, _) => Container(
-                            height: (h * (values[i] / max) * v).clamp(3, h).toDouble(),
-                            decoration: BoxDecoration(
-                              color: i == days.length - 1 ? t.ink : t.faint,
-                              borderRadius: BorderRadius.circular(6),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      // the week grows in, day by day
+                      Play(
+                        delay: Duration(milliseconds: 150 + 60 * i),
+                        duration: const Duration(milliseconds: 700),
+                        curve: Curves.easeOutBack,
+                        builder: (context, v, _) => Container(
+                          height: (h * (values[i] / max) * v)
+                              .clamp(3, h)
+                              .toDouble(),
+                          margin: const EdgeInsets.symmetric(horizontal: 9),
+                          decoration: BoxDecoration(
+                            // solid once the target is met; today solid either way
+                            color: values[i] >= target || i == days.length - 1
+                                ? t.accent
+                                : values[i] > 0
+                                ? Color.lerp(t.accentSoft, t.accent, .3)
+                                : t.faint,
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        height: 24,
+                        child: Align(
+                          alignment: Alignment.bottomCenter,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              i == days.length - 1
+                                  ? 'Today'
+                                  : _dayLetters[DateTime.parse(d).weekday - 1],
+                              style: t.meta(
+                                i == days.length - 1 ? t.ink : null,
+                              ),
                             ),
                           ),
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          i == days.length - 1 ? 'Today' : _dayLetters[DateTime.parse(d).weekday - 1],
-                          style: t.meta(i == days.length - 1 ? t.ink : null),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
             ],

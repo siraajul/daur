@@ -1,19 +1,29 @@
-<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:transparent}svg{display:block}</style></head><body>
-<!-- full: tartan square (iOS / web / legacy Android). fg: transparent, art inside the adaptive-icon safe zone. mono: white art for themed icons. -->
-<svg id="full" width="1024" height="1024" viewBox="0 0 344 344">
- <rect width="344" height="344" fill="#AD3B26"/>
- <g fill="none" stroke="#FFF8F3" stroke-width="13"><rect x="40" y="86" width="264" height="172" rx="86"/><rect x="74" y="120" width="196" height="104" rx="52" stroke-opacity=".55"/></g>
- <line x1="214" y1="224" x2="214" y2="258" stroke="#FFF8F3" stroke-width="7"/>
- <circle cx="98" cy="113" r="27" fill="#FFD23F" stroke="#AD3B26" stroke-width="9"/>
-</svg>
-<svg id="fg" width="1024" height="1024" viewBox="-86 -86 516 516">
- <g fill="none" stroke="#FFF8F3" stroke-width="13"><rect x="40" y="86" width="264" height="172" rx="86"/><rect x="74" y="120" width="196" height="104" rx="52" stroke-opacity=".55"/></g>
- <line x1="214" y1="224" x2="214" y2="258" stroke="#FFF8F3" stroke-width="7"/>
- <circle cx="98" cy="113" r="27" fill="#FFD23F" stroke="#AD3B26" stroke-width="9"/>
-</svg>
-<svg id="mono" width="1024" height="1024" viewBox="-86 -86 516 516">
- <g fill="none" stroke="#fff" stroke-width="13"><rect x="40" y="86" width="264" height="172" rx="86"/><rect x="74" y="120" width="196" height="104" rx="52"/></g>
- <line x1="214" y1="224" x2="214" y2="258" stroke="#fff" stroke-width="7"/>
- <circle cx="98" cy="113" r="27" fill="#fff"/>
-</svg>
-</body></html>
+<!doctype html><html><head><meta charset="utf-8"><title>Daur: app icon</title><style>html,body{margin:0;background:transparent}svg{display:block}</style></head><body>
+<!-- The mark: a D that is also a lap. Up the stem, over the top and round the bowl; the runner is three quarters
+     of the way, the rest of the lap still faint. The same ring the app draws for a day.
+     Path and runner are shared with lib/splash.dart and res/drawable/splash_mark.xml: change them together.
+     design/render_icons.py renders one PNG per svg (id = file name). viewBox 344 = the full square;
+     -60 -60 464 464 = the art inside the adaptive-icon safe zone. -->
+<script>
+const D = 'M108 236V108a24 24 0 0 1 24-24h24a88 88 0 0 1 0 176h-24a24 24 0 0 1-24-24Z';
+const RUN = 'M108 236V108a24 24 0 0 1 24-24h24a88 88 0 0 1 62.2 150.2';
+const FULL = '0 0 344 344', SAFE = "-60 -60 464 464";
+const mark = (track, run, runner, gap) => `<g fill="none" stroke-width="38">
+  <path d="${D}" stroke="${track}"/><path d="${RUN}" stroke="${run}" stroke-linecap="round"/></g>
+  <circle cx="218.2" cy="234.2" r="${gap ? 38 : 0}" fill="${gap}"/><circle cx="218.2" cy="234.2" r="27" fill="${runner}"/>`;
+const svg = (id, box, bg, art) => `<svg id="${id}" width="1024" height="1024" viewBox="${box}">${bg ? `<rect width="344" height="344" fill="${bg}"/>` : ''}${art}</svg>`;
+// a gap you can see through, where there is no fixed background behind the art
+const cut = (id, track, run, runner) => `<defs><mask id="m-${id}" maskUnits="userSpaceOnUse" x="-86" y="-86" width="516" height="516"><rect x="-86" y="-86" width="516" height="516" fill="#fff"/><circle cx="218.2" cy="234.2" r="38" fill="#000"/></mask></defs>
+  <g mask="url(#m-${id})" fill="none" stroke-width="38"><path d="${D}" stroke="${track}"/><path d="${RUN}" stroke="${run}" stroke-linecap="round"/></g><circle cx="218.2" cy="234.2" r="27" fill="${runner}"/>`;
+const GREEN = '#1B7A4B';
+document.body.innerHTML = [
+  svg('app-icon', FULL, GREEN, mark('#3A8D64', '#FFFFFF', '#C4F2D8', GREEN)), // iOS, web, old Android
+  svg('app-icon-foreground', SAFE, '', cut('fg', '#3A8D64', '#FFFFFF', '#C4F2D8')), // adaptive, over ic_launcher_background
+  svg('app-icon-monochrome', SAFE, '', cut('mono', '#FFFFFF66', '#FFFFFF', '#FFFFFF')), // Android 13+ themed icons
+  svg('app-icon-dark', FULL, '', cut('dark', '#2A4F3C', '#5ED199', '#E4FBEE')), // iOS dark: the system draws the backing
+  svg('app-icon-tinted', FULL, '#000', mark('#555', '#FFFFFF', '#FFFFFF', '#000')), // iOS tinted: greyscale on black
+  svg('app-splash', SAFE, '', cut('sl', '#D3E6DA', GREEN, '#4DBE86')), // splash on the light page
+  svg('app-splash-dark', SAFE, '', cut('sd', '#1D3A2B', '#5ED199', '#E4FBEE')), // splash at night
+].join('');
+if (location.hash) for (const s of document.querySelectorAll('svg')) if ('#' + s.id !== location.hash) s.remove();
+</script></body></html>

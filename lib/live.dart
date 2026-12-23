@@ -1,5 +1,12 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart' show BuildContext, ScaffoldMessenger, SnackBar, SnackBarBehavior, Text;
+import 'package:material_ui/material_ui.dart'
+    show
+        BuildContext,
+        ScaffoldMessenger,
+        SnackBar,
+        SnackBarAction,
+        SnackBarBehavior,
+        Text;
 import 'package:flutter/painting.dart' show Color;
 import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -15,14 +22,17 @@ import 'widget_sync.dart' show WidgetSync;
 /// iOS → a Live Activity (Lock Screen + Dynamic Island), drawn by the DaurWidget extension.
 /// Clocks tick on their own from a start/end time, so nothing needs to run in the background.
 class Live {
-  static FlutterLocalNotificationsPlugin get _notes => Reminders.plugin; // one plugin, one set of handlers
+  static FlutterLocalNotificationsPlugin get _notes =>
+      Reminders.plugin; // one plugin, one set of handlers
   static final _activities = LiveActivities();
   static const _noteId = 4400;
   static const _activityId = 'daur-workout';
   static bool _ready = false, _iosActive = false;
 
-  static bool get _android => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-  static bool get _ios => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+  static bool get _android =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  static bool get _ios =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
   static Future<void> _init() async {
     if (_ready) return;
@@ -30,42 +40,75 @@ class Live {
     try {
       if (_android) {
         await Reminders.init();
-        // asked here, in context, the first time a workout goes live
-        await _notes
-            .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
-            ?.requestNotificationsPermission();
       } else if (_ios) {
         await Reminders.init();
-        await _activities.init(appGroupId: WidgetSync.appGroup, urlScheme: 'daur');
+        await _activities.init(
+          appGroupId: WidgetSync.appGroup,
+          urlScheme: 'daur',
+        );
       }
     } catch (e) {
       debugPrint('Live.init: $e');
     }
   }
 
-  static AndroidNotificationDetails _details({required int when, required bool countDown, bool ticking = true}) =>
-      AndroidNotificationDetails(
-        'workout',
-        'Workout',
-        channelDescription: 'Rest timer and treadmill while they run',
-        importance: Importance.low, // silent; it's a status, not an alert
-        priority: Priority.low,
-        ongoing: true,
-        autoCancel: false,
-        onlyAlertOnce: true,
-        showWhen: true,
-        when: when,
-        usesChronometer: ticking,
-        chronometerCountDown: countDown,
-        visibility: NotificationVisibility.public, // readable on the lock screen
-        category: AndroidNotificationCategory.workout,
-        color: const Color(0xFFAD3B26),
-        icon: 'ic_stat_daur',
-        largeIcon: const DrawableResourceAndroidBitmap('notif_workout'),
-      );
+  static AndroidFlutterLocalNotificationsPlugin? get _androidNotes => _notes
+      .resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin
+      >();
+
+  /// True when the lock-screen countdown can't show until notifications are allowed (Android 13+).
+  /// The gym offers to turn it on; it never asks in the middle of a set.
+  static Future<bool> blocked() async {
+    if (!_android) return false;
+    try {
+      await _init();
+      return await _androidNotes?.areNotificationsEnabled() == false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool> allow() async {
+    if (!_android) return true;
+    try {
+      await _init();
+      return await _androidNotes?.requestNotificationsPermission() ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static AndroidNotificationDetails _details({
+    required int when,
+    required bool countDown,
+    bool ticking = true,
+  }) => AndroidNotificationDetails(
+    'workout',
+    'Workout',
+    channelDescription: 'Rest timer and treadmill while they run',
+    importance: Importance.low, // silent; it's a status, not an alert
+    priority: Priority.low,
+    ongoing: true,
+    autoCancel: false,
+    onlyAlertOnce: true,
+    showWhen: true,
+    when: when,
+    usesChronometer: ticking,
+    chronometerCountDown: countDown,
+    visibility: NotificationVisibility.public, // readable on the lock screen
+    category: AndroidNotificationCategory.workout,
+    color: const Color(0xFF1B7A4B),
+    icon: 'ic_stat_daur',
+    largeIcon: const DrawableResourceAndroidBitmap('notif_workout'),
+  );
 
   /// Rest between sets: counts down to [end].
-  static Future<void> rest({required DateTime end, required String exercise, required String next}) async {
+  static Future<void> rest({
+    required DateTime end,
+    required String exercise,
+    required String next,
+  }) async {
     await _init();
     try {
       if (_android) {
@@ -74,7 +117,10 @@ class Live {
           title: 'Rest · $exercise',
           body: 'Next: $next',
           notificationDetails: NotificationDetails(
-            android: _details(when: end.millisecondsSinceEpoch, countDown: true),
+            android: _details(
+              when: end.millisecondsSinceEpoch,
+              countDown: true,
+            ),
           ),
         );
       } else if (_ios) {
@@ -83,7 +129,10 @@ class Live {
           'title': 'Rest · $exercise',
           'sub': 'Next: $next',
           'end': end.millisecondsSinceEpoch / 1000,
-          'total': end.difference(DateTime.now()).inSeconds.clamp(1, 3600), // lap glyph: share of rest used
+          'total': end
+              .difference(DateTime.now())
+              .inSeconds
+              .clamp(1, 3600), // lap glyph: share of rest used
         });
       }
     } catch (e) {
@@ -100,15 +149,22 @@ class Live {
     required int kcal,
   }) async {
     await _init();
-    final sub = '${km.toStringAsFixed(2)} km · ≈ $kcal kcal${paused ? ' · paused' : ''}';
+    final sub =
+        '${km.toStringAsFixed(2)} km · ≈ $kcal kcal${paused ? ' · paused' : ''}';
     try {
       if (_android) {
         await _notes.show(
           id: _noteId,
-          title: paused ? 'Treadmill · paused at ${_clock(elapsedSeconds)}' : 'Treadmill',
+          title: paused
+              ? 'Treadmill · paused at ${_clock(elapsedSeconds)}'
+              : 'Treadmill',
           body: sub,
           notificationDetails: NotificationDetails(
-            android: _details(when: startedAt.millisecondsSinceEpoch, countDown: false, ticking: !paused),
+            android: _details(
+              when: startedAt.millisecondsSinceEpoch,
+              countDown: false,
+              ticking: !paused,
+            ),
           ),
         );
       } else if (_ios) {
@@ -126,16 +182,43 @@ class Live {
     }
   }
 
-  /// The first time a workout goes live, say where it went (once).
-  static void announce(BuildContext context, String what) {
+  /// The first time a workout goes live, say where it went (once). With notifications off it isn't
+  /// there: offer to turn them on instead (once), then [show] it.
+  static Future<void> announce(
+    BuildContext context,
+    String what,
+    VoidCallback show,
+  ) async {
     final s = Reminders.bound;
     if (kIsWeb || s == null || s.seenHints.contains('live')) return;
+    if (await blocked()) {
+      if (!context.mounted || s.seenHints.contains('live-ask')) return;
+      s.dismissHint('live-ask');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text('$what can show on your lock screen'),
+          persist: false,
+          action: SnackBarAction(
+            label: 'Turn on',
+            onPressed: () async {
+              if (await allow() && context.mounted) show();
+            },
+          ),
+        ),
+      );
+      return;
+    }
+    if (!context.mounted) return;
     s.dismissHint('live');
     final where = defaultTargetPlatform == TargetPlatform.iOS
         ? 'Lock Screen and Dynamic Island'
         : 'lock screen and status bar';
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(behavior: SnackBarBehavior.floating, content: Text('$what is on your $where now. Pocket the phone.')),
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        content: Text('$what is on your $where now. Pocket the phone.'),
+      ),
     );
   }
 
@@ -156,16 +239,23 @@ class Live {
     if (_iosActive) {
       await _activities.updateActivity(_activityId, data);
     } else {
-      await _activities.createActivity(_activityId, data, removeWhenAppIsKilled: true);
+      await _activities.createActivity(
+        _activityId,
+        data,
+        removeWhenAppIsKilled: true,
+      );
       _iosActive = true;
     }
   }
 
   // ---- the running fast ----
 
-  static const _fastChannel = MethodChannel('daur/fast'); // android/…/FastLive.kt
+  static const _fastChannel = MethodChannel(
+    'daur/fast',
+  ); // android/…/FastLive.kt
   static const _fastActivityId = 'daur-fast';
-  static String? _fastKey; // what's shown now, so unrelated store changes don't redraw it
+  static String?
+  _fastKey; // what's shown now, so unrelated store changes don't redraw it
 
   /// Keep the fast's live notification (Android) or Live Activity (iOS) in step with the store.
   static void watchFast(Store s) {
@@ -176,7 +266,9 @@ class Live {
 
   static Future<void> syncFast(Store s) async {
     final from = s.fastFrom;
-    final key = from == null ? null : '${from.millisecondsSinceEpoch}/${s.fastGoal}';
+    final key = from == null
+        ? null
+        : '${from.millisecondsSinceEpoch}/${s.fastGoal}';
     if (key == _fastKey) return;
     _fastKey = key;
     try {
@@ -184,7 +276,7 @@ class Live {
         if (from == null) {
           await _fastChannel.invokeMethod('cancel');
         } else {
-          await _init(); // notification permission, asked in context
+          await allow(); // asked in context, when a fast starts
           await _fastChannel.invokeMethod('show', {
             'from': from.millisecondsSinceEpoch,
             'goal': s.fastGoal,
@@ -214,5 +306,6 @@ class Live {
     }
   }
 
-  static String _clock(int s) => '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+  static String _clock(int s) =>
+      '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
 }

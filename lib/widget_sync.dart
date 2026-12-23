@@ -103,11 +103,11 @@ class WidgetSync {
 
   /// The widgets you can add, for the "Add home-screen widget" picker.
   static const catalog = [
-    ('DaurLargeWidget', 'Today, large', 'The whole day: track and all four meals'),
-    ('DaurWidgetProvider', 'Today', 'Track, next meal, kcal'),
+    ('DaurLargeWidget', 'Today, large', 'Calories left and all four meals'),
+    ('DaurWidgetProvider', 'Today', 'Calories left and your next meal'),
     ('DaurMealWidget', 'Next meal', 'The next meal with a Log button'),
-    ('DaurWaterWidget', 'Water', 'Glasses with a + button'),
-    ('DaurWalkWidget', 'Walk', 'Steps on the home straight'),
+    ('DaurWaterWidget', 'Water', 'Litres so far with a + button'),
+    ('DaurWalkWidget', 'Walk', 'Steps against today\'s target'),
   ];
 
   static Future<void> push(Store s) async {
@@ -115,7 +115,7 @@ class WidgetSync {
       await HomeWidget.setAppGroupId(appGroup);
       final next = s.nextMeal;
       final walked = steps ?? s.manualSteps;
-      final target = stepTargetForDay(s.lap);
+      final target = s.stepTargetOn(s.today);
       final allDone = next == null;
       String legState(Meal m) => s.done.containsKey(m.id)
           ? 'done'
@@ -124,6 +124,7 @@ class WidgetSync {
           : m == next
           ? 'next'
           : 'todo';
+      final burn = s.isPassed('burn') ? 0 : s.burnAsk; // let go: no more asking
       final data = <String, Object>{
         // Today (medium + large)
         'lap_n': s.lap,
@@ -131,11 +132,13 @@ class WidgetSync {
         'date': niceDate(DateTime.now()),
         'next_name': allDone ? 'All meals logged' : next.name,
         'next_when': allDone ? 'Tomorrow · ${meals.first.window.split('–').first}' : next.window,
-        // over today's target, the kcal line says what's left to burn (yellow on the widget)
-        'kcal_text': s.burnLeft > 0
-            ? '${thousands(s.burnLeft)} kcal to burn · ${hoursMinutes(s.minutesFor(s.burnLeft, burnWays.first.$4))} walk'
+        // the ring's middle: what's left today or, over the target, what today asks to burn (clay)
+        'kcal_big': thousands(burn > 0 ? burn : math.max(0, s.kcalGoal - s.kcal)),
+        'kcal_label': burn > 0 ? 'kcal to burn' : 'kcal left',
+        'kcal_text': burn > 0
+            ? '${thousands(burn)} kcal to burn · ${hoursMinutes(s.minutesFor(burn, burnWays.first.$4))} walk'
             : '${thousands(s.kcal)} / ${thousands(s.kcalGoal)} kcal',
-        'burn_over': s.burnLeft > 0 ? 1 : 0,
+        'burn_over': burn > 0 ? 1 : 0,
         'kcal_pct': math.min(100, s.kcal * 100 ~/ s.kcalGoal),
         'finish': s.lap >= laps && allDone ? 1 : 0,
         for (final (i, m) in meals.indexed) ...{
@@ -147,12 +150,14 @@ class WidgetSync {
           },
           'leg${i + 1}_state': legState(m),
         },
+        // Dau: pleased once the meals are in and nothing is left to burn, until then he waits. The
+        // widgets put him to sleep at night themselves.
+        'dau': allDone && burn == 0 ? 'cheer' : 'waiting',
         // Water
         'streak': s.streak,
         'water_glasses': s.water,
         'water_goal': s.waterGoal,
-        'water_slots': (s.water * 14 ~/ s.waterGoal).clamp(0, 14), // the widget draws 14 glasses
-        'water_goal_text': 'of ${litres(s.waterGoal)} L',
+                'water_goal_text': 'of ${litres(s.waterGoal)} L',
         // Next meal
         'meal_num': allDone ? 400 : (meals.indexOf(next) + 1) * 100,
         'meal_title': allDone ? 'All meals logged' : next.name,
@@ -168,7 +173,7 @@ class WidgetSync {
           'walk_steps': walked,
           'walk_target': target,
           'walk_sub': walked >= target
-              ? '${thousands(target)} done · bonus now'
+              ? 'Target done'
               : '${thousands(target - walked)} to go',
         },
       };

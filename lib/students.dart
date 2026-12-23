@@ -1,6 +1,7 @@
 import 'dart:async';
+import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'activity_anim.dart';
 import 'dau.dart';
@@ -9,7 +10,8 @@ import 'coaching.dart';
 import 'store.dart';
 import 'targets.dart' show groundChip;
 import 'theme.dart';
-import 'today.dart' show MenuButton, thousands;
+import 'today.dart' show Cta, thousands;
+import 'ui.dart';
 import 'visuals.dart';
 
 /// Why a student needs the trainer now, most urgent first, in plain words. Empty = on track.
@@ -20,15 +22,24 @@ List<String> studentFlags(Map<String, dynamic> d, DateTime? at, DateTime now) {
   final lap = n('lap'), goal = n('goal');
   final idle = at == null
       ? 99
-      : DateTime(now.year, now.month, now.day).difference(DateTime(at.year, at.month, at.day)).inDays;
-  if (idle >= 2) out.add(idle >= 99 ? 'Never opened Daur' : 'Not opened in $idle days');
+      : DateTime(
+          now.year,
+          now.month,
+          now.day,
+        ).difference(DateTime(at.year, at.month, at.day)).inDays;
+  if (idle >= 2)
+    out.add(idle >= 99 ? 'Never opened Daur' : 'Not opened in $idle days');
   final sessions = (d['sessions'] as List? ?? const []).cast<List>();
   if (lap >= 4) {
     if (sessions.isEmpty) {
       out.add('No gym yet');
     } else {
       final last = DateTime.parse(sessions.first[0] as String);
-      final days = DateTime(now.year, now.month, now.day).difference(last).inDays;
+      final days = DateTime(
+        now.year,
+        now.month,
+        now.day,
+      ).difference(last).inDays;
       if (days >= 4) out.add('No gym in $days days');
     }
   }
@@ -36,24 +47,39 @@ List<String> studentFlags(Map<String, dynamic> d, DateTime? at, DateTime now) {
   if (kg != null) {
     if (goal == 0 && kg >= 0) out.add('Weight not moving this week');
     if (goal == 2 && kg <= 0) out.add('Not gaining this week');
-    if (goal == 1 && kg.abs() > .5) out.add(kg > 0 ? 'Weight creeping up' : 'Losing when keeping');
+    if (goal == 1 && kg.abs() > .5)
+      out.add(kg > 0 ? 'Weight creeping up' : 'Losing when keeping');
   }
-  if (lap >= 7 && d['fullDays'] != null && n('fullDays') < 4) out.add('Logged ${n('fullDays')} of 7 days');
+  if (lap >= 7 && d['fullDays'] != null && n('fullDays') < 4)
+    out.add('Logged ${n('fullDays')} of 7 days');
   if (d['day'] == dayKey(now)) {
-    if (n('burnLeft') > 0) out.add('${thousands(n('burnLeft'))} kcal over today');
-    if (goal == 2 && n('eatLeft') > 0 && now.hour >= 20) out.add('${thousands(n('eatLeft'))} kcal short today');
+    if (n('burnLeft') > 0)
+      out.add('${thousands(n('burnLeft'))} kcal over today');
+    if (goal == 2 && n('eatLeft') > 0 && now.hour >= 20)
+      out.add('${thousands(n('eatLeft'))} kcal short today');
   }
   return out;
 }
 
-typedef Progress = ({String name, String? photo, Map<String, dynamic> data, DateTime? at});
+typedef Progress = ({
+  String name,
+  String? photo,
+  Map<String, dynamic> data,
+  DateTime? at,
+});
 
 /// A trainer's students as a dashboard: who needs them first (with why), filters by goal, each
-/// row this week's gym, weight pace and when they were last in. Tap a student for their week.
+/// card this week's gym, weight pace and days logged; those on track in a short list under them. Tap a
+/// student for their week.
 class StudentsScreen extends StatefulWidget {
-  const StudentsScreen({super.key, required this.store, this.standalone = false});
+  const StudentsScreen({
+    super.key,
+    required this.store,
+    this.standalone = false,
+  });
   final Store store;
-  final bool standalone; // the whole app (a trainer with no plan of their own), not a tab
+  final bool
+  standalone; // the whole app (a trainer with no plan of their own), not a tab
   @override
   State<StudentsScreen> createState() => _StudentsScreenState();
 }
@@ -71,9 +97,12 @@ class _StudentsScreenState extends State<StudentsScreen> {
       _data.remove(o);
     }
     for (final o in owners.where((o) => !_subs.containsKey(o))) {
-      _subs[o] = Cloud.instance.progress(o).listen((p) {
-        if (mounted) setState(() => _data[o] = p);
-      });
+      _subs[o] = Cloud.instance.progress(o).listen(
+        (p) {
+          if (mounted) setState(() => _data[o] = p);
+        },
+        onError: (_) {}, // no longer allowed: they stay "waiting"
+      );
     }
   }
 
@@ -102,34 +131,44 @@ class _StudentsScreenState extends State<StudentsScreen> {
               p: _data[h['owner']],
               flags: _data[h['owner']] == null
                   ? <String>[]
-                  : studentFlags(_data[h['owner']]!.data, _data[h['owner']]!.at, now),
+                  : studentFlags(
+                      _data[h['owner']]!.data,
+                      _data[h['owner']]!.at,
+                      now,
+                    ),
             ),
         ];
         final need = rows.where((r) => r.flags.isNotEmpty).length;
         // the Sunday digest reads this count (reminders.dart)
-        WidgetsBinding.instance.addPostFrameCallback((_) => s.noteStudents(need, rows.length));
-        bool keep(({Map<String, String> h, Progress? p, List<String> flags}) r) => switch (_filter) {
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => s.noteStudents(need, rows.length),
+        );
+        bool keep(
+          ({Map<String, String> h, Progress? p, List<String> flags}) r,
+        ) => switch (_filter) {
           'need' => r.flags.isNotEmpty,
-          'lose' ||
-          'keep' ||
-          'gain' => ((r.p?.data['goal'] as num?)?.toInt() ?? 0) == ['lose', 'keep', 'gain'].indexOf(_filter),
+          'lose' || 'keep' || 'gain' =>
+            ((r.p?.data['goal'] as num?)?.toInt() ?? 0) ==
+                ['lose', 'keep', 'gain'].indexOf(_filter),
           _ => true,
         };
         final shown = rows.where(keep).toList()
           ..sort((a, b) {
             final f = b.flags.length.compareTo(a.flags.length);
-            return f != 0 ? f : (a.h['name'] ?? '').compareTo(b.h['name'] ?? '');
+            return f != 0
+                ? f
+                : (a.h['name'] ?? '').compareTo(b.h['name'] ?? '');
           });
         final needing = shown.where((r) => r.flags.isNotEmpty).toList(),
             fine = shown.where((r) => r.flags.isEmpty).toList();
         return Scaffold(
           body: SafeArea(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
                 Row(
                   children: [
-                    if (!widget.standalone) const MenuButton(),
+                    if (!widget.standalone) const BackArrow(),
                     Expanded(child: Text('Students', style: t.title())),
                   ],
                 ),
@@ -142,66 +181,115 @@ class _StudentsScreenState extends State<StudentsScreen> {
                   style: t.sec(),
                 ),
                 const SizedBox(height: 14),
-                if (!c.signedIn) ...[
-                  const Tip(Icons.vpn_key_outlined, 'Sign in, then enter the code each student sends you'),
-                  const SizedBox(height: 16),
-                  GoogleButton(busy: c.busy, onPressed: () => c.signInWithGoogle()),
-                ] else ...[
+                if (!c.signedIn)
+                  Intro(
+                    icon: Icons.sports_outlined,
+                    title: 'All your students on one page',
+                    sub: 'Sign in, then enter the code each student sends you',
+                    points: const [
+                      (
+                        Icons.priority_high_rounded,
+                        'Who needs you comes first, with why',
+                      ),
+                      (
+                        Icons.edit_outlined,
+                        'Write their workout and diet chart',
+                      ),
+                      (Icons.forum_outlined, 'Notes and one-tap feedback'),
+                    ],
+                    actions: [
+                      GoogleButton(
+                        busy: c.busy,
+                        onPressed: () => c.signInWithGoogle(),
+                      ),
+                    ],
+                  )
+                else ...[
                   if (rows.isNotEmpty)
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final (k, label) in const [
-                          ('all', 'All'),
-                          ('need', 'Needs me'),
-                          ('lose', 'Losing'),
-                          ('keep', 'Keeping'),
-                          ('gain', 'Gaining'),
-                        ])
-                          groundChip(context, label, _filter == k, () => setState(() => _filter = k)),
-                      ],
+                    // one line that scrolls sideways, so the students start higher up
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      clipBehavior: Clip.none,
+                      child: Row(
+                        children: [
+                          for (final (k, label) in const [
+                            ('all', 'All'),
+                            ('need', 'Needs me'),
+                            ('lose', 'Losing'),
+                            ('keep', 'Keeping'),
+                            ('gain', 'Gaining'),
+                          ])
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: groundChip(
+                                context,
+                                label,
+                                _filter == k,
+                                () => setState(() => _filter = k),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                  const SizedBox(height: 8),
-                  for (final (i, r) in needing.indexed)
+                  if (needing.isNotEmpty) ...[
+                    SectionHead('Needs you', side: '${needing.length}'),
+                    for (final (i, r) in needing.indexed)
+                      SlideIn(
+                        key: ValueKey(r.h['owner']),
+                        i: i,
+                        after: Duration.zero,
+                        child: _StudentCard(
+                          h: r.h,
+                          p: r.p,
+                          flags: r.flags,
+                          store: s,
+                        ),
+                      ),
+                  ],
+                  if (fine.isNotEmpty) ...[
+                    SectionHead('On track', side: '${fine.length}'),
                     SlideIn(
-                      i: i,
-                      child: _StudentRow(h: r.h, p: r.p, flags: r.flags, store: s),
+                      i: needing.length,
+                      after: Duration.zero,
+                      child: RowGroup(
+                        indent: 72,
+                        children: [
+                          for (final r in fine)
+                            _StudentRow(h: r.h, p: r.p, store: s),
+                        ],
+                      ),
                     ),
-                  if (needing.isNotEmpty && fine.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 18, bottom: 4),
-                      child: Text('On track', style: t.meta()),
-                    ),
-                  for (final (i, r) in fine.indexed)
-                    SlideIn(
-                      i: needing.length + i,
-                      child: _StudentRow(h: r.h, p: r.p, flags: r.flags, store: s),
-                    ),
+                  ],
                   if (shown.isEmpty && rows.isNotEmpty)
                     Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      child: Text('No one here', style: t.sec()),
+                      padding: const EdgeInsets.symmetric(vertical: 28),
+                      child: Text(
+                        'No one here',
+                        style: t.sec(),
+                        textAlign: TextAlign.center,
+                      ),
                     ),
-                  const SizedBox(height: 20),
-                  Text('Add a student', style: t.meta()),
+                  if (rows.isEmpty)
+                    const Panel(
+                      child: Column(
+                        children: [
+                          Dau(mood: DauMood.waiting, size: 130),
+                          Tip(
+                            Icons.forum_outlined,
+                            'They make the code in their Daur: Together → Coaches → Trainer',
+                          ),
+                        ],
+                      ),
+                    ),
+                  const SectionHead('Add a student'),
                   JoinByCode(store: s),
-                  if (rows.isEmpty) ...[
-                    const SizedBox(height: 12),
-                    const Center(child: Dau(mood: DauMood.waiting, size: 130)),
-                    const Tip(Icons.forum_outlined, 'They make the code in their Daur: Menu → Coaches → Trainer'),
-                  ],
                 ],
                 if (widget.standalone) ...[
-                  const SizedBox(height: 32),
-                  OutlinedButton(
-                    onPressed: () => s.setHelperOnly(false),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(52),
-                      side: BorderSide(color: t.lane),
-                      shape: const StadiumBorder(),
-                    ),
-                    child: Text('Start my own plan too', style: t.body()),
+                  const SizedBox(height: 28),
+                  Cta(
+                    label: 'Start my own plan too',
+                    muted: true,
+                    onTap: () => s.setHelperOnly(false),
                   ),
                 ],
               ],
@@ -213,8 +301,39 @@ class _StudentsScreenState extends State<StudentsScreen> {
   }
 }
 
-class _StudentRow extends StatelessWidget {
-  const _StudentRow({required this.h, required this.p, required this.flags, required this.store});
+void _open(BuildContext context, Map<String, String> h, Store store) =>
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => HelperView(
+          owner: h['owner']!,
+          name: h['name']!,
+          role: h['role'] ?? 'trainer',
+          store: store,
+        ),
+      ),
+    );
+
+/// How much of today's calories they've eaten, for the ring; 0 when they haven't opened Daur today.
+double _today(Map<String, dynamic> d) => d['day'] == dayKey(DateTime.now())
+    ? ((d['kcal'] as num?) ?? 0) / math.max(1, (d['kcalGoal'] as num?) ?? 1)
+    : 0;
+
+String? _pace(Map<String, dynamic> d) {
+  final kg = (d['kgWeek'] as num?)?.toDouble();
+  return kg == null
+      ? null
+      : '${kg <= 0 ? '−' : '+'}${kg.abs().toStringAsFixed(1)} kg';
+}
+
+/// A student who needs the trainer: every reason in words, then the week in three figures.
+class _StudentCard extends StatelessWidget {
+  const _StudentCard({
+    required this.h,
+    required this.p,
+    required this.flags,
+    required this.store,
+  });
   final Map<String, String> h;
   final Progress? p;
   final List<String> flags;
@@ -224,75 +343,114 @@ class _StudentRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Daur.of(context);
     final d = p?.data ?? const <String, dynamic>{};
-    final kg = (d['kgWeek'] as num?)?.toDouble();
-    final line = p == null
-        ? 'Waiting for their first update'
-        : [
-            goalWords[(d['goal'] as num?)?.toInt() ?? 0],
-            'gym ${(d['gymThisWeek'] as num?)?.toInt() ?? 0}/wk',
-            if (kg != null) '${kg <= 0 ? '−' : '+'}${kg.abs().toStringAsFixed(1)} kg/wk',
-            ago(p!.at),
-          ].join(' · ');
-    return InkWell(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => HelperView(owner: h['owner']!, name: h['name']!, role: h['role'] ?? 'trainer', store: store),
-        ),
-      ),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: t.rule, width: .5)),
-        ),
-        child: Row(
+    final pace = _pace(d);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Panel(
+        onTap: () => _open(context, h, store),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Stack(
-              clipBehavior: Clip.none,
+            Row(
               children: [
-                CircleAvatar(
-                  radius: 22,
-                  backgroundColor: t.infield,
-                  foregroundImage: p?.photo == null ? null : NetworkImage(p!.photo!),
-                  child: Text((h['name'] ?? '?').isEmpty ? '?' : h['name']![0], style: t.body()),
+                PersonFace(
+                  h['name'] ?? '',
+                  photo: p?.photo,
+                  size: 56,
+                  ring: _today(d),
                 ),
-                if (flags.isNotEmpty)
-                  Positioned(
-                    right: -2,
-                    top: -2,
-                    child: Container(
-                      width: 14,
-                      height: 14,
-                      decoration: BoxDecoration(
-                        color: t.accent,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: t.ground, width: 2),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        h['name'] ?? '',
+                        style: t.head(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                    ),
+                      const SizedBox(height: 3),
+                      Text(
+                        [
+                          goalWords[(d['goal'] as num?)?.toInt() ?? 0],
+                          ago(p?.at),
+                        ].where((x) => x.isNotEmpty).join(' · '),
+                        style: t.meta(),
+                      ),
+                    ],
                   ),
+                ),
+                Icon(Icons.chevron_right_rounded, color: t.ink2),
               ],
             ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(h['name'] ?? '', style: t.body(), maxLines: 1, overflow: TextOverflow.ellipsis),
-                  Text(line, style: t.meta(), maxLines: 1, overflow: TextOverflow.ellipsis),
-                  if (flags.isNotEmpty)
-                    Text(
-                      flags.length == 1 ? flags.first : '${flags.first} · +${flags.length - 1} more',
-                      style: t.meta(t.accent),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                ],
-              ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final f in flags)
+                  ReasonTag(f, over: f.endsWith('over today')),
+              ],
             ),
-            Icon(Icons.chevron_right_rounded, color: t.ink2),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: Figure(
+                    '${(d['gymThisWeek'] as num?)?.toInt() ?? 0}',
+                    'gym / week',
+                    size: 18,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(child: Figure(pace ?? '–', 'this week', size: 18)),
+                if (d['fullDays'] != null) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Figure(
+                      '${(d['fullDays'] as num).toInt()} of 7',
+                      'days logged',
+                      size: 18,
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// A student on track (or not heard from yet): one line of the list.
+class _StudentRow extends StatelessWidget {
+  const _StudentRow({required this.h, required this.p, required this.store});
+  final Map<String, String> h;
+  final Progress? p;
+  final Store store;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = p?.data ?? const <String, dynamic>{};
+    final pace = _pace(d);
+    return RowLine(
+      leading: PersonFace(
+        h['name'] ?? '',
+        photo: p?.photo,
+        ring: p == null ? null : _today(d),
+      ),
+      title: h['name'] ?? '',
+      sub: p == null
+          ? 'Waiting for their first update'
+          : [
+              goalWords[(d['goal'] as num?)?.toInt() ?? 0],
+              'gym ${(d['gymThisWeek'] as num?)?.toInt() ?? 0}/wk',
+              if (pace != null) '$pace/wk',
+              ago(p!.at),
+            ].where((x) => x.isNotEmpty).join(' · '),
+      onTap: () => _open(context, h, store),
     );
   }
 }

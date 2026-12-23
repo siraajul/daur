@@ -13,7 +13,7 @@ Four meals a day, push / pull / legs at the gym, and a running track that fills 
 ![Dart](https://img.shields.io/badge/Dart-3.13-0175C2?logo=dart&logoColor=white)
 ![Firebase](https://img.shields.io/badge/Firebase-Auth%20·%20Firestore%20·%20AI%20Logic-FFCA28?logo=firebase&logoColor=black)
 ![Platforms](https://img.shields.io/badge/Android%20·%20iOS%20·%20Web-supported-AD3B26)
-![Tests](https://img.shields.io/badge/tests-44%20passing-2E7D32)
+![Tests](https://img.shields.io/badge/tests-146%20passing-2E7D32)
 
 </div>
 
@@ -21,7 +21,7 @@ Four meals a day, push / pull / legs at the gym, and a running track that fills 
 
 ## What it does
 
-Daur turns a 12-week plan (to lose, keep or gain weight) into **84 days of a simple daily loop**: log four meals, drink your water, walk your steps, train on your split. Every logged meal moves a runner one leg around a 400 m track. Four meals close the day. Closed days build a streak, and the weekly average weight is what counts, not the noise of one morning.
+Daur turns a 12-week plan (to lose, keep or gain weight) into **84 days of a simple daily loop**: log four meals, drink your water, walk your steps, train on your split. Today shows one step at a time, and Dau the bird remembers what you did. One logged meal keeps the streak, four close the day, and the weekly average weight is what counts, not the noise of one morning.
 
 It's also built for the people around you: **a trainer** who writes your diet chart and workout and follows your progress, and **a family member** (often the one who cooks) who sees what to cook today, in Bangla.
 
@@ -29,96 +29,93 @@ It's built around how people in Bangladesh actually eat and type: bhat, dal, mur
 
 ## The app, start to finish
 
-In the order you meet it. Screenshots use sample data: day 38 of the plan.
+In the order you meet it. The pictures are drawn from the app's own code with sample data (day 38 of the plan): `flutter test tool/screens.dart` draws them again.
 
 ### 1 · First run
 
-Make an account, say how you'll use Daur, then set up your plan: day 1, starting weight, and your goal (lose, keep or gain), which sets every target.
+Make an account, say how you'll use Daur, then set up your plan: day 1, starting weight, your goal (lose, keep or gain), the days you train, and a first goal of 7 days in a row.
 
 <table>
 <tr>
-<td align="center"><img src="design/screen-01-splash.png" width="200"><br><sub><b>Splash</b><br>the runner sprints, then the track opens</sub></td>
-<td align="center"><img src="design/screen-02-account.png" width="200"><br><sub><b>Make your account</b><br>Google, or this phone only</sub></td>
-<td align="center"><img src="design/screen-03-role.png" width="200"><br><sub><b>How will you use Daur?</b><br>just me · trainer · family</sub></td>
+<td align="center"><img src="design/screen-01-welcome.png" width="200"><br><sub><b>Welcome</b><br>the day as steps · Google, or this phone only</sub></td>
+<td align="center"><img src="design/screen-02-role.png" width="200"><br><sub><b>How will you use Daur?</b><br>just me · trainer · family</sub></td>
+<td align="center"><img src="design/screen-03-start.png" width="200"><br><sub><b>Where you start</b><br>day 1 and starting weight</sub></td>
 </tr>
 <tr>
-<td align="center"><img src="design/screen-04-onboarding-lap.png" width="200"><br><sub><b>The idea</b><br>4 meals a day, 84 days</sub></td>
-<td align="center"><img src="design/screen-05-onboarding-start.png" width="200"><br><sub><b>Where you start</b><br>day 1 and starting weight</sub></td>
-<td align="center"><img src="design/screen-06-onboarding-goal.png" width="200"><br><sub><b>About you</b><br>lose · keep · gain, targets worked out live</sub></td>
-</tr>
-<tr>
-<td align="center"><img src="design/screen-07-onboarding-steps.png" width="200"><br><sub><b>Steps and backup</b><br>Health Connect / Apple Health</sub></td>
-<td></td>
-<td></td>
+<td align="center"><img src="design/screen-04-about.png" width="200"><br><sub><b>About you</b><br>lose · keep · gain, targets worked out live</sub></td>
+<td align="center"><img src="design/screen-05-training-days.png" width="200"><br><sub><b>When you train</b><br>the gym joins the day on those days</sub></td>
+<td align="center"><img src="design/screen-06-first-goal.png" width="200"><br><sub><b>A first goal</b><br>7 days in a row, one logged meal each</sub></td>
 </tr>
 </table>
 
 ### 2 · Every day
 
-Log four meals, and Daur keeps the rest in view: what's left to eat or burn, water, steps, sleep.
+One step at a time: what to do now is the green card, and everything else keeps to white.
 
 <table>
 <tr>
-<td align="center"><img src="design/screen-08-today.png" width="200"><br><sub><b>Today</b><br>the track, meals, water · walk · sleep</sub></td>
-<td align="center"><img src="design/screen-09-meal.png" width="200"><br><sub><b>Log a meal</b><br>planned option and portion</sub></td>
+<td align="center"><img src="design/screen-07-hello.png" width="200"><br><sub><b>Hello</b><br>what is left today, and what is next</sub></td>
+<td align="center"><img src="design/screen-08-today.png" width="200"><br><sub><b>Today</b><br>the next step, food, water, the day so far</sub></td>
+<td align="center"><img src="design/screen-09-meal.png" width="200"><br><sub><b>Log a meal</b><br>the plan’s options, and the day after it</sub></td>
+</tr>
+<tr>
 <td align="center"><img src="design/screen-10-search.png" width="200"><br><sub><b>Something else</b><br>"vat" finds every bhaat plate</sub></td>
-</tr>
-<tr>
 <td align="center"><img src="design/screen-11-burn.png" width="200"><br><sub><b>Burn</b><br>over target: minutes to burn it off</sub></td>
-<td align="center"><img src="design/screen-12-walk.png" width="200"><br><sub><b>Walk</b><br>ring, week, the build-up to 10k</sub></td>
-<td align="center"><img src="design/screen-13-water.png" width="200"><br><sub><b>Water</b><br>glasses, pace, days on goal</sub></td>
+<td align="center"><img src="design/screen-12-water.png" width="200"><br><sub><b>Water</b><br>glasses, pace, days on goal</sub></td>
 </tr>
 <tr>
+<td align="center"><img src="design/screen-13-walk.png" width="200"><br><sub><b>Walk</b><br>ring, week, the build-up to 10k</sub></td>
 <td align="center"><img src="design/screen-14-sleep.png" width="200"><br><sub><b>Sleep</b><br>last night and the week</sub></td>
-<td align="center"><img src="design/screen-22-day-done.png" width="200"><br><sub><b>Day done</b><br>4 of 4: Dau cheers</sub></td>
-<td></td>
-</tr>
-</table>
-
-### 3 · Training and progress
-
-<table>
-<tr>
-<td align="center"><img src="design/screen-15-gym.png" width="200"><br><sub><b>Gym</b><br>push / pull / legs, one tap per set</sub></td>
-<td align="center"><img src="design/screen-16-progress.png" width="200"><br><sub><b>Progress</b><br>weight trend and pace for your goal</sub></td>
-<td align="center"><img src="design/screen-17-strength.png" width="200"><br><sub><b>Strength</b><br>rings per body area, every lift</sub></td>
+<td align="center"><img src="design/screen-15-day-done.png" width="200"><br><sub><b>Day done</b><br>Dau sings, with the day around him</sub></td>
 </tr>
 <tr>
-<td align="center"><img src="design/screen-18-streak.png" width="200"><br><sub><b>Streak</b><br>calendar, freezes, medals</sub></td>
-<td align="center"><img src="design/screen-19-fasting.png" width="200"><br><sub><b>Fasting</b><br>pick a plan</sub></td>
-<td align="center"><img src="design/screen-20-fasting-live.png" width="200"><br><sub><b>A fast, live</b><br>a ring through the stages</sub></td>
-</tr>
-<tr>
-<td align="center"><img src="design/screen-21-spending.png" width="200"><br><sub><b>Spending</b><br>what the diet and gym cost, in ৳</sub></td>
+<td align="center"><img src="design/screen-16-day-end.png" width="200"><br><sub><b>The day’s last page</b><br>the streak, and what tomorrow brings</sub></td>
 <td></td>
 <td></td>
 </tr>
 </table>
 
-### 4 · Outside the app
+### 3 · Dau's collection
+
+Every fish and fruit gets drawn the first time you eat it. Once is enough, amounts never count, and keep-rare food never does.
 
 <table>
 <tr>
-<td align="center"><img src="design/screen-23-widgets.png" width="200"><br><sub><b>Widgets</b><br>the same design on Android and iPhone</sub></td>
-<td align="center"><img src="design/screen-24-notifications.png" width="200"><br><sub><b>Notifications</b><br>the fast live, the Sunday recap, what's still open</sub></td>
-<td></td>
+<td align="center"><img src="design/screen-17-collection.png" width="200"><br><sub><b>The collection</b><br>12 fish and 13 fruits, with their seasons</sub></td>
+<td align="center"><img src="design/screen-18-which-fish.png" width="200"><br><sub><b>Which fish was it?</b><br>when the plan only said "fish"</sub></td>
+<td align="center"><img src="design/screen-19-new-find.png" width="200"><br><sub><b>A new one</b><br>right after it’s logged</sub></td>
 </tr>
 </table>
 
-### 5 · The people who help
-
-Invite a trainer and a family member with a code each. The trainer follows every student from one dashboard and writes the diet chart and the workout; the family member who cooks sees what to cook today, in Bangla.
+### 4 · Training and progress
 
 <table>
 <tr>
-<td align="center"><img src="design/screen-25-students.png" width="200"><br><sub><b>Students</b><br>a trainer's dashboard: who needs you, and why</sub></td>
-<td align="center"><img src="design/screen-26-student.png" width="200"><br><sub><b>A student</b><br>their day, week, gym, strength, feedback</sub></td>
-<td align="center"><img src="design/screen-27-diet-chart.png" width="200"><br><sub><b>Diet chart</b><br>the trainer writes it, with amounts</sub></td>
+<td align="center"><img src="design/screen-20-plan.png" width="200"><br><sub><b>Plan</b><br>the 12 weeks and what changes when</sub></td>
+<td align="center"><img src="design/screen-21-session.png" width="200"><br><sub><b>A gym session</b><br>one set at a time, last time beside it</sub></td>
+<td align="center"><img src="design/screen-22-you.png" width="200"><br><sub><b>You</b><br>weight trend and pace for your goal</sub></td>
 </tr>
 <tr>
-<td align="center"><img src="design/screen-28-ma-page.png" width="200"><br><sub><b>Ma's page</b><br>what to cook today, in Bangla</sub></td>
-<td></td>
-<td></td>
+<td align="center"><img src="design/screen-23-streak.png" width="200"><br><sub><b>Streak</b><br>calendar, freezes, medals</sub></td>
+<td align="center"><img src="design/screen-24-fasting.png" width="200"><br><sub><b>Fasting</b><br>a fast, live, through its stages</sub></td>
+<td align="center"><img src="design/screen-25-spending.png" width="200"><br><sub><b>Spending</b><br>what the diet and gym cost, in ৳</sub></td>
+</tr>
+</table>
+
+### 5 · The people with you
+
+Your partner, friends and family on one page. Invite a trainer and a family member with a code each: the trainer follows every student from one dashboard and writes the diet chart and the workout; the family member who cooks sees what to cook today, in Bangla.
+
+<table>
+<tr>
+<td align="center"><img src="design/screen-26-together.png" width="200"><br><sub><b>Together</b><br>partner, friends’ race, who closed the day at home</sub></td>
+<td align="center"><img src="design/screen-27-students.png" width="200"><br><sub><b>Students</b><br>a trainer’s dashboard: who needs you, and why</sub></td>
+<td align="center"><img src="design/screen-28-student.png" width="200"><br><sub><b>A student</b><br>their day, week, gym, strength, feedback</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="design/screen-29-diet-chart.png" width="200"><br><sub><b>Diet chart</b><br>the trainer writes it, with amounts</sub></td>
+<td align="center"><img src="design/screen-30-ma-page.png" width="200"><br><sub><b>Ma’s page</b><br>what to cook today, in Bangla</sub></td>
+<td align="center"><img src="design/screen-31-widgets.png" width="200"><br><sub><b>Widgets</b><br>the same design on Android and iPhone</sub></td>
 </tr>
 </table>
 
@@ -131,22 +128,23 @@ Invite a trainer and a family member with a code each. The trainer follows every
 | **AI estimates** | Type *"2 parathas, dim bhaji and milk tea"* and get each item with kcal, protein and category, grounded in the Dhaka food list · saved estimates reused with no AI · free-tier counter shows uses left today |
 | **Search** | English, every Banglish spelling and Bangla script (448 researched word groups) · typos forgiven · "fish" finds rui and ilish, but "rui" doesn't find ilish |
 | **Gym** | Push / pull / legs rotation · tap a set circle to log it · rest timer on the lock screen · automatic step-ups when every rep is hit, a 10% deload after two short sessions · stop early when strength runs out |
-| **Burn** | Eaten against what your body and exercise burned · what's left to burn to stay on plan, as minutes of walking, treadmill, cycling, stairs, badminton or swimming at your weight · gaining instead gets **Fuel**: kcal still to eat, with easy foods · shown on Today, the 21:15 reminder and the widget |
+| **Burn** | Over the target (by 100 kcal or more), Today adds a step: burn it off, at most 300 kcal a day, with a pick of ways and the minutes each takes · cycling, stairs, badminton and swimming are logged by hand and count · or let it go · Eaten against what your body and exercise burned · what's left to burn to stay on plan, as minutes of walking, treadmill, cycling, stairs, badminton or swimming at your weight · gaining instead gets **Fuel**: kcal still to eat, with easy foods · shown on Today, the 21:15 reminder and the widget |
 | **Walk · Water · Sleep** | Each a page with a ring to the day's goal, tiles, the week, and (Walk) steps hour by hour from Health Connect |
 | **Progress** | Weight chart with the 7-day average and month targets · pace gauge for your goal · stall detection · this week's calories, protein, gym, sleep · overall strength rings · every lift start → now |
-| **Habits** | Streak with freezes · "streak ends at midnight" reminder · perfect days (meals + water + steps) · medals · Sunday recap · family board |
+| **Habits** | Streak with freezes (one logged meal keeps it) · a first goal of 7 days · perfect days (meals + water + steps) · medals, with the closest one first · a last page each evening, with who else closed the day · Sunday recap · family board |
+| **Dau's collection** | 12 fish and 13 fruits, each drawn the first time you eat it · found from the plan, the search or an AI estimate · asks which fish when the plan only says "fish" · undo takes a find back · once counts, amounts never do, keep-rare food never does |
 | **Body** | Personal targets from sex, age, height (feet and inches) and activity · water goal · steps 7k → 10k · sleep from Health Connect |
 | **Fasting** | 14:10, 16:8, 18:6 with a movable window · meals outside it become "Fasting" and the rest grow so the day stays the same size · start / end real fasts with a live ring through the stages (digesting → burning fat → deep fast) · a Live Update on Android 16 and a Live Activity on iPhone · window reminders |
 | **Ramadan** | Sehri and iftar times worked out from the sun for any of Bangladesh's 64 districts or 18 cities abroad (Dhaka matches the Islamic Foundation's table; the first place is guessed from the phone's time zone) · the day's meals become Sehri, Iftar, a snack after Maghrib and dinner after Tarawih · the fast counts itself at iftar · "Not fasting today" keeps a list of fasts to make up · sehri and iftar reminders, water reminders only after iftar |
-| **Couple** | Menu → Couple: one shares a code, the other enters it, and it links both ways · a streak you keep together and the week with a heart on days you both closed · a Saturday-to-Friday race (up to 300 points a day for meals, water and steps) with a fun stake for the loser · a team step goal · today as two runners on one track, head to head · one-tap nudges · switches to keep your weight or your food from your partner (they get their own copy of your day without it) · Unlink stops both |
-| **Friends** | Menu → Friends: a group of up to 20 with a code · this week's leaderboards (Saturday to Friday): **Overall** race points (up to 300 a day for meals, water and steps, each against your own targets), **Steps**, **Lifted** (kg × reps), **Consistency** (full days), **Water** and **Extra kcal** (eaten over your own target; the couple's page and the family board show it too) · only kept meals score (eaten, or fasted by plan; a meal skipped by hand earns nothing) · steps typed in by hand are marked ✎ · the top three on a podium, everyone else with a bar against the leader, their streak and today's meals |
+| **Couple** | Together → Partner: one shares a code, the other enters it, and it links both ways · a streak you keep together and the week with a heart on days you both closed · a Saturday-to-Friday race (up to 300 points a day for meals, water and steps) with a fun stake for the loser · a team step goal · today as two runners on one track, head to head · one-tap nudges · switches to keep your weight or your food from your partner (they get their own copy of your day without it) · Unlink stops both |
+| **Friends** | Together → Friends: a group of up to 20 with a code · this week's leaderboards (Saturday to Friday): **Overall** race points (up to 300 a day for meals, water and steps, each against your own targets), **Steps**, **Lifted** (kg × reps), **Consistency** (full days), **Water** and **Extra kcal** (eaten over your own target; the couple's page and the family board show it too) · only kept meals score (eaten, or fasted by plan; a meal skipped by hand earns nothing) · steps typed in by hand are marked ✎ · the top three on a podium, everyone else with a bar against the leader, their streak and today's meals |
 | **Coaching** | Invite a **trainer** and a **family helper** with a code each · they see a live summary of your day, weight and (trainer) gym and strength, never your spending · notes both ways · the trainer writes your **diet chart** and your **workout** (push / pull / legs, sets, reps, kg), and each reaches your phone with Undo · a helper can swap today's meals within the trainer's options |
 | **Trainer** | A **Students** dashboard: who needs you first and why (not opened in days, no gym, weight not moving for their goal, over or short today), filters by goal, one-tap feedback, a Sunday "3 of 8 need you" |
 | **Ma's page** | For the family member who cooks: did he eat (one sentence, four big circles), **what to cook today** with amounts, the whole chart to share or print, water and weight in plain words, one-tap replies · Bangla first, English one tap away |
 | **Money** | Spending by category against a monthly budget |
 | **Glanceable** | Five widgets drawn to the same design on Android and iPhone · Live Activities for rest, treadmill and the running fast · reminders with their own icons, the plan day, progress bars, an evening list of what's still open and a Sunday recap picture |
-| **Native feel** | One look, two sets of controls: iPhone gets a glass tab bar, a More page, action sheets, iOS alerts and pickers; Android keeps Material |
-| **Dau** | The runner dot as a mascot: cheers a closed day, waits on empty screens, looks tired on Ma's page when meals are missing · decoration only |
+| **Native feel** | One look, two sets of controls: iPhone gets a glass tab bar, action sheets, iOS alerts and pickers; Android keeps Material |
+| **Dau** | A doel (magpie-robin), Bangladesh's national bird, as the mascot: sings on a closed day, stands on Today's card with one true thing he remembers (a lift that went up, a fish you found, a run about to reach 7), waits on empty screens · never scolds, and says nothing about a miss |
 | **Data** | Works offline · Google sign-in backs up to Firestore · export as JSON · delete cloud data and account · erase the phone |
 
 ## Who uses Daur
@@ -179,7 +177,7 @@ flowchart TD
 flowchart LR
     open([Open Daur]) --> today[Today]
     today --> meal{Log a meal}
-    meal -->|as planned| leg[Runner runs a leg]
+    meal -->|as planned| leg[The next step comes up]
     meal -->|something else| search[Search the food list]
     meal -->|describe it| ai[AI estimate]
     meal -->|skip| leg
@@ -384,7 +382,8 @@ Security rules (`firestore.rules`) keep each person's data private to them, the 
 ```bash
 flutter pub get
 flutter run -d <android-device>        # or: -d chrome, or an iPhone
-flutter test                           # 51 tests: store, search, progression, reminders, goals, coaching, couple, friends
+flutter test                           # 146 tests: store, search, progression, reminders, coaching, friends, the collection, every size of text
+flutter test tool/screens.dart         # draws this page's screenshots again
 ```
 
 The AI estimate needs an App Check token. Put it in `dart_defines.json` (git-ignored):

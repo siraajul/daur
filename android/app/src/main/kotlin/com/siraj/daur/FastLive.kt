@@ -16,7 +16,7 @@ import java.util.Locale
 
 /**
  * The fast as a live notification while it runs (started from Fasting in the app).
- * Android 16+: a Live Update. Its bar is cut into the fast's stages (yellow marks where each
+ * Android 16+: a Live Update. Its bar is cut into the fast's stages (dark marks where each
  * starts) and it gets a status-bar chip with the hours. Older Android: a plain progress bar.
  * The clock ticks by itself (chronometer); an alarm redraws the bar and stage every 15 minutes
  * and at each stage, so it stays right with the app closed. Started and stopped from Dart
@@ -26,7 +26,7 @@ object FastLive {
     private const val ID = 4401
     private const val CHANNEL = "fast_live"
     private const val PREFS = "daur_fast_live"
-    private val shades = longArrayOf(0xFFE8A598, 0xFFD9775F, 0xFFC4553D, 0xFFAD3B26, 0xFF7A2414)
+    private val shades = longArrayOf(0xFFA9D8BE, 0xFF78C29A, 0xFF46A673, 0xFF1B7A4B, 0xFF115535)
 
     fun show(ctx: Context, from: Long, goalHours: Int, hours: List<Int>, names: List<String>) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
@@ -74,7 +74,7 @@ object FastLive {
         val b = Notification.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_daur)
             .setLargeIcon(Icon.createWithResource(ctx, R.drawable.notif_fasting))
-            .setColor(0xFFAD3B26.toInt())
+            .setColor(0xFF1B7A4B.toInt())
             .setContentTitle("Fasting · ${names.getOrElse(stage) { "" }}")
             .setContentText(
                 if (done) "Goal done · ${goal}h · end it in Daur"
@@ -90,13 +90,13 @@ object FastLive {
             .setContentIntent(open)
 
         if (Build.VERSION.SDK_INT >= 36) {
-            // the bar in stages: one segment per stage up to the goal, a yellow mark where each starts
+            // the bar in stages: one segment per stage up to the goal, a dark mark where each starts
             val starts = hours.filter { it < goal }
             val segments = starts.mapIndexed { i, h ->
                 val end = if (i + 1 < starts.size) starts[i + 1] else goal
                 Notification.ProgressStyle.Segment((end - h) * 60).setColor(shades[i % shades.size].toInt())
             }
-            val points = starts.drop(1).map { Notification.ProgressStyle.Point(it * 60).setColor(0xFFFFD23F.toInt()) }
+            val points = starts.drop(1).map { Notification.ProgressStyle.Point(it * 60).setColor(0xFF115535.toInt()) }
             b.setStyle(
                 Notification.ProgressStyle()
                     .setStyledByProgress(true)

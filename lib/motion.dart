@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -12,20 +12,39 @@ import 'theme.dart';
 ///  - motion comes from the track: the runner, the lane, chalk dust, a scoreboard odometer
 ///  - celebrate in place, on the thing that changed; no pop-up confetti layers
 ///  - every moment has a haptic; "remove animations" in system settings jumps straight to the end
-bool reduceMotion(BuildContext c) => MediaQuery.maybeDisableAnimationsOf(c) ?? false;
+bool reduceMotion(BuildContext c) =>
+    MediaQuery.maybeDisableAnimationsOf(c) ?? false;
 
 /// Spring presets (critically-damped for UI, under-damped only for celebrated objects).
 abstract final class Springs {
-  static const snappy = SpringDescription(mass: 1, stiffness: 520, damping: 44); // settles, no overshoot
-  static const runner = SpringDescription(mass: 1, stiffness: 90, damping: 17); // sprint with a lean
-  static const bouncy = SpringDescription(mass: 1, stiffness: 380, damping: 16); // celebrated pop
-  static const liquid = SpringDescription(mass: 1, stiffness: 140, damping: 9); // water slosh
+  static const snappy = SpringDescription(
+    mass: 1,
+    stiffness: 520,
+    damping: 44,
+  ); // settles, no overshoot
+  static const runner = SpringDescription(
+    mass: 1,
+    stiffness: 90,
+    damping: 17,
+  ); // sprint with a lean
+  static const bouncy = SpringDescription(
+    mass: 1,
+    stiffness: 380,
+    damping: 16,
+  ); // celebrated pop
+  static const liquid = SpringDescription(
+    mass: 1,
+    stiffness: 140,
+    damping: 9,
+  ); // water slosh
 }
 
 extension SpringTo on AnimationController {
   /// Spring from where we are, at the speed we're already moving, to [target].
-  TickerFuture springTo(double target, {SpringDescription spring = Springs.snappy}) =>
-      animateWith(SpringSimulation(spring, value, target, velocity));
+  TickerFuture springTo(
+    double target, {
+    SpringDescription spring = Springs.snappy,
+  }) => animateWith(SpringSimulation(spring, value, target, velocity));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -40,7 +59,8 @@ class Odometer extends StatefulWidget {
   State<Odometer> createState() => _OdometerState();
 }
 
-class _OdometerState extends State<Odometer> with SingleTickerProviderStateMixin {
+class _OdometerState extends State<Odometer>
+    with SingleTickerProviderStateMixin {
   late final _c = AnimationController.unbounded(vsync: this, value: 1);
   late String _from = widget.text;
 
@@ -65,20 +85,37 @@ class _OdometerState extends State<Odometer> with SingleTickerProviderStateMixin
 
   @override
   Widget build(BuildContext context) {
-    final h = (widget.style.fontSize ?? 16) * (widget.style.height ?? 1.0) * 1.05;
-    final to = widget.text, from = _from.padLeft(to.length).substring(math.max(0, _from.length - to.length));
+    final h =
+        MediaQuery.textScalerOf(context).scale(widget.style.fontSize ?? 16) *
+        (widget.style.height ?? 1.0) *
+        1.05;
+    final to = widget.text,
+        from = _from
+            .padLeft(to.length)
+            .substring(math.max(0, _from.length - to.length));
     return AnimatedBuilder(
       animation: _c,
       builder: (context, _) {
         final t = _c.value;
-        return ClipRect(
-          child: SizedBox(
-            height: h,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var i = 0; i < to.length; i++) _digit(from.length > i ? from[i] : ' ', to[i], t, i, to.length, h),
-              ],
+        return FittedBox(
+          fit: BoxFit.scaleDown,
+          child: ClipRect(
+            child: SizedBox(
+              height: h,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < to.length; i++)
+                    _digit(
+                      from.length > i ? from[i] : ' ',
+                      to[i],
+                      t,
+                      i,
+                      to.length,
+                      h,
+                    ),
+                ],
+              ),
             ),
           ),
         );
@@ -97,9 +134,9 @@ class _OdometerState extends State<Odometer> with SingleTickerProviderStateMixin
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        Opacity(opacity: 0, child: txt(b.length >= a.length ? b : a)), // width
-        Transform.translate(offset: Offset(0, dy), child: txt(a)),
-        Transform.translate(offset: Offset(0, dy + (up ? h : -h)), child: txt(b)),
+        Opacity(opacity: 0, child: txt(b)), // the width it will have, all along
+        Positioned(left: 0, top: dy, child: txt(a)),
+        Positioned(left: 0, top: dy + (up ? h : -h), child: txt(b)),
       ],
     );
   }
@@ -151,10 +188,17 @@ class _ChalkState extends State<Chalk> with SingleTickerProviderStateMixin {
     widget.controller._s = this;
   }
 
-  void _kick(Offset at, int count, double angle, double spread, double power, List<Color>? palette) {
+  void _kick(
+    Offset at,
+    int count,
+    double angle,
+    double spread,
+    double power,
+    List<Color>? palette,
+  ) {
     if (reduceMotion(context)) return;
     final t = Daur.of(context);
-    final colors = palette ?? [t.ink, t.ink, t.ink2, t.accent];
+    final colors = palette ?? [t.accent, t.accent, t.outline, t.ink2];
     for (var i = 0; i < count; i++) {
       final a = angle + (_rnd.nextDouble() - .5) * spread;
       final speed = (380 + _rnd.nextDouble() * 520) * power;
@@ -175,10 +219,14 @@ class _ChalkState extends State<Chalk> with SingleTickerProviderStateMixin {
   }
 
   void _tick(Duration now) {
-    final dt = _last == Duration.zero ? 1 / 60 : (now - _last).inMicroseconds / 1e6;
+    final dt = _last == Duration.zero
+        ? 1 / 60
+        : (now - _last).inMicroseconds / 1e6;
     _last = now;
     for (final b in _bits) {
-      b.v = b.v * math.pow(.08, dt).toDouble() + const Offset(0, 1500) * dt; // air drag + gravity
+      b.v =
+          b.v * math.pow(.08, dt).toDouble() +
+          const Offset(0, 1500) * dt; // air drag + gravity
       b.p += b.v * dt;
       b.rot += b.spin * dt;
       b.life -= dt / 1.1;
@@ -195,7 +243,8 @@ class _ChalkState extends State<Chalk> with SingleTickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) => CustomPaint(foregroundPainter: _ChalkPainter(_bits), child: widget.child);
+  Widget build(BuildContext context) =>
+      CustomPaint(foregroundPainter: _ChalkPainter(_bits), child: widget.child);
 }
 
 class _ChalkPainter extends CustomPainter {
@@ -209,7 +258,11 @@ class _ChalkPainter extends CustomPainter {
       canvas.rotate(b.rot);
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset.zero, width: b.size * 1.8, height: b.size),
+          Rect.fromCenter(
+            center: Offset.zero,
+            width: b.size * 1.8,
+            height: b.size,
+          ),
           const Radius.circular(1),
         ),
         Paint()..color = b.color.withValues(alpha: b.life.clamp(0, 1)),
@@ -275,7 +328,10 @@ class _ImpactState extends State<Impact> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: _c,
     child: widget.child,
-    builder: (context, child) => Transform.translate(offset: Offset(0, _c.value.clamp(-14, 14)), child: child),
+    builder: (context, child) => Transform.translate(
+      offset: Offset(0, _c.value.clamp(-14, 14)),
+      child: child,
+    ),
   );
 }
 
@@ -284,7 +340,12 @@ class _ImpactState extends State<Impact> with SingleTickerProviderStateMixin {
 // ---------------------------------------------------------------------------------------------
 
 class Pop extends StatefulWidget {
-  const Pop({super.key, required this.trigger, required this.child, this.amount = .35});
+  const Pop({
+    super.key,
+    required this.trigger,
+    required this.child,
+    this.amount = .35,
+  });
   final Object trigger;
   final Widget child;
   final double amount;
@@ -299,7 +360,9 @@ class _PopState extends State<Pop> with SingleTickerProviderStateMixin {
   void didUpdateWidget(Pop old) {
     super.didUpdateWidget(old);
     if (old.trigger != widget.trigger && !reduceMotion(context)) {
-      _c.animateWith(SpringSimulation(Springs.bouncy, 0, 0, 9 * widget.amount * 3));
+      _c.animateWith(
+        SpringSimulation(Springs.bouncy, 0, 0, 9 * widget.amount * 3),
+      );
     }
   }
 
@@ -313,12 +376,13 @@ class _PopState extends State<Pop> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: _c,
     child: widget.child,
-    builder: (context, child) => Transform.scale(scale: 1 + _c.value.clamp(-.3, .8), child: child),
+    builder: (context, child) =>
+        Transform.scale(scale: 1 + _c.value.clamp(-.3, .8), child: child),
   );
 }
 
 // ---------------------------------------------------------------------------------------------
-// Streak flame: laps in a row. Pops and rolls when it grows.
+// Streak flame: days in a row. Pops and rolls when it grows.
 // ---------------------------------------------------------------------------------------------
 
 class StreakFlame extends StatelessWidget {
@@ -330,19 +394,23 @@ class StreakFlame extends StatelessWidget {
     final t = Daur.of(context);
     final on = streak > 0;
     return Tooltip(
-      message: '$streak full ${streak == 1 ? 'day' : 'days'} in a row',
+      message: '$streak ${streak == 1 ? 'day' : 'days'} in a row',
       child: Pop(
         trigger: streak,
         child: Container(
-          padding: const EdgeInsets.fromLTRB(6, 4, 10, 4),
+          padding: const EdgeInsets.fromLTRB(8, 6, 12, 6),
           decoration: BoxDecoration(
-            color: on ? t.ink.withValues(alpha: .16) : null,
+            color: on ? t.accentSoft : t.faint,
             borderRadius: BorderRadius.circular(99),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.local_fire_department_rounded, size: 22, color: on ? t.accent : t.ink2),
+              Icon(
+                Icons.local_fire_department_rounded,
+                size: 22,
+                color: on ? t.accent : t.ink2,
+              ),
               const SizedBox(width: 2),
               Odometer(
                 text: '$streak',
@@ -372,20 +440,30 @@ Future<void> showMedal(
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    builder: (ctx) => _MedalSheet(icon: icon, title: title, sub: sub, button: button),
+    builder: (ctx) =>
+        _MedalSheet(icon: icon, title: title, sub: sub, button: button),
   );
 }
 
 class _MedalSheet extends StatefulWidget {
-  const _MedalSheet({required this.icon, required this.title, required this.sub, required this.button});
+  const _MedalSheet({
+    required this.icon,
+    required this.title,
+    required this.sub,
+    required this.button,
+  });
   final IconData icon;
   final String title, sub, button;
   @override
   State<_MedalSheet> createState() => _MedalSheetState();
 }
 
-class _MedalSheetState extends State<_MedalSheet> with TickerProviderStateMixin {
-  late final _ring = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
+class _MedalSheetState extends State<_MedalSheet>
+    with TickerProviderStateMixin {
+  late final _ring = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 700),
+  );
   late final _face = AnimationController.unbounded(vsync: this, value: 0);
   late final _ribbon = AnimationController.unbounded(vsync: this, value: 0);
   final _chalk = ChalkController();
@@ -405,9 +483,15 @@ class _MedalSheetState extends State<_MedalSheet> with TickerProviderStateMixin 
       if (!mounted) return;
       HapticFeedback.mediumImpact();
       _face.animateWith(SpringSimulation(Springs.bouncy, 0, 1, 0));
-      _chalk.kick(const Offset(110, 96), count: 26, spread: math.pi * 2, power: .7);
+      _chalk.kick(
+        const Offset(110, 96),
+        count: 26,
+        spread: math.pi * 2,
+        power: .7,
+      );
       await Future.delayed(const Duration(milliseconds: 160));
-      if (mounted) _ribbon.animateWith(SpringSimulation(Springs.bouncy, 0, 1, 0));
+      if (mounted)
+        _ribbon.animateWith(SpringSimulation(Springs.bouncy, 0, 1, 0));
     });
   }
 
@@ -436,7 +520,12 @@ class _MedalSheetState extends State<_MedalSheet> with TickerProviderStateMixin 
                 child: AnimatedBuilder(
                   animation: Listenable.merge([_ring, _face, _ribbon]),
                   builder: (context, _) => CustomPaint(
-                    painter: _MedalPainter(_ring.value, _face.value, _ribbon.value, t),
+                    painter: _MedalPainter(
+                      _ring.value,
+                      _face.value,
+                      _ribbon.value,
+                      t,
+                    ),
                     child: Align(
                       alignment: const Alignment(0, -.12),
                       child: Transform.scale(
@@ -454,7 +543,11 @@ class _MedalSheetState extends State<_MedalSheet> with TickerProviderStateMixin 
               style: t.x(26, color: t.sheetInk),
             ),
             const SizedBox(height: 8),
-            Text(widget.sub, textAlign: TextAlign.center, style: t.sec(t.sheetInk2)),
+            Text(
+              widget.sub,
+              textAlign: TextAlign.center,
+              style: t.sec(t.sheetInk2),
+            ),
             const SizedBox(height: 22),
             SizedBox(
               width: double.infinity,
@@ -466,7 +559,13 @@ class _MedalSheetState extends State<_MedalSheet> with TickerProviderStateMixin 
                   foregroundColor: t.onAccent,
                   shape: const StadiumBorder(),
                 ),
-                child: Text(widget.button, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                child: Text(
+                  widget.button,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
             ),
           ],
@@ -496,7 +595,7 @@ class _MedalPainter extends CustomPainter {
           ..lineTo(c.dx + s * 18, c.dy + r * .6 + drop)
           ..lineTo(c.dx + s * 2, c.dy + r * .6)
           ..close();
-        canvas.drawPath(path, Paint()..color = t.ground);
+        canvas.drawPath(path, Paint()..color = t.accentSoft);
       }
     }
     // face
@@ -509,7 +608,7 @@ class _MedalPainter extends CustomPainter {
       math.pi * 2 * ring,
       false,
       Paint()
-        ..color = t.ground
+        ..color = t.accentSoft
         ..style = PaintingStyle.stroke
         ..strokeWidth = 7
         ..strokeCap = StrokeCap.round,
@@ -517,7 +616,8 @@ class _MedalPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_MedalPainter o) => o.ring != ring || o.face != face || o.ribbon != ribbon;
+  bool shouldRepaint(_MedalPainter o) =>
+      o.ring != ring || o.face != face || o.ribbon != ribbon;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -525,14 +625,20 @@ class _MedalPainter extends CustomPainter {
 // ---------------------------------------------------------------------------------------------
 
 class CountdownDigit extends StatefulWidget {
-  const CountdownDigit({super.key, required this.left, required this.style, required this.goStyle});
+  const CountdownDigit({
+    super.key,
+    required this.left,
+    required this.style,
+    required this.goStyle,
+  });
   final int left; // 3, 2, 1; 0 = GO
   final TextStyle style, goStyle;
   @override
   State<CountdownDigit> createState() => _CountdownDigitState();
 }
 
-class _CountdownDigitState extends State<CountdownDigit> with SingleTickerProviderStateMixin {
+class _CountdownDigitState extends State<CountdownDigit>
+    with SingleTickerProviderStateMixin {
   late final _c = AnimationController.unbounded(vsync: this, value: 1);
 
   @override
@@ -541,7 +647,9 @@ class _CountdownDigitState extends State<CountdownDigit> with SingleTickerProvid
     if (old.left != widget.left && !reduceMotion(context)) {
       _c.value = 0;
       _c.animateWith(SpringSimulation(Springs.bouncy, 0, 1, 0));
-      widget.left == 0 ? HapticFeedback.heavyImpact() : HapticFeedback.selectionClick();
+      widget.left == 0
+          ? HapticFeedback.heavyImpact()
+          : HapticFeedback.selectionClick();
     }
   }
 
@@ -578,7 +686,13 @@ class _CountdownDigitState extends State<CountdownDigit> with SingleTickerProvid
 // ---------------------------------------------------------------------------------------------
 
 class WaterGlass extends StatefulWidget {
-  const WaterGlass({super.key, required this.full, required this.next, this.wave = false, this.index = 0});
+  const WaterGlass({
+    super.key,
+    required this.full,
+    required this.next,
+    this.wave = false,
+    this.index = 0,
+  });
   final bool full, next; // drunk / the next one to drink
   final bool wave; // turning true makes full glasses slosh one after another (the 3.5 L wave)
   final int index;
@@ -587,9 +701,15 @@ class WaterGlass extends StatefulWidget {
 }
 
 class _WaterGlassState extends State<WaterGlass> with TickerProviderStateMixin {
-  late final _level = AnimationController.unbounded(vsync: this, value: widget.full ? 1 : 0);
+  late final _level = AnimationController.unbounded(
+    vsync: this,
+    value: widget.full ? 1 : 0,
+  );
   late final _slosh = AnimationController.unbounded(vsync: this, value: 0);
-  late final _phase = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+  late final _phase = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
   final _drops = ChalkController();
 
   @override
@@ -598,7 +718,9 @@ class _WaterGlassState extends State<WaterGlass> with TickerProviderStateMixin {
     final still = reduceMotion(context);
     final t0 = Daur.of(context);
     if (old.full != widget.full) {
-      still ? _level.value = widget.full ? 1 : 0 : _level.springTo(widget.full ? 1 : 0, spring: Springs.liquid);
+      still
+          ? _level.value = widget.full ? 1 : 0
+          : _level.springTo(widget.full ? 1 : 0, spring: Springs.liquid);
       if (!still) _shake(widget.full ? 1 : .6);
       if (widget.full && !still) {
         final box = context.findRenderObject() as RenderBox?;
@@ -608,7 +730,7 @@ class _WaterGlassState extends State<WaterGlass> with TickerProviderStateMixin {
             count: 8,
             spread: 1.2,
             power: .45,
-            colors: [t0.ink, t0.ink2],
+            colors: [t0.accent, t0.outline],
           );
         }
       }
@@ -659,7 +781,13 @@ class _WaterGlassState extends State<WaterGlass> with TickerProviderStateMixin {
 }
 
 class _GlassPainter extends CustomPainter {
-  _GlassPainter({required this.level, required this.slosh, required this.phase, required this.next, required this.t});
+  _GlassPainter({
+    required this.level,
+    required this.slosh,
+    required this.phase,
+    required this.next,
+    required this.t,
+  });
   final double level, slosh, phase;
   final bool next;
   final Daur t;
@@ -680,14 +808,18 @@ class _GlassPainter extends CustomPainter {
       final amp = 6 * slosh;
       final path = Path()..moveTo(0, size.height);
       for (var x = 0.0; x <= size.width; x += 2) {
-        final wave = math.sin(x / size.width * math.pi * 2 + phase * math.pi * 2) * amp * .5;
-        final tilt = (x / size.width - .5) * amp; // the surface tips as it sloshes
+        final wave =
+            math.sin(x / size.width * math.pi * 2 + phase * math.pi * 2) *
+            amp *
+            .5;
+        final tilt =
+            (x / size.width - .5) * amp; // the surface tips as it sloshes
         path.lineTo(x, y + wave + tilt);
       }
       path
         ..lineTo(size.width, size.height)
         ..close();
-      canvas.drawPath(path, Paint()..color = t.ink);
+      canvas.drawPath(path, Paint()..color = t.accent);
       canvas.restore();
     }
     canvas.drawRRect(
@@ -695,10 +827,14 @@ class _GlassPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = next ? 2.5 : 1.5
-        ..color = level > .98 ? t.ink : (next ? t.accent : t.lane),
+        ..color = level > .98 || next ? t.accent : t.outline,
     );
   }
 
   @override
-  bool shouldRepaint(_GlassPainter o) => o.level != level || o.slosh != slosh || o.phase != phase || o.next != next;
+  bool shouldRepaint(_GlassPainter o) =>
+      o.level != level ||
+      o.slosh != slosh ||
+      o.phase != phase ||
+      o.next != next;
 }

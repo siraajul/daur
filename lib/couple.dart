@@ -1,21 +1,22 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'activity_anim.dart';
+import 'adaptive.dart';
 import 'cloud.dart';
-import 'coaching.dart';
+import 'coaching.dart' show helperPage;
 import 'dau.dart';
+import 'friends.dart' show CodeBlock, CodeEntry, ErrorNote, Face;
 import 'store.dart';
 import 'theme.dart';
-import 'track.dart';
 import 'today.dart' show Cta, thousands;
+import 'ui.dart';
 import 'visuals.dart';
 import 'water_walk.dart' show litres;
 
-/// Menu → Couple: two people see each other's day side by side. One shares a code, the other enters
+/// Together → Partner: two people see each other's day side by side. One shares a code, the other enters
 /// it, and it links both ways (cloud.dart: a partner's join carries their own code back).
 class CoupleScreen extends StatefulWidget {
   const CoupleScreen({super.key, required this.store});
@@ -25,6 +26,7 @@ class CoupleScreen extends StatefulWidget {
 }
 
 class _CoupleScreenState extends State<CoupleScreen> {
+  final _code = TextEditingController();
   bool _busy = false;
   String? _error;
 
@@ -42,60 +44,112 @@ class _CoupleScreenState extends State<CoupleScreen> {
     }
   }
 
+  Future<void> _join() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final e = await Cloud.instance.joinAsHelper(_code.text);
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _error = e;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final t = Daur.of(context);
     final c = Cloud.instance;
     return ListenableBuilder(
       listenable: Listenable.merge([widget.store, c]),
       builder: (context, _) {
         final s = widget.store;
-        final partner = s.helping.where((h) => h['role'] == 'partner').firstOrNull;
+        final partner = s.helping
+            .where((h) => h['role'] == 'partner')
+            .firstOrNull;
         return Scaffold(
           body: SafeArea(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
                 const PageHeader('Couple', sub: 'You see each other\'s day'),
                 const SizedBox(height: 16),
-                if (!c.signedIn) ...[
-                  const Tip(Icons.favorite_outline_rounded, 'Meals, water, steps, gym and weight, side by side'),
-                  const SizedBox(height: 16),
-                  GoogleButton(busy: c.busy, onPressed: () => c.signInWithGoogle()),
-                ] else if (partner == null) ...[
-                  SideBySide(me: s.coachSummary(), them: null, name: '', myPhoto: c.user?.photoURL),
-                  const SizedBox(height: 20),
-                  InviteCard(
-                    role: 'partner',
-                    icon: Icons.favorite_outline_rounded,
-                    sees: 'Share it with your partner',
-                    code: s.inviteCodes['partner'],
-                    busy: _busy,
-                    onMake: _invite,
-                    onRevoke: () => c.revokeInvite('partner'),
-                  ),
-                  if (s.inviteCodes['partner'] != null)
-                    const Tip(Icons.schedule_rounded, 'Linked once they enter it in their Daur'),
-                  const SizedBox(height: 24),
-                  Text('Got their code?', style: t.meta()),
-                  JoinByCode(store: s),
-                ] else ...[
-                  _Together(store: s, partner: partner),
-                  const SizedBox(height: 28),
-                  Text('What ${partner['name']!.split(' ').first} sees', style: t.meta()),
-                  for (final (what, label, sub) in const [
-                    ('weight', 'My weight', 'kg and the change since day 1'),
-                    ('meals', 'What I eat', 'the food itself; meals done and kcal still show'),
-                  ])
-                    SwitchListTile.adaptive(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(label, style: t.body()),
-                      subtitle: Text(sub, style: t.meta()),
-                      value: !s.partnerHides.contains(what),
-                      onChanged: (v) => s.setPartnerHide(what, !v),
+                if (!c.signedIn)
+                  SlideIn(
+                    i: 0,
+                    after: Duration.zero,
+                    child: Intro(
+                      icon: Icons.favorite_outline_rounded,
+                      title: 'Do it together',
+                      points: const [
+                        (
+                          Icons.restaurant_outlined,
+                          'Meals, water, steps, gym and weight, side by side',
+                        ),
+                        (
+                          Icons.local_fire_department_outlined,
+                          'A streak you keep together',
+                        ),
+                        (
+                          Icons.emoji_events_outlined,
+                          'A race every week, with a stake for the loser',
+                        ),
+                      ],
+                      actions: [
+                        GoogleButton(
+                          busy: c.busy,
+                          onPressed: () => c.signInWithGoogle(),
+                        ),
+                      ],
                     ),
+                  )
+                else if (partner == null)
+                  ..._invitation(context, s, c)
+                else ...[
+                  _Together(store: s, partner: partner),
+                  SectionHead('What ${partner['name']!.split(' ').first} sees'),
+                  RowGroup(
+                    children: [
+                      for (final (what, icon, label, sub) in const [
+                        (
+                          'weight',
+                          Icons.monitor_weight_outlined,
+                          'My weight',
+                          'kg and the change since day 1',
+                        ),
+                        (
+                          'meals',
+                          Icons.restaurant_outlined,
+                          'What I eat',
+                          'the food itself; meals done and kcal still show',
+                        ),
+                      ])
+                        MergeSemantics(
+                          child: RowLine(
+                            icon: icon,
+                            title: label,
+                            sub: sub,
+                            onTap: () => s.setPartnerHide(
+                              what,
+                              !s.partnerHides.contains(what),
+                            ),
+                            trailing: Switch.adaptive(
+                              value: !s.partnerHides.contains(what),
+                              onChanged: (v) => s.setPartnerHide(what, !v),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ],
-                if (_error != null) ...[const SizedBox(height: 12), Text(_error!, style: t.body())],
+                if (_error != null) ErrorNote(_error!),
               ],
             ),
           ),
@@ -103,13 +157,56 @@ class _CoupleScreenState extends State<CoupleScreen> {
       },
     );
   }
+
+  /// Not linked yet: the two of you with an empty place, then your code, then theirs.
+  List<Widget> _invitation(BuildContext context, Store s, Cloud c) {
+    final code = s.inviteCodes['partner'];
+    return [
+      SideBySide(
+        me: s.coachSummary(),
+        them: null,
+        name: '',
+        myPhoto: c.user?.photoURL,
+      ),
+      const SizedBox(height: 10),
+      if (code == null)
+        Cta(label: 'Invite your partner', onTap: _busy ? null : _invite)
+      else
+        CodeBlock(
+          label: 'Share it with your partner',
+          code: code,
+          share:
+              'Let\'s see each other\'s progress on Daur: install it, open Together → Partner and enter $code',
+          note: 'Linked once they enter it in their Daur',
+          more: MoreButton([
+            MenuItem(
+              'Stop this code',
+              () => c.revokeInvite('partner'),
+              destructive: true,
+            ),
+          ]),
+        ),
+      const SectionHead('Got their code?'),
+      CodeEntry(
+        controller: _code,
+        busy: _busy,
+        onJoin: _join,
+        hint: 'THEIR CODE',
+      ),
+    ];
+  }
 }
 
-/// You and your partner today, one row per thing, each with a bar to their own target.
+/// The two of you, live, with the way into their whole day.
 class _Together extends StatelessWidget {
   const _Together({required this.store, required this.partner});
   final Store store;
   final Map<String, String> partner;
+
+  void _open(BuildContext context) => Navigator.push(
+    context,
+    MaterialPageRoute(builder: (_) => helperPage(partner, store)),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -127,18 +224,25 @@ class _Together extends StatelessWidget {
             photo: snap.data?.photo,
             loading: snap.connectionState == ConnectionState.waiting,
             onStake: store.setStake,
+            onOpen: () => _open(context),
             onNudge: (text) async {
-              final msg = await Cloud.instance.addNote(partner['owner']!, text, 'partner');
+              final msg = await Cloud.instance.addNote(
+                partner['owner']!,
+                text,
+                'partner',
+              );
               if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg ?? 'Sent to $name')));
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text(msg ?? 'Sent to $name')));
               }
             },
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           Cta(
             label: '$name\'s day',
             trailing: 'meals, gym, notes',
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => helperPage(partner, store))),
+            onTap: () => _open(context),
           ),
         ],
       ),
@@ -146,10 +250,10 @@ class _Together extends StatelessWidget {
   }
 }
 
-/// The couple page (ideas from Duolingo's friend streak, Paired's shared calendar and Apple's
-/// activity sharing): a streak you keep together, the week with a heart on days you both closed,
-/// a team step goal, today as two runners on one track, head to head, and one-tap nudges. [them] is
-/// null until they've published; before linking, [name] is empty and the partner slot is an invite.
+/// The couple page: the two of you with the day as a ring round each face and the streak you keep
+/// between you, one-tap nudges, today head to head, the week with a heart on days you both closed,
+/// the race and a team step goal. [them] is null until they've published; before linking, [name] is
+/// empty and the partner's place is an invite.
 class SideBySide extends StatelessWidget {
   const SideBySide({
     super.key,
@@ -161,6 +265,7 @@ class SideBySide extends StatelessWidget {
     this.loading = false,
     this.onNudge,
     this.onStake,
+    this.onOpen,
   });
   final Map<String, dynamic> me;
   final Map<String, dynamic>? them;
@@ -168,13 +273,16 @@ class SideBySide extends StatelessWidget {
   final String? myPhoto, photo;
   final bool loading;
   final ValueChanged<String>? onNudge;
-  final ValueChanged<String?>? onStake; // set the race's stake (null where it can't be set)
+  final ValueChanged<String?>?
+  onStake; // set the race's stake (null where it can't be set)
+  final VoidCallback? onOpen; // their whole day, from their face
 
   static int _n(Map d, String k) => (d[k] as num?)?.toInt() ?? 0;
 
   /// Meals logged or skipped today: 100 m of the lap each, like Today's track.
-  static int legs(Map d) =>
-      (d['meals'] as List? ?? const []).where((m) => const ['done', 'skipped'].contains((m as Map)['status'])).length;
+  static int legs(Map d) => (d['meals'] as List? ?? const [])
+      .where((m) => const ['done', 'skipped'].contains((m as Map)['status']))
+      .length;
 
   /// The last 7 days, day → (meals, steps, step target, water glasses).
   static Map<String, (int, int, int, int)> days(Map? d) => {
@@ -187,60 +295,100 @@ class SideBySide extends StatelessWidget {
       ),
   };
 
-  static double _of(Map d, String k, String goal) => _n(d, k) / math.max(1, _n(d, goal));
+  static double _of(Map d, String k, String goal) =>
+      _n(d, k) / math.max(1, _n(d, goal));
 
   static double _lost(Map d) {
-    final now = (d['nowKg'] as num?)?.toDouble(), start = (d['startKg'] as num?)?.toDouble();
+    final now = (d['nowKg'] as num?)?.toDouble(),
+        start = (d['startKg'] as num?)?.toDouble();
     return now == null || start == null ? 0 : start - now;
   }
 
   static String _kg(Map d) {
     if ((d['hidden'] as List? ?? const []).contains('weight')) return 'Private';
-    final now = (d['nowKg'] as num?)?.toDouble(), start = (d['startKg'] as num?)?.toDouble();
+    final now = (d['nowKg'] as num?)?.toDouble(),
+        start = (d['startKg'] as num?)?.toDouble();
     if (now == null || start == null) return '–';
     return '${now <= start ? '−' : '+'}${(now - start).abs().toStringAsFixed(1)} kg';
   }
 
   /// (icon, label, value, bar 0..1 given the other person's map). Targets are each person's own;
   /// weight lost is measured against whoever has lost more.
-  static final rows = <(IconData, String, String Function(Map), double Function(Map, Map))>[
-    (Icons.restaurant_outlined, 'Food', (d) => thousands(_n(d, 'kcal')), (d, _) => _of(d, 'kcal', 'kcalGoal')),
-    // kcal over their own target, added up this week: the longer bar ate more extra
-    (
-      Icons.local_fire_department_outlined,
-      'Extra kcal',
-      (d) => '${_n(d, 'weekExtra') > 0 ? '+' : ''}${thousands(_n(d, 'weekExtra'))}',
-      (d, o) => _n(d, 'weekExtra') / math.max(1, math.max(_n(d, 'weekExtra'), _n(o, 'weekExtra'))),
-    ),
-    (Icons.water_drop_outlined, 'Water', (d) => '${litres(_n(d, 'water'))} L', (d, _) => _of(d, 'water', 'waterGoal')),
-    (Icons.directions_walk_rounded, 'Steps', (d) => thousands(_n(d, 'steps')), (d, _) => _of(d, 'steps', 'stepTarget')),
-    (Icons.fitness_center_rounded, 'Gym', (d) => '${_n(d, 'gymThisWeek')} of 3', (d, _) => _n(d, 'gymThisWeek') / 3),
-    (
-      Icons.monitor_weight_outlined,
-      'Since day 1',
-      _kg,
-      (d, o) => math.max(0, _lost(d)) / math.max(.1, math.max(_lost(d), _lost(o))),
-    ),
+  static final rows =
+      <(IconData, String, String Function(Map), double Function(Map, Map))>[
+        (
+          Icons.restaurant_outlined,
+          'Food',
+          (d) => thousands(_n(d, 'kcal')),
+          (d, _) => _of(d, 'kcal', 'kcalGoal'),
+        ),
+        // kcal over their own target, added up this week: the longer bar ate more extra
+        (
+          Icons.local_fire_department_outlined,
+          'Extra kcal',
+          (d) =>
+              '${_n(d, 'weekExtra') > 0 ? '+' : ''}${thousands(_n(d, 'weekExtra'))}',
+          (d, o) =>
+              _n(d, 'weekExtra') /
+              math.max(1, math.max(_n(d, 'weekExtra'), _n(o, 'weekExtra'))),
+        ),
+        (
+          Icons.water_drop_outlined,
+          'Water',
+          (d) => '${litres(_n(d, 'water'))} L',
+          (d, _) => _of(d, 'water', 'waterGoal'),
+        ),
+        (
+          Icons.directions_walk_rounded,
+          'Steps',
+          (d) => thousands(_n(d, 'steps')),
+          (d, _) => _of(d, 'steps', 'stepTarget'),
+        ),
+        (
+          Icons.fitness_center_rounded,
+          'Gym',
+          (d) => '${_n(d, 'gymThisWeek')} of 3',
+          (d, _) => _n(d, 'gymThisWeek') / 3,
+        ),
+        (
+          Icons.monitor_weight_outlined,
+          'Since day 1',
+          _kg,
+          (d, o) =>
+              math.max(0, _lost(d)) /
+              math.max(.1, math.max(_lost(d), _lost(o))),
+        ),
+      ];
+
+  static const nudges = [
+    'Proud of you',
+    'Gym together tonight?',
+    'Drink some water',
+    'Walk after dinner?',
   ];
 
-  static const nudges = ['Proud of you', 'Gym together tonight?', 'Drink some water', 'Walk after dinner?'];
+  /// A summary from an earlier day: today's counts start again at 0, the week's stay.
+  static Map<String, dynamic> _fresh(Map<String, dynamic> d, bool stale) =>
+      stale ? {...d, 'kcal': 0, 'water': 0, 'steps': 0} : d;
 
   @override
   Widget build(BuildContext context) {
     final t = Daur.of(context);
-    final them = this.them;
     final linked = name.isNotEmpty;
-    final stale = them != null && them['day'] != me['day'];
+    final stale = this.them != null && this.them!['day'] != me['day'];
+    final them = this.them == null ? null : _fresh(this.them!, stale);
     final mine = legs(me), theirs = them == null || stale ? 0 : legs(them);
-    // a streak kept together: both had a full day on each of the last N days, so N is the shorter one
-    final together = them == null ? 0 : math.min(_n(me, 'streak'), _n(them, 'streak'));
+    // a streak kept together: both logged on each of the last N days, so N is the shorter one
+    final together = them == null
+        ? 0
+        : math.min(_n(me, 'streak'), _n(them, 'streak'));
     final gap = (mine - theirs).abs();
     final meals = gap == 1 ? 'meal' : 'meals';
     final both = mine == 4 && theirs == 4;
     final line = !linked
-        ? 'Run today\'s lap together'
+        ? 'Invite your partner to start a streak'
         : them == null
-        ? (loading ? '' : 'Their runner shows up once they open Daur')
+        ? (loading ? ' ' : 'Shows up once they open Daur')
         : stale
         ? '$name hasn\'t opened Daur today'
         : both
@@ -250,271 +398,528 @@ class SideBySide extends StatelessWidget {
         : mine > theirs
         ? 'You\'re $gap $meals ahead · nudge $name'
         : '$name is $gap $meals ahead · catch up';
-    final quick = MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 1200);
+    final other = them;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _StreakCard(together: together, linked: linked, name: name, myPhoto: myPhoto, photo: photo),
-        const SizedBox(height: 20),
-        _Week(mine: days(me), theirs: days(them), linked: linked),
-        if (linked && them != null) ...[
-          const SizedBox(height: 24),
-          _Race(me: me, them: them, name: name, onStake: onStake),
-          const SizedBox(height: 24),
-          _TeamSteps(mine: days(me), theirs: days(them)),
-        ],
-        const SizedBox(height: 24),
-        Text('Today', style: t.meta()),
-        // two runners on one track: yellow is you on the inside lane, cream is them outside
         // both closed today: confetti, also when the page opens on such a day
         Confetti(
           burst: both,
           onShow: true,
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: 1),
-            duration: quick,
-            curve: Curves.easeOutCubic,
-            builder: (context, k, _) => AspectRatio(
-              aspectRatio: TrackPainter.w / TrackPainter.h,
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: CustomPaint(painter: _TwoRunners(mine * 100 * k, linked ? theirs * 100 * k : null, t)),
-                  ),
-                  Center(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Text('$mine', style: t.x(52, color: t.accent)),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          child: Text('&', style: t.x(22, color: t.ink2)),
-                        ),
-                        Text(linked && them != null ? '$theirs' : '–', style: t.x(52)),
-                      ],
+          child: Panel(
+            padding: const EdgeInsets.fromLTRB(12, 20, 12, 16),
+            child: Column(
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: _Side(
+                        name: 'You',
+                        photo: myPhoto,
+                        meals: mine,
+                        color: t.accent,
+                      ),
                     ),
+                    _Between(together: together, linked: linked),
+                    Expanded(
+                      child: linked
+                          ? _Side(
+                              name: name,
+                              photo: photo,
+                              meals: them == null ? null : theirs,
+                              color: t.ink,
+                              onTap: onOpen,
+                            )
+                          : const _EmptySide(),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (both) ...[
+                      const Dau(mood: DauMood.cheer, size: 44),
+                      const SizedBox(width: 6),
+                    ],
+                    Flexible(
+                      child: Text(
+                        line,
+                        style: t.body(),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ],
+                ),
+                if (linked && them != null)
+                  Text(
+                    'One logged meal each keeps the streak',
+                    style: t.meta(),
+                    textAlign: TextAlign.center,
                   ),
-                  Align(
-                    alignment: const Alignment(0, .42),
-                    child: Text('meals today', style: t.meta()),
+                if (linked && onNudge != null) ...[
+                  const SizedBox(height: 16),
+                  _Nudges(name: name, onNudge: onNudge!),
+                ],
+              ],
+            ),
+          ),
+        ),
+        if (linked) ...[
+          const SectionHead('Today'),
+          SlideIn(
+            i: 0,
+            child: Panel(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Flexible(child: _who(t, 'You', t.accent)),
+                      const SizedBox(width: 12),
+                      Flexible(child: _who(t, name, t.ink)),
+                    ],
                   ),
+                  for (final (icon, label, value, frac) in rows)
+                    _Versus(
+                      icon: icon,
+                      label: label,
+                      mine: value(me),
+                      theirs: other == null ? '–' : value(other),
+                      a: frac(me, other ?? const {}),
+                      b: other == null ? 0 : frac(other, me),
+                    ),
                 ],
               ),
             ),
           ),
+        ],
+        const SectionHead('This week'),
+        SlideIn(
+          i: 1,
+          child: _Week(
+            mine: days(me),
+            theirs: days(them),
+            linked: linked,
+            name: name,
+          ),
         ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (both) const Dau(mood: DauMood.cheer, size: 56),
-            Flexible(
-              child: Text(line, style: t.body(), textAlign: TextAlign.center),
+        if (linked && them != null) ...[
+          const SizedBox(height: 10),
+          SlideIn(
+            i: 2,
+            child: _Race(
+              me: me,
+              them: this.them!,
+              name: name,
+              myPhoto: myPhoto,
+              photo: photo,
+              onStake: onStake,
             ),
-          ],
-        ),
-        if (linked) ...[
-          const SizedBox(height: 16),
-          for (final (icon, label, value, frac) in rows)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 7),
-              child: Row(
-                children: [
-                  Expanded(child: _Bar(value(me), frac(me, them ?? const {}), t.accent, toLeft: true)),
-                  SizedBox(
-                    width: 76,
-                    child: Column(
-                      children: [
-                        Icon(icon, size: 22, color: t.ink),
-                        const SizedBox(height: 2),
-                        Text(label, style: t.meta(), maxLines: 1, overflow: TextOverflow.ellipsis),
-                      ],
-                    ),
-                  ),
-                  Expanded(
-                    child: them == null
-                        ? Text('–', style: t.body())
-                        : _Bar(value(them), frac(them, me), t.ink, toLeft: false),
-                  ),
-                ],
-              ),
-            ),
-          if (onNudge != null) ...[
-            const SizedBox(height: 16),
-            Text('Nudge $name', style: t.meta()),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final text in nudges)
-                  ActionChip(
-                    avatar: Icon(Icons.favorite_rounded, size: 16, color: t.onAccent),
-                    label: Text(text, style: t.sec(t.onAccent)),
-                    backgroundColor: t.accent,
-                    side: BorderSide.none,
-                    shape: const StadiumBorder(),
-                    onPressed: () {
-                      HapticFeedback.lightImpact();
-                      onNudge!(text);
-                    },
-                  ),
-              ],
-            ),
-          ],
+          ),
+          const SizedBox(height: 10),
+          SlideIn(
+            i: 3,
+            child: _TeamSteps(mine: days(me), theirs: days(them), name: name),
+          ),
         ],
       ],
     );
   }
 }
 
-/// The streak you keep together, on a yellow card with both faces (the partner's slot is an empty
-/// ring with a plus until you're linked).
-class _StreakCard extends StatelessWidget {
-  const _StreakCard({
-    required this.together,
-    required this.linked,
+/// Whose colour is whose: a dot and a name.
+Widget _who(Daur t, String name, Color c) => Row(
+  mainAxisSize: MainAxisSize.min,
+  children: [
+    Container(
+      width: 10,
+      height: 10,
+      decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+    ),
+    const SizedBox(width: 6),
+    Flexible(
+      child: Text(
+        name,
+        style: t.meta(t.ink),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    ),
+  ],
+);
+
+/// One of the two: the face, today's meals as the ring round it, the name and the count.
+class _Side extends StatelessWidget {
+  const _Side({
     required this.name,
-    required this.myPhoto,
     required this.photo,
+    required this.meals,
+    required this.color,
+    this.onTap,
   });
-  final int together;
-  final bool linked;
   final String name;
-  final String? myPhoto, photo;
+  final String? photo;
+  final int? meals; // null: nothing from them yet
+  final Color color;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final t = Daur.of(context);
-    Widget face(String label, String? photo, {bool empty = false}) => Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(color: t.accent, shape: BoxShape.circle),
-      child: CircleAvatar(
-        radius: 24,
-        backgroundColor: empty ? t.accent : t.ground,
-        foregroundImage: photo == null ? null : NetworkImage(photo),
-        child: empty
-            ? Container(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: t.onAccent.withValues(alpha: .5), width: 2),
-                ),
-                alignment: Alignment.center,
-                child: Icon(Icons.add_rounded, color: t.onAccent),
-              )
-            : Text(label[0], style: t.body(color: t.ink)),
-      ),
+    final body = Column(
+      children: [
+        Face(
+          name: name,
+          photo: photo,
+          size: 92,
+          stroke: 7,
+          ring: (meals ?? 0) / 4,
+          color: color,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          name,
+          style: t.body(),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            meals == null ? '–' : '$meals of 4 meals',
+            style: t.meta(),
+          ),
+        ),
+      ],
     );
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 16, 20, 16),
-      decoration: BoxDecoration(color: t.accent, borderRadius: BorderRadius.circular(24)),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 96,
-            height: 54,
-            child: Stack(
-              children: [
-                face('You', myPhoto),
-                Positioned(left: 40, child: face(name.isEmpty ? '?' : name, photo, empty: !linked)),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                FlameCount(count: together, color: t.onAccent, size: 30, textSize: 36),
-                Text(
-                  linked ? 'days together · both close the day to keep it' : 'Invite your partner to start a streak',
-                  style: t.meta(t.onAccent),
-                ),
-              ],
-            ),
-          ),
-        ],
+    if (onTap == null) return body;
+    return Semantics(
+      button: true,
+      hint: 'Opens their day',
+      child: Press(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: body,
+        ),
       ),
     );
   }
 }
 
-/// The last 7 days: a heart where you both closed the day, else a dot each (yellow you, cream them).
+/// The partner's place before there is one: a dashed ring with a plus.
+class _EmptySide extends StatelessWidget {
+  const _EmptySide();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Daur.of(context);
+    return Column(
+      children: [
+        CustomPaint(
+          painter: _Dashes(t.outline),
+          child: SizedBox.square(
+            dimension: 92,
+            child: Icon(Icons.add_rounded, size: 34, color: t.accent),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text('Your partner', style: t.body(color: t.ink2), maxLines: 1),
+      ],
+    );
+  }
+}
+
+class _Dashes extends CustomPainter {
+  _Dashes(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Rect.fromCircle(
+      center: size.center(Offset.zero),
+      radius: size.shortestSide / 2 - 2,
+    );
+    const n = 20, step = 2 * math.pi / n;
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round
+      ..color = color;
+    for (var i = 0; i < n; i++) {
+      canvas.drawArc(rect, i * step, step * .5, false, p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Dashes o) => o.color != color;
+}
+
+/// Between the two faces: the streak they keep together.
+class _Between extends StatelessWidget {
+  const _Between({required this.together, required this.linked});
+  final int together;
+  final bool linked;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Daur.of(context);
+    return SizedBox(
+      width: 84,
+      height: 92,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: linked
+            ? Semantics(
+                label: '$together days together',
+                excludeSemantics: true,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FlameCount(
+                      count: together,
+                      color: together > 0 ? t.accent : t.ink2,
+                      size: 26,
+                      textSize: 30,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      together == 1 ? 'day together' : 'days together',
+                      style: t.meta(),
+                    ),
+                  ],
+                ),
+              )
+            : Icon(Icons.favorite_rounded, size: 30, color: t.accent),
+      ),
+    );
+  }
+}
+
+/// One-tap messages, each a green pill with a heart.
+class _Nudges extends StatelessWidget {
+  const _Nudges({required this.name, required this.onNudge});
+  final String name;
+  final ValueChanged<String> onNudge;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Daur.of(context);
+    return Semantics(
+      container: true,
+      label: 'Nudge $name',
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          spacing: 8,
+          children: [
+            for (final text in SideBySide.nudges)
+              ActionChip(
+                avatar: Icon(Icons.favorite_rounded, size: 16, color: t.accent),
+                label: Text(
+                  text,
+                  style: t.sec(t.ink).copyWith(fontWeight: FontWeight.w600),
+                ),
+                backgroundColor: t.accentSoft,
+                side: BorderSide.none,
+                shape: const StadiumBorder(),
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  onNudge(text);
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One thing, head to head: your figure, what it is, theirs, over two bars that grow apart from
+/// the middle.
+class _Versus extends StatelessWidget {
+  const _Versus({
+    required this.icon,
+    required this.label,
+    required this.mine,
+    required this.theirs,
+    required this.a,
+    required this.b,
+  });
+  final IconData icon;
+  final String label, mine, theirs;
+  final double a, b; // 0..1
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Daur.of(context);
+    Widget figure(String s, Color c, Alignment at) => Expanded(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: at,
+        child: Text(s, style: t.x(18, color: c)),
+      ),
+    );
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                figure(mine, t.accent, Alignment.centerLeft),
+                const SizedBox(width: 6),
+                Icon(icon, size: 17, color: t.ink2),
+                const SizedBox(width: 5),
+                Text(label, style: t.meta()),
+                const SizedBox(width: 6),
+                figure(theirs, t.ink, Alignment.centerRight),
+              ],
+            ),
+            const SizedBox(height: 7),
+            Row(
+              children: [
+                Expanded(
+                  // the left bar grows from the middle too
+                  child: Transform.flip(
+                    flipX: true,
+                    child: Meter(
+                      frac: a,
+                      delay: const Duration(milliseconds: 250),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Meter(
+                    frac: b,
+                    color: t.ink,
+                    delay: const Duration(milliseconds: 250),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The last 7 days: your meals as the outer ring, theirs inside it, and a heart that beats once
+/// where you both closed the day.
 class _Week extends StatelessWidget {
-  const _Week({required this.mine, required this.theirs, required this.linked});
+  const _Week({
+    required this.mine,
+    required this.theirs,
+    required this.linked,
+    required this.name,
+  });
   final Map<String, (int, int, int, int)> mine, theirs;
   final bool linked;
+  final String name;
 
   @override
   Widget build(BuildContext context) {
     final t = Daur.of(context);
     final ds = mine.keys.toList();
     if (ds.isEmpty) return const SizedBox.shrink();
-    Widget dot(bool full, Color c) => Container(
-      width: 12,
-      height: 12,
-      decoration: BoxDecoration(
-        color: full ? c : null,
-        shape: BoxShape.circle,
-        border: Border.all(color: full ? c : t.lane, width: 1.5),
+    return Panel(
+      padding: const EdgeInsets.fromLTRB(10, 14, 10, 14),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              for (final (i, d) in ds.indexed)
+                Expanded(child: _day(t, i, d, i == ds.length - 1)),
+            ],
+          ),
+          if (linked) ...[
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 16,
+              runSpacing: 6,
+              alignment: WrapAlignment.center,
+              children: [
+                _who(t, 'You', t.accent),
+                _who(t, name, t.ink),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.favorite_rounded, size: 14, color: t.accent),
+                    const SizedBox(width: 5),
+                    Text('both closed', style: t.meta(t.ink)),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ],
       ),
     );
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        for (final (i, d) in ds.indexed)
-          Builder(
-            builder: (context) {
-              final a = (mine[d]?.$1 ?? 0) >= 4, b = (theirs[d]?.$1 ?? 0) >= 4;
-              final today = i == ds.length - 1;
-              return Column(
-                children: [
-                  Text(
-                    'MTWTFSS'[DateTime.parse(d).weekday - 1],
-                    style: today ? t.meta(t.ink).copyWith(fontWeight: FontWeight.w800) : t.meta(),
+  }
+
+  Widget _day(Daur t, int i, String d, bool today) {
+    final a = mine[d]?.$1 ?? 0, b = theirs[d]?.$1 ?? 0;
+    final both = a >= 4 && b >= 4;
+    Widget ring(int n, Color c, double size, Widget? child) => SizedBox.square(
+      dimension: size,
+      child: SpringValue(
+        value: (n / 4).clamp(0, 1).toDouble(),
+        delay: Duration(milliseconds: 60 * i),
+        builder: (context, v) => CustomPaint(
+          painter: RingPainter(v, t, stroke: 4, color: c),
+          child: Center(child: child),
+        ),
+      ),
+    );
+    return Semantics(
+      label:
+          '${today ? 'Today' : 'MTWTFSS'[DateTime.parse(d).weekday - 1]}: ${both
+              ? 'both closed'
+              : linked
+              ? 'you $a, $name $b of 4 meals'
+              : '$a of 4 meals'}',
+      excludeSemantics: true,
+      child: Column(
+        children: [
+          Text(
+            'MTWTFSS'[DateTime.parse(d).weekday - 1],
+            style: today
+                ? t.meta(t.ink).copyWith(fontWeight: FontWeight.w800)
+                : t.meta(),
+          ),
+          const SizedBox(height: 7),
+          both
+              ? Play(
+                  delay: Duration(milliseconds: 80 * i + 200),
+                  duration: const Duration(milliseconds: 600),
+                  curve: Curves.linear,
+                  builder: (context, v, child) => Transform.scale(
+                    scale: 1 + .18 * math.sin(math.pi * v),
+                    child: child,
                   ),
-                  const SizedBox(height: 6),
-                  // the days pop in left to right; each heart beats once as it lands
-                  Play(
-                    delay: Duration(milliseconds: 90 * i),
-                    duration: const Duration(milliseconds: 900),
-                    curve: Curves.linear,
-                    builder: (context, v, child) =>
-                        Transform.scale(scale: Curves.elasticOut.transform((v / .6).clamp(0, 1)), child: child),
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: a && b ? t.accent : t.infield,
-                        shape: BoxShape.circle,
-                        border: today ? Border.all(color: t.ink, width: 2) : null,
-                      ),
-                      alignment: Alignment.center,
-                      child: a && b
-                          ? Play(
-                              delay: Duration(milliseconds: 90 * i + 450),
-                              duration: const Duration(milliseconds: 600),
-                              curve: Curves.linear,
-                              builder: (context, v, child) =>
-                                  Transform.scale(scale: 1 + .35 * math.sin(math.pi * v), child: child),
-                              child: Icon(Icons.favorite_rounded, size: 20, color: t.onAccent),
-                            )
-                          : Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                dot(a, t.accent),
-                                if (linked) ...[const SizedBox(width: 4), dot(b, t.ink)],
-                              ],
-                            ),
+                  child: Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: t.accent,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.favorite_rounded,
+                      size: 20,
+                      color: t.onAccent,
                     ),
                   ),
-                ],
-              );
-            },
-          ),
-      ],
+                )
+              : ring(a, t.accent, 38, linked ? ring(b, t.ink, 25, null) : null),
+        ],
+      ),
     );
   }
 }
@@ -522,12 +927,26 @@ class _Week extends StatelessWidget {
 /// This week's race, Saturday to Friday: points for each of you, who leads, and the fun stake the
 /// loser pays (either of you sets it; the newer one counts).
 class _Race extends StatelessWidget {
-  const _Race({required this.me, required this.them, required this.name, required this.onStake});
+  const _Race({
+    required this.me,
+    required this.them,
+    required this.name,
+    required this.myPhoto,
+    required this.photo,
+    required this.onStake,
+  });
   final Map<String, dynamic> me, them;
   final String name;
+  final String? myPhoto, photo;
   final ValueChanged<String?>? onStake;
 
-  static const stakes = ['Makes tea', 'Cooks dinner', 'Gives a massage', 'Picks the movie', 'Does the dishes'];
+  static const stakes = [
+    'Makes tea',
+    'Cooks dinner',
+    'Gives a massage',
+    'Picks the movie',
+    'Does the dishes',
+  ];
 
   Future<void> _pick(BuildContext context, String? now) async {
     final t = Daur.of(context);
@@ -537,7 +956,12 @@ class _Race extends StatelessWidget {
       isScrollControlled: true,
       backgroundColor: t.sheet,
       builder: (context) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          4,
+          20,
+          20 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -549,17 +973,50 @@ class _Race extends StatelessWidget {
               runSpacing: 8,
               children: [
                 for (final x in stakes)
-                  ChoiceChip(label: Text(x), selected: x == now, onSelected: (_) => Navigator.pop(context, x)),
+                  ChoiceChip(
+                    label: Text(
+                      x,
+                      style: t
+                          .sec(x == now ? t.onAccent : t.ink)
+                          .copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    selected: x == now,
+                    showCheckmark: false,
+                    selectedColor: t.accent,
+                    backgroundColor: t.accentSoft,
+                    side: BorderSide.none,
+                    shape: const StadiumBorder(),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 10,
+                    ),
+                    onSelected: (_) => Navigator.pop(context, x),
+                  ),
               ],
             ),
+            const SizedBox(height: 12),
             TextField(
               controller: text,
               maxLength: 40,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(hintText: 'Or your own, e.g. Buys fuchka'),
+              cursorColor: t.accent,
+              decoration: InputDecoration(
+                hintText: 'Or your own, e.g. Buys fuchka',
+                hintStyle: t.sec(),
+                filled: true,
+                fillColor: t.ground,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(Daur.rInner),
+                  borderSide: BorderSide.none,
+                ),
+              ),
               onSubmitted: (v) => Navigator.pop(context, v.trim()),
             ),
-            if (now != null) TextButton(onPressed: () => Navigator.pop(context, ''), child: const Text('No stake')),
+            if (now != null)
+              TextButton(
+                onPressed: () => Navigator.pop(context, ''),
+                child: const Text('No stake'),
+              ),
           ],
         ),
       ),
@@ -574,101 +1031,146 @@ class _Race extends StatelessWidget {
     final today = me['day'] as String? ?? dayKey(DateTime.now());
     final from = raceWeekStart(today);
     final a = racePoints(me, from), b = racePoints(them, from);
-    final day = DateTime.parse(today).difference(DateTime.parse(from)).inDays + 1;
+    final day =
+        DateTime.parse(today).difference(DateTime.parse(from)).inDays + 1;
     final top = math.max(1, math.max(a, b));
     // the newer stake counts: either of you can change it
-    final mineNewer = (me['stakeAt'] as String? ?? '').compareTo(them['stakeAt'] as String? ?? '') >= 0;
+    final mineNewer =
+        (me['stakeAt'] as String? ?? '').compareTo(
+          them['stakeAt'] as String? ?? '',
+        ) >=
+        0;
     final stake = (mineNewer ? me['stake'] : them['stake']) as String?;
-    Widget lane(String who, int pts, Color c, bool lead) => Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 70,
-            child: Text(who, style: t.body(), maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
-          Expanded(
-            child: Container(
-              height: 26,
-              decoration: BoxDecoration(color: t.infield, borderRadius: BorderRadius.circular(13)),
-              alignment: Alignment.centerLeft,
-              // the bars race out; the leader's trophy drops in when they've stopped
-              child: Play(
-                delay: const Duration(milliseconds: 200),
-                duration: const Duration(milliseconds: 1500),
-                curve: Curves.linear,
-                builder: (context, v, _) => FractionallySizedBox(
-                  widthFactor:
-                      math.max(.08, pts / top) * Curves.easeOutBack.transform((v / .7).clamp(0, 1)).clamp(.0, 1.1),
-                  child: Container(
-                    decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(13)),
-                    alignment: Alignment.centerRight,
-                    padding: const EdgeInsets.only(right: 4),
-                    child: lead && v > .7
-                        ? Transform.scale(
-                            scale: Curves.elasticOut.transform(((v - .7) / .3).clamp(0, 1)),
-                            child: Icon(Icons.emoji_events_rounded, size: 18, color: t.onAccent),
-                          )
-                        : null,
-                  ),
+    Widget lane(String who, String? photo, int pts, Color c, bool lead) =>
+        Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: Row(
+            children: [
+              Face(name: who, photo: photo, size: 38),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  who,
+                                  style: t.body(),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              // the leader's trophy springs in once the bars have run
+                              if (lead)
+                                Play(
+                                  delay: const Duration(milliseconds: 900),
+                                  duration: const Duration(milliseconds: 700),
+                                  curve: Curves.elasticOut,
+                                  builder: (context, v, child) =>
+                                      Transform.scale(scale: v, child: child),
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(left: 5),
+                                    child: Icon(
+                                      Icons.emoji_events_rounded,
+                                      size: 18,
+                                      color: t.accent,
+                                      semanticLabel: 'leads',
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(thousands(pts), style: t.x(17)),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Meter(
+                      frac: pts / top,
+                      height: 10,
+                      color: c,
+                      delay: const Duration(milliseconds: 250),
+                    ),
+                  ],
                 ),
               ),
-            ),
+            ],
           ),
-          SizedBox(
-            width: 58,
-            child: Text(
-              thousands(pts),
-              style: t.x(15, color: c),
-              textAlign: TextAlign.right,
-            ),
-          ),
-        ],
-      ),
-    );
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-      decoration: BoxDecoration(color: t.infield.withValues(alpha: .5), borderRadius: BorderRadius.circular(20)),
+        );
+    return Panel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Expanded(child: Text('Race this week', style: t.body())),
-              Text(day >= 7 ? 'last day' : 'day $day of 7 · ends Friday', style: t.meta()),
+              const SizedBox(width: 8),
+              RowEnd(
+                share: .42,
+                child: Text(
+                  day >= 7 ? 'last day' : 'day $day of 7 · ends Friday',
+                  style: t.meta(),
+                ),
+              ),
             ],
           ),
-          lane('You', a, t.accent, a > b),
-          lane(name, b, t.ink, b > a),
-          const SizedBox(height: 8),
+          lane('You', myPhoto, a, t.accent, a > b),
+          lane(name, photo, b, t.ink, b > a),
+          const SizedBox(height: 14),
           Text(
             a == b
                 ? 'Tied'
                 : a > b
                 ? 'You lead by ${thousands(a - b)}'
                 : '$name leads by ${thousands(b - a)}',
-            style: t.meta(t.ink),
+            style: t.body(),
           ),
-          Text('Up to 300 a day: 100 each for meals, water and steps', style: t.meta()),
-          InkWell(
-            onTap: onStake == null ? null : () => _pick(context, stake),
-            borderRadius: BorderRadius.circular(12),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Row(
-                children: [
-                  Icon(Icons.redeem_rounded, color: t.accent),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      stake == null
-                          ? 'Add a fun stake for the loser'
-                          : 'Loser ${stake[0].toLowerCase()}${stake.substring(1)}',
-                      style: t.body(color: stake == null ? t.ink2 : t.ink),
+          Text(
+            'Up to 300 a day: 100 each for meals, water and steps',
+            style: t.meta(),
+          ),
+          const SizedBox(height: 14),
+          Material(
+            color: t.accentSoft,
+            borderRadius: BorderRadius.circular(Daur.rInner),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onStake == null ? null : () => _pick(context, stake),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 13,
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.redeem_rounded, size: 22, color: t.accent),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        stake == null || stake.isEmpty
+                            ? 'Add a fun stake for the loser'
+                            : 'Loser ${stake[0].toLowerCase()}${stake.substring(1)}',
+                        style: t
+                            .sec(t.ink)
+                            .copyWith(fontWeight: FontWeight.w600),
+                      ),
                     ),
-                  ),
-                  if (onStake != null) Icon(Icons.edit_outlined, size: 18, color: t.ink2),
-                ],
+                    if (onStake != null)
+                      Icon(
+                        stake == null
+                            ? Icons.chevron_right_rounded
+                            : Icons.edit_outlined,
+                        size: 20,
+                        color: t.ink2,
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -680,163 +1182,116 @@ class _Race extends StatelessWidget {
 
 /// One goal for two: both people's steps this week against both step targets added up.
 class _TeamSteps extends StatelessWidget {
-  const _TeamSteps({required this.mine, required this.theirs});
+  const _TeamSteps({
+    required this.mine,
+    required this.theirs,
+    required this.name,
+  });
   final Map<String, (int, int, int, int)> mine, theirs;
+  final String name;
 
   @override
   Widget build(BuildContext context) {
     final t = Daur.of(context);
-    int sum(Map<String, (int, int, int, int)> m, int Function((int, int, int, int)) f) =>
-        m.values.fold(0, (a, x) => a + f(x));
+    int sum(
+      Map<String, (int, int, int, int)> m,
+      int Function((int, int, int, int)) f,
+    ) => m.values.fold(0, (a, x) => a + f(x));
     final a = sum(mine, (x) => x.$2), b = sum(theirs, (x) => x.$2);
     final goal = math.max(1, sum(mine, (x) => x.$3) + sum(theirs, (x) => x.$3));
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(child: Text('Team goal · steps this week', style: t.meta())),
-            Text('${(100 * (a + b) / goal).round()}%', style: t.meta(t.ink)),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text.rich(
-          TextSpan(
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              TextSpan(text: thousands(a + b), style: t.x(24)),
-              TextSpan(text: '  of ${thousands(goal)}', style: t.sec()),
+              Expanded(
+                child: Text('Team goal · steps this week', style: t.body()),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '${(100 * (a + b) / goal).round()}%',
+                style: t.x(17, color: t.accent),
+              ),
             ],
           ),
-        ),
-        const SizedBox(height: 8),
-        // yours, then theirs, in one bar
-        ClipRRect(
-          borderRadius: BorderRadius.circular(7),
-          child: SizedBox(
-            height: 14,
-            // yours fills first, then theirs pours in after it
+          const SizedBox(height: 10),
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: thousands(a + b),
+                  style: t.x(28, weight: FontWeight.w800),
+                ),
+                TextSpan(text: '  of ${thousands(goal)}', style: t.sec()),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          // yours, then theirs, in one bar: yours fills first, theirs pours in after it
+          SizedBox(
+            height: 12,
+            width: double.infinity,
             child: Play(
               delay: const Duration(milliseconds: 300),
-              duration: const Duration(milliseconds: 1600),
+              duration: const Duration(milliseconds: 1500),
               curve: Curves.linear,
-              builder: (context, v, _) => LayoutBuilder(
-                builder: (context, c) {
-                  final va = Curves.easeOutCubic.transform((v / .55).clamp(0, 1));
-                  final vb = Curves.easeOutCubic.transform(((v - .4) / .6).clamp(0, 1));
-                  final wa = c.maxWidth * math.min(1, a / goal);
-                  return Stack(
-                    children: [
-                      Container(color: t.infield),
-                      Positioned(
-                        left: 0,
-                        top: 0,
-                        bottom: 0,
-                        width: wa * va,
-                        child: Container(color: t.accent),
+              builder: (context, v, _) => CustomPaint(
+                painter: _TeamBar(
+                  a /
+                      goal *
+                      Curves.easeOutCubic.transform((v / .55).clamp(0, 1)),
+                  b /
+                      goal *
+                      Curves.easeOutCubic.transform(
+                        ((v - .4) / .6).clamp(0, 1),
                       ),
-                      Positioned(
-                        left: wa,
-                        top: 0,
-                        bottom: 0,
-                        width: c.maxWidth * math.max(0, math.min(1 - a / goal, b / goal)) * vb,
-                        child: Container(color: t.ink),
-                      ),
-                    ],
-                  );
-                },
+                  t,
+                ),
               ),
             ),
           ),
-        ),
-      ],
-    );
-  }
-}
-
-/// One side of a head-to-head row: the value over a bar that grows away from the middle.
-class _Bar extends StatelessWidget {
-  const _Bar(this.value, this.frac, this.color, {required this.toLeft});
-  final String value;
-  final double frac;
-  final Color color;
-  final bool toLeft;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Daur.of(context);
-    return Column(
-      crossAxisAlignment: toLeft ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-      children: [
-        Text(value, style: t.x(17, color: color), maxLines: 1),
-        const SizedBox(height: 6),
-        Container(
-          height: 10,
-          decoration: BoxDecoration(color: t.infield, borderRadius: BorderRadius.circular(5)),
-          alignment: toLeft ? Alignment.centerRight : Alignment.centerLeft,
-          // grows out from the middle
-          child: Play(
-            delay: const Duration(milliseconds: 250),
-            duration: const Duration(milliseconds: 1100),
-            curve: Curves.easeOutBack,
-            builder: (context, v, child) =>
-                FractionallySizedBox(widthFactor: (frac.clamp(0, 1) * v).clamp(0, 1).toDouble(), child: child),
-            child: Container(
-              decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(5)),
-            ),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Flexible(child: _who(t, 'You  ${thousands(a)}', t.accent)),
+              const SizedBox(width: 12),
+              Flexible(child: _who(t, '$name  ${thousands(b)}', t.ink)),
+            ],
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
 
-/// Today's track with two runners: you (TrackPainter's own runner, yellow, inside) and your partner
-/// (cream, on the outer lane). [theirs] null = not linked yet: the outer lane stays empty.
-class _TwoRunners extends CustomPainter {
-  _TwoRunners(this.mine, this.theirs, this.t);
-  final double mine;
-  final double? theirs;
+class _TeamBar extends CustomPainter {
+  _TeamBar(this.a, this.b, this.t);
+  final double a, b; // shares of the goal
   final Daur t;
-
-  // the runner's lane pushed out one lane, about the infield's centre (201, 125)
-  static final _outer = () {
-    const sx = 1.09, sy = 1.156;
-    final m = Float64List(16)
-      ..[0] = sx
-      ..[5] = sy
-      ..[10] = 1
-      ..[12] = 201 * (1 - sx)
-      ..[13] = 125 * (1 - sy)
-      ..[15] = 1;
-    return TrackPainter.lane().transform(m).computeMetrics().first;
-  }();
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.save();
-    TrackPainter(mine, t).paint(canvas, size);
-    canvas.restore();
-    final theirs = this.theirs;
-    if (theirs == null) return;
-    final (s, o) = TrackPainter.fit(size);
-    canvas.translate(o.dx, o.dy);
-    canvas.scale(s);
-    final m = theirs.clamp(0, 400) / 400;
-    if (m > 0) {
-      canvas.drawPath(
-        _outer.extractPath(0, _outer.length * m),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 6
-          ..strokeCap = StrokeCap.round
-          ..color = t.ink.withValues(alpha: .55),
-      );
-    }
-    final p = _outer.getTangentForOffset(_outer.length * m)!.position;
-    canvas.drawCircle(p, 11.75, Paint()..color = t.ground);
-    canvas.drawCircle(p, 10, Paint()..color = t.ink);
+    canvas.clipRRect(
+      RRect.fromRectAndRadius(
+        Offset.zero & size,
+        Radius.circular(size.height / 2),
+      ),
+    );
+    canvas.drawRect(Offset.zero & size, Paint()..color = t.faint);
+    final wa = size.width * a.clamp(0.0, 1.0);
+    final wb = math.min(size.width - wa, size.width * b);
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, wa, size.height),
+      Paint()..color = t.accent,
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(wa, 0, wb, size.height),
+      Paint()..color = t.ink,
+    );
   }
 
   @override
-  bool shouldRepaint(_TwoRunners old) => old.mine != mine || old.theirs != theirs || old.t != t;
+  bool shouldRepaint(_TeamBar o) => o.a != a || o.b != b || o.t != t;
 }

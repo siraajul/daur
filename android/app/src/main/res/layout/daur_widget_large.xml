@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Daur · Today (large): the whole lap and the four meals. The face is drawn by WidgetFace.kt (launchers ignore app fonts in widget layouts). -->
+<!-- Daur · Today (large): the calorie ring and the four meals. The face is drawn by WidgetFace.kt (launchers ignore app fonts in widget layouts). -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root"
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:background="@drawable/daur_widget_bg" android:clipToOutline="true">

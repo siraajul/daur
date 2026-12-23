@@ -51,6 +51,8 @@ dependencies:
   share_plus: ^13.3.1
   firebase_ai: ^4.0.0
   firebase_app_check: ^0.4.8
+  material_ui: any
+  cupertino_ui: any
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -63,6 +65,8 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.14.4
   flutter_native_splash: ^2.4.8
+  fake_cloud_firestore: ^4.4.0
+  firebase_auth_mocks: ^0.15.2
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -76,6 +80,10 @@ flutter:
   uses-material-design: true
 
   # To add assets to your application, add an assets section, like this:
+  assets:
+    - assets/widgets/
+    # Figtree, in the app so the first launch and offline look right (google_fonts finds them by name)
+    - assets/fonts/
   # assets:
   #   - images/a_dot_burr.jpeg
   #   - images/a_dot_ham.jpeg
@@ -106,12 +114,12 @@ flutter:
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
 
-# App icon: track oval + yellow runner on tartan (design/app-icon.html renders the PNGs).
+# App icon: the D-shaped lap on paddy green (design/render_icons.py renders design/app-icon.html).
 flutter_launcher_icons:
   image_path: "design/app-icon.png"
   android: true
   min_sdk_android: 26
-  adaptive_icon_background: "#AD3B26"
+  adaptive_icon_background: "#1B7A4B"
   adaptive_icon_foreground: "design/app-icon-foreground.png"
   adaptive_icon_foreground_inset: 0 # padding is already in the artwork
   adaptive_icon_monochrome: "design/app-icon-monochrome.png" # Android 13+ themed icons
@@ -120,19 +128,20 @@ flutter_launcher_icons:
   web:
     generate: true
     image_path: "design/app-icon.png"
-    background_color: "#AD3B26"
-    theme_color: "#AD3B26"
+    background_color: "#1B7A4B"
+    theme_color: "#1B7A4B"
 
-# Splash: the track mark on tartan (oxblood at night), no white flash.
+# Splash: the mark on the app's own page colour, so it opens onto Today without a flash.
 # Re-running flutter_native_splash:create resets values-v31 styles to the PNG; point
 # windowSplashScreenAnimatedIcon back at @drawable/splash_mark (the sharp vector) afterwards.
 flutter_native_splash:
-  color: "#AD3B26"
-  color_dark: "#3D140C"
-  image: design/app-icon-foreground.png
-  image_dark: design/app-icon-foreground.png
+  color: "#F3F5F1"
+  color_dark: "#0E1311"
+  image: design/app-splash.png
+  image_dark: design/app-splash-dark.png
   android_12:
-    image: design/app-icon-foreground.png
-    color: "#AD3B26"
-    color_dark: "#3D140C"
+    image: design/app-splash.png
+    image_dark: design/app-splash-dark.png
+    color: "#F3F5F1"
+    color_dark: "#0E1311"
   web: true

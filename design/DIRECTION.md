@@ -1,5 +1,30 @@
 # Daur: Direction
 
+## The calm look (current, Dec 2026)
+
+This replaces the colours, type and track described further down. The app icon, the splash, the home-screen widgets and the notification pictures use it too: the icon is a D drawn as a lap with a runner on it, and on launch the runner finishes the lap. The rest of this file is the history of the first look.
+
+- **Feel:** quiet and light. A neutral page, white cards, one accent.
+- **Colour:** paddy green means "done" or "do this next", and only one thing on a screen is solid green. Clay is for over the target, errors and deleting. Tokens live in `lib/theme.dart`, with a dark set beside the light one.
+- **Type:** Figtree throughout, tight and bold for numbers, figures all one width.
+- **Shape:** cards 22, things inside them 14, sheets 28. Cards are 10 apart, page margin 16.
+- **Parts:** `lib/ui.dart` (cards, rows, rings, bars, the week strip, feature intros). Build screens from these before drawing anything new.
+- **Progress:** a ring for a day or a target, a bar for a share, a chart for change over time.
+- **Motion:** things run to their value on a spring, cards give under the finger, lists slide in one after another. All of it jumps to the end when the phone asks for less motion.
+- **How it works:** the app is one guided day. Today is a path from waking to the evening walk (`lib/day.dart`), and the green card on top holds the one step to do now. Finish it and the next one is under it.
+- **Tabs:** Today · Plan · + · Together · You. The + logs anything from any tab (`lib/add_sheet.dart`). There is no menu: the plan and its settings are on Plan, people on Together, results and Settings on You.
+- **Gym:** a full-screen session, one set at a time, that rests and moves on by itself (`lib/session.dart`).
+- **Big moments** (`lib/moments.dart`), all drawn in code: a finished step is stamped and thrown off the pile; the day's or session's numbers burst out from behind Dau; Dau's posture follows the sleep slider; reps and kg roll the way you pressed. Keep it to these few, so they stay moments.
+- **Eating over** (`lib/burn.dart`): 100 kcal or more over the target puts one more step on the path, "Burn off N kcal", once no meal or gym session is waiting. It asks for 300 kcal a day at most, offers six ways with their minutes, and can be let go in one tap; the evening reminder then stays quiet too. Never scold, never ask to skip a meal.
+- **Greeting** (`lib/opening.dart`): on launch, and on coming back after four hours, two lines say how much of the day is left and what is next, then the day rises over them. A tap or a drag skips it. It never shows with reduced motion, a screen reader, or a launch from a widget or notification.
+- **Dau's line** (`lib/remember.dart`): above the green card, one thing he remembers, with him standing on the card's edge. It is always true, made from what was logged up to last night, and stays the same all day. Never about a miss, never guilt, never "I missed you".
+- **The collection** (`lib/finds.dart`, `lib/find_art.dart`, `lib/collection.dart`): 12 fish and 13 fruits, each drawn the first time it's eaten and a named shadow until then. It rewards variety: once counts, amounts never do, and keep-rare food never does. No random prizes, no levels, no countdowns: in a food app those push people to eat more. The drawings are the one place with colours outside the palette, because they are pictures of food.
+- **Medals** (`MedalDisc`): one still to come is the same medal without its colour, not a padlock. The closest one comes first, with what's left to do.
+- **When something can't load** (`Trouble`): what it was, that their own day is safe, and Try again. Never the raw error.
+- **Reminders** (`lib/reminders.dart`): turning them on from the card gives only what the card said (meals and the streak). Water, walk and check-ins are offered later, in one go.
+- **Dau** (`lib/dau.dart`), the mascot, is a doel (magpie-robin), Bangladesh's national bird: green hood, pale belly, one white bar on the wing, marigold beak and legs. Always drawn from the side, flat shapes, no outline. The mood is in the posture: tail cocked and beak open (cheer), level tail and a glance (waiting), puffed up with the tail down and a heavy eyelid (tired), low and long (sprint). Never a smile, pink cheeks, sparkles or arms. One bird on a screen at a time, facing the words beside it. All moods: `design/mascot.png`.
+- **Screenshots:** `flutter test tool/screens.dart` draws every screen in the README from the code. Look at them after changing how something looks, and with `DARK=1` too.
+
 ## Brief
 
 - **App, and who it's for:** a personal 12-week fat-loss app for Siraj (109 kg at the start), built around Bengali home food: ~1,800 kcal/day, 130–150 g protein, 3–3.5 L water, 7–10k steps, gym 3–5×/week.

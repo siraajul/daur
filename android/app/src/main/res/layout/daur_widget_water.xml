@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Daur · Water: litres, 14 glasses, + glass (works in the background). The face is drawn by WidgetFace.kt (launchers ignore app fonts in widget layouts). -->
+<!-- Daur · Water: litres over a rising water line, + glass (works in the background). The face is drawn by WidgetFace.kt (launchers ignore app fonts in widget layouts). -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root"
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:background="@drawable/daur_widget_bg" android:clipToOutline="true">
     <ImageView android:id="@+id/widget_face" android:layout_width="match_parent" android:layout_height="match_parent"
         android:scaleType="fitXY" android:contentDescription="@string/widget_track" />
     <!-- tap target over the drawn button -->
-    <FrameLayout android:id="@+id/water_btn" android:layout_width="40dp" android:layout_height="40dp"
-        android:layout_gravity="bottom|end" android:layout_margin="16dp" android:contentDescription="Add a glass" />
+    <FrameLayout android:id="@+id/water_btn" android:layout_width="44dp" android:layout_height="44dp"
+        android:layout_gravity="bottom|end" android:layout_margin="16dp" android:background="@drawable/daur_widget_tap" android:contentDescription="Add a glass" />
 </FrameLayout>

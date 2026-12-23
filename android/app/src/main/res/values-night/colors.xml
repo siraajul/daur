@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="mark_track">#1D3A2B</color>
+    <color name="mark_run">#5ED199</color>
+    <color name="mark_runner">#E4FBEE</color>
+    <color name="widget_card">#19201C</color>
+</resources>
