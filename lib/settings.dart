@@ -1,6 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageRoute;
 import 'package:material_ui/material_ui.dart';
 
+import 'l10n.dart';
 import 'adaptive.dart';
 import 'cloud.dart';
 import 'reminders_screen.dart';
@@ -36,34 +37,40 @@ class SettingsScreen extends StatelessWidget {
           builder: (context, _) => ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             children: [
-              const PageHeader('Settings'),
+              PageHeader(tr('Settings')),
               const SizedBox(height: 16),
               _Account(s),
-              _Group('App', [
+              _Group(tr('App'), [
+                _Row(
+                  Icons.translate_rounded,
+                  tr('Language'),
+                  bn ? 'বাংলা' : 'English',
+                  () => pickLanguage(context, s),
+                ),
                 _Row(
                   Icons.notifications_outlined,
-                  'Reminders',
+                  tr('Reminders'),
                   !s.remindersOn
-                      ? 'Off'
+                      ? tr('Off')
                       : s.pausedToday
-                      ? 'Paused'
-                      : 'On',
+                      ? tr('Paused')
+                      : tr('On'),
                   () => open(RemindersScreen(store: s)),
                 ),
                 _Row(
                   Icons.widgets_outlined,
-                  'Home-screen widget',
+                  tr('Home-screen widget'),
                   null,
                   () => onAddWidget(context),
                 ),
                 _Row(
                   Icons.shield_outlined,
-                  'Your data',
+                  tr('Your data'),
                   Cloud.instance.conflict != null
-                      ? 'Two copies'
+                      ? tr('Two copies')
                       : Cloud.instance.signedIn
-                      ? 'Backed up'
-                      : 'This phone',
+                      ? tr('Backed up')
+                      : tr('This phone'),
                   () => open(DataScreen(store: s)),
                 ),
               ]),
@@ -167,9 +174,9 @@ class _Account extends StatelessWidget {
     }
     final ok = await confirmPop(
       context,
-      'Sign out?',
-      'Your data stays here and in the cloud.',
-      'Sign out',
+      tr('Sign out?'),
+      tr('Your data stays here and in the cloud.'),
+      tr('Sign out'),
       destructive: true,
     );
     if (ok) await Cloud.instance.signOut();
@@ -195,7 +202,7 @@ class _Account extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    c.error ?? 'Back up and sync your data',
+                    c.error ?? tr('Back up and sync your data'),
                     style: t.sec(c.error != null ? t.alert : t.ink),
                   ),
                 ),
@@ -208,7 +215,7 @@ class _Account extends StatelessWidget {
       );
     }
     final synced = c.lastSync != null;
-    final name = u.displayName ?? u.email ?? 'Signed in';
+    final name = u.displayName ?? u.email ?? tr('Signed in');
     return Panel(
       padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
       child: Row(
@@ -251,8 +258,8 @@ class _Account extends StatelessWidget {
                 Text(
                   c.error ??
                       (synced
-                          ? 'Backed up at ${TimeOfDay.fromDateTime(c.lastSync!).format(context)}'
-                          : 'Syncing…'),
+                          ? tr('Backed up at {0}', [TimeOfDay.fromDateTime(c.lastSync!).format(context)])
+                          : tr('Syncing…')),
                   style: t.meta(c.error != null ? t.alert : null),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -262,7 +269,7 @@ class _Account extends StatelessWidget {
           ),
           IconButton(
             icon: Icon(Icons.logout_rounded, color: t.ink2),
-            tooltip: 'Sign out',
+            tooltip: tr('Sign out'),
             onPressed: () => _signOut(context),
           ),
         ],
@@ -270,3 +277,35 @@ class _Account extends StatelessWidget {
     );
   }
 }
+
+/// English or Bangla. Each is written in itself, so it can be found from the other one.
+Future<void> pickLanguage(BuildContext context, Store s) => showModalBottomSheet<void>(
+  context: context,
+  builder: (sheet) {
+    final t = Daur.of(sheet);
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(tr('Language'), style: t.title(t.sheetInk)),
+            const SizedBox(height: 8),
+            for (final (code, name) in const [('en', 'English'), ('bn', 'বাংলা')])
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                selected: lang == code,
+                title: Text(name, style: t.body(color: t.sheetInk)),
+                trailing: lang == code ? Icon(Icons.check_rounded, color: t.accent) : null,
+                onTap: () {
+                  Navigator.pop(sheet);
+                  if (lang != code) s.setLanguage(code);
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  },
+);

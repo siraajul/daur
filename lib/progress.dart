@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'l10n.dart';
 import 'activity_anim.dart';
 import 'dau.dart';
 import 'badges.dart';
@@ -48,15 +49,15 @@ class ProgressScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('You', style: t.title()),
-                    Text('Day ${s.lap} of $laps', style: t.meta()),
+                    Text(tr('You'), style: t.title()),
+                    Text(tr('Day {0} of {1}', [s.lap, laps]), style: t.meta()),
                   ],
                 ),
               ),
               FilledButton.icon(
                 onPressed: () => logWeight(context, s),
                 icon: Icon(Icons.add_rounded, size: 20, color: t.onAccent),
-                label: Text('Weight', style: t.body(color: t.onAccent)),
+                label: Text(tr('Weight'), style: t.body(color: t.onAccent)),
                 style: FilledButton.styleFrom(
                   backgroundColor: t.accent,
                   minimumSize: const Size(0, 44),
@@ -66,7 +67,7 @@ class ProgressScreen extends StatelessWidget {
               ),
               IconButton(
                 onPressed: onSettings,
-                tooltip: 'Settings',
+                tooltip: tr('Settings'),
                 icon: Icon(Icons.settings_outlined, color: t.ink),
               ),
             ],
@@ -79,7 +80,7 @@ class ProgressScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Pace this week', style: t.head()),
+                Text(tr('Pace this week'), style: t.head()),
                 const SizedBox(height: 4),
                 PaceGauge(
                   change: change,
@@ -87,8 +88,8 @@ class ProgressScreen extends StatelessWidget {
                   kcal: s.kcalGoal,
                   stalled: s.stalled,
                   push: switch (s.push) {
-                    'kcal' => '−${s.kcalCut} kcal a day now',
-                    'steps' => '+2,000 steps a day now',
+                    'kcal' => tr('−{0} kcal a day now', [s.kcalCut]),
+                    'steps' => tr('+2,000 steps a day now'),
                     _ => null,
                   },
                 ),
@@ -96,8 +97,8 @@ class ProgressScreen extends StatelessWidget {
             ),
           ),
           SectionHead(
-            'This week',
-            side: 'Recap',
+            tr('This week'),
+            side: tr('Recap'),
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => RecapScreen(store: s)),
@@ -107,30 +108,30 @@ class ProgressScreen extends StatelessWidget {
           const SizedBox(height: 10),
           CollectionCard(store: s),
           SectionHead(
-            'Strength',
+            tr('Strength'),
             side: s.strength.isEmpty
                 ? null
-                : 'Up in ${s.strength.where((r) => r.now > r.start).length} of ${s.strength.length}',
+                : tr('Up in {0} of {1}', [s.strength.where((r) => r.now > r.start).length, s.strength.length]),
           ),
           _strength(t, s),
-          const SectionHead('Month targets'),
+          SectionHead(tr('Month targets')),
           Row(
             children: [
               for (final (i, (name, range, day)) in s.targets.indexed) ...[
                 if (i > 0) const SizedBox(width: 10),
-                Expanded(child: _target(t, s, name, range, day)),
+                Expanded(child: _target(t, s, tr(name), range, day)),
               ],
             ],
           ),
-          const SectionHead('$laps days'),
+          SectionHead(tr('{0} days', [laps])),
           Panel(child: _Season(store: s)),
           const SizedBox(height: 10),
           RowGroup(
             children: [
               RowLine(
                 icon: Icons.local_fire_department_outlined,
-                title: 'Streak and medals',
-                value: '${s.streak} ${s.streak == 1 ? 'day' : 'days'}',
+                title: tr('Streak and medals'),
+                value: '${s.streak} ${s.streak == 1 ? tr('day') : tr('days')}',
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => StreakScreen(store: s)),
@@ -138,7 +139,7 @@ class ProgressScreen extends StatelessWidget {
               ),
               RowLine(
                 icon: Icons.account_balance_wallet_outlined,
-                title: 'Spending',
+                title: tr('Spending'),
                 value: '৳${thousands(s.spentIn(s.today.substring(0, 7)))}',
                 onTap: () => Navigator.push(
                   context,
@@ -156,7 +157,7 @@ class ProgressScreen extends StatelessWidget {
                 children: [
                   const IconDisc(Icons.monitor_weight_outlined, size: 40),
                   const SizedBox(width: 12),
-                  Expanded(child: Text('All weigh-ins', style: t.body())),
+                  Expanded(child: Text(tr('All weigh-ins'), style: t.body())),
                   Text('${s.weights.length}', style: t.sec()),
                   Icon(Icons.chevron_right_rounded, color: t.ink2),
                 ],
@@ -185,10 +186,10 @@ class ProgressScreen extends StatelessWidget {
         children: [
           Text(
             now == null
-                ? 'Starting weight'
+                ? tr('Starting weight')
                 : s.trendKg != null
-                ? 'Weight · 7-day average'
-                : 'Weight',
+                ? tr('Weight · 7-day average')
+                : tr('Weight'),
             style: t.sec(),
           ),
           const SizedBox(height: 2),
@@ -210,7 +211,7 @@ class ProgressScreen extends StatelessWidget {
                         style: t.x(46, weight: FontWeight.w800),
                       ),
                       const SizedBox(width: 6),
-                      Text('kg', style: t.x(20, color: t.ink2)),
+                      Text(tr('kg'), style: t.x(20, color: t.ink2)),
                     ],
                   ),
                 ),
@@ -227,7 +228,7 @@ class ProgressScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(99),
                   ),
                   child: Text(
-                    '${_signed(diff)} kg',
+                    tr('{0} kg', [_signed(diff)]),
                     style: t.x(15, color: t.accent),
                   ),
                 ),
@@ -248,10 +249,10 @@ class ProgressScreen extends StatelessWidget {
                 spacing: 8,
                 children: [
                   Text(
-                    'Start ${s.startKg.toStringAsFixed(1)}',
+                    tr('Start {0}', [s.startKg.toStringAsFixed(1)]),
                     style: t.meta(),
                   ),
-                  Text('Day ${last!.$3}: ${last.$2} kg', style: t.meta()),
+                  Text(tr('Day {0}: {1} kg', [last!.$3, last.$2]), style: t.meta()),
                 ],
               ),
             ),
@@ -259,8 +260,8 @@ class ProgressScreen extends StatelessWidget {
           const SizedBox(height: 18),
           Semantics(
             label: now == null
-                ? 'Weight chart, no weigh-ins yet'
-                : 'Weight chart: ${now.toStringAsFixed(1)} kilos now, started at ${s.startKg.toStringAsFixed(1)}',
+                ? tr('Weight chart, no weigh-ins yet')
+                : tr('Weight chart: {0} kilos now, started at {1}', [now.toStringAsFixed(1), s.startKg.toStringAsFixed(1)]),
             excludeSemantics: true,
             child: SizedBox(
               height: 190,
@@ -285,7 +286,7 @@ class ProgressScreen extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           if (s.weights.isEmpty)
-            Text('Weigh in to start the chart', style: t.sec())
+            Text(tr('Weigh in to start the chart'), style: t.sec())
           else
             Wrap(
               spacing: 14,
@@ -293,12 +294,12 @@ class ProgressScreen extends StatelessWidget {
                 _legend(
                   t,
                   Container(width: 14, height: 3, color: t.accent),
-                  '7-day average',
+                  tr('7-day average'),
                 ),
                 _legend(
                   t,
                   CircleAvatar(radius: 3, backgroundColor: t.outline),
-                  'weigh-in',
+                  tr('weigh-in'),
                 ),
                 _legend(
                   t,
@@ -310,7 +311,7 @@ class ProgressScreen extends StatelessWidget {
                       borderRadius: BorderRadius.circular(3),
                     ),
                   ),
-                  'month target',
+                  tr('month target'),
                 ),
               ],
             ),
@@ -351,36 +352,36 @@ class ProgressScreen extends StatelessWidget {
     final tiles = <(IconData, String, String, String, double)>[
       (
         Icons.local_fire_department_rounded,
-        'Calories',
+        tr('Calories'),
         f.days == 0 ? '—' : thousands(f.kcal),
         f.days == 0
-            ? 'no full days yet'
+            ? tr('no full days yet')
             : f.kcal > s.kcalGoal
-            ? 'avg · ${thousands(f.kcal - s.kcalGoal)} over goal'
-            : 'avg · goal ${thousands(s.kcalGoal)}',
+            ? tr('avg · {0} over goal', [thousands(f.kcal - s.kcalGoal)])
+            : tr('avg · goal {0}', [thousands(s.kcalGoal)]),
         f.days == 0 ? 0 : f.kcal / s.kcalGoal,
       ),
       (
         Icons.egg_alt_outlined,
-        'Protein',
-        f.days == 0 ? '—' : '${f.protein} g',
-        'avg · goal $lo–$hi g',
+        tr('Protein'),
+        f.days == 0 ? '—' : tr('{0} g', [f.protein]),
+        tr('avg · goal {0}–{1} g', [lo, hi]),
         f.days == 0 ? 0 : f.protein / lo,
       ),
       (
         Icons.fitness_center_rounded,
-        'Gym',
+        tr('Gym'),
         '${s.gymThisWeek}',
-        'sessions · aim 3–5',
+        tr('sessions · aim 3–5'),
         s.gymThisWeek / 3,
       ),
       (
         Icons.bedtime_outlined,
-        'Sleep',
+        tr('Sleep'),
         sleep == null
             ? '—'
-            : '${sleep ~/ 60}h ${(sleep % 60).toString().padLeft(2, '0')}',
-        sleep == null ? 'not tracked yet' : 'avg · goal 7–8 h',
+            : tr('{0}h {1}', [sleep ~/ 60, (sleep % 60).toString().padLeft(2, '0')]),
+        sleep == null ? tr('not tracked yet') : tr('avg · goal 7–8 h'),
         sleep == null ? 0 : sleep / 420,
       ),
     ];
@@ -431,7 +432,7 @@ class ProgressScreen extends StatelessWidget {
                 const SizedBox(height: 10),
                 Meter(
                   frac: frac,
-                  color: frac > 1 && label == 'Calories' && !s.gaining
+                  color: frac > 1 && label == tr('Calories') && !s.gaining
                       ? t.alert
                       : null,
                   delay: const Duration(milliseconds: 250),
@@ -444,22 +445,22 @@ class ProgressScreen extends StatelessWidget {
   }
 
   static String amount(double v, String unit) => switch (unit) {
-    'kg' => '${v == v.roundToDouble() ? v.toInt() : v} kg',
+    'kg' => tr('{0} kg', [v == v.roundToDouble() ? v.toInt() : v]),
     's' =>
       v >= 60
           ? '${v ~/ 60}:${(v.toInt() % 60).toString().padLeft(2, '0')}'
-          : '${v.toInt()} s',
-    _ => '${v.toInt()} reps',
+          : tr('{0} s', [v.toInt()]),
+    _ => tr('{0} reps', [v.toInt()]),
   };
 
   /// Each exercise since its first session: a trend line, start → now, the change.
   Widget _strength(Daur t, Store s) {
     final rows = s.strength;
     if (rows.isEmpty)
-      return const Panel(
+      return Panel(
         child: Tip(
           Icons.fitness_center_rounded,
-          'Log sets on two gym days to see each lift grow',
+          tr('Log sets on two gym days to see each lift grow'),
         ),
       );
     return Panel(
@@ -476,7 +477,7 @@ class ProgressScreen extends StatelessWidget {
               ),
               child: Semantics(
                 label:
-                    '${r.ex}: from ${amount(r.start, r.unit)} to ${amount(r.now, r.unit)}',
+                    tr('{0}: from {1} to {2}', [r.ex, amount(r.start, r.unit), amount(r.now, r.unit)]),
                 excludeSemantics: true,
                 child: Row(
                   children: [
@@ -550,7 +551,7 @@ class ProgressScreen extends StatelessWidget {
         children: [
           Semantics(
             label:
-                'Overall strength ${sum.overall == null ? 'not measured yet' : pct(sum.overall!)}',
+                tr('Overall strength {0}', [sum.overall == null ? tr('not measured yet') : pct(sum.overall!)]),
             excludeSemantics: true,
             child: SizedBox.square(
               dimension: 164,
@@ -570,7 +571,7 @@ class ProgressScreen extends StatelessWidget {
                         sum.overall == null ? '—' : pct(sum.overall!),
                         style: t.x(20, weight: FontWeight.w900),
                       ),
-                      Text('overall', style: t.meta()),
+                      Text(tr('overall'), style: t.meta()),
                     ],
                   ),
                 ),
@@ -582,7 +583,7 @@ class ProgressScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Overall strength', style: t.body()),
+                Text(tr('Overall strength'), style: t.body()),
                 const SizedBox(height: 8),
                 for (final (i, a) in order.indexed)
                   Padding(
@@ -599,7 +600,7 @@ class ProgressScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Expanded(child: Text(a, style: t.sec(t.ink))),
+                        Expanded(child: Text(tr(a), style: t.sec(t.ink))),
                         RowEnd(
                           share: .17,
                           child: Text(
@@ -648,7 +649,7 @@ class ProgressScreen extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(range, style: t.x(17)),
           ),
-          Text('day $day', style: t.meta(hit ? t.accent : null)),
+          Text(tr('day {0}', [day]), style: t.meta(hit ? t.accent : null)),
         ],
       ),
     );
@@ -668,7 +669,7 @@ class ProgressScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 0, 8, 24),
             children: [
-              Text('Weigh-ins', style: t.title(t.sheetInk)),
+              Text(tr('Weigh-ins'), style: t.title(t.sheetInk)),
               const SizedBox(height: 8),
               for (final (i, w) in ws.indexed)
                 Container(
@@ -696,11 +697,11 @@ class ProgressScreen extends StatelessWidget {
                         ),
                       const SizedBox(width: 12),
                       Text(
-                        '${w.kg.toStringAsFixed(1)} kg',
+                        tr('{0} kg', [w.kg.toStringAsFixed(1)]),
                         style: t.x(16, color: t.sheetInk),
                       ),
                       IconButton(
-                        tooltip: 'Delete this weigh-in',
+                        tooltip: tr('Delete this weigh-in'),
                         icon: Icon(
                           Icons.close_rounded,
                           size: 20,
@@ -711,7 +712,7 @@ class ProgressScreen extends StatelessWidget {
                           s.removeWeight(w);
                           undoToast(
                             context,
-                            'Weigh-in deleted',
+                            tr('Weigh-in deleted'),
                             () => s.restore(snap),
                           );
                         },
@@ -730,12 +731,12 @@ class ProgressScreen extends StatelessWidget {
   static Future<void> logWeight(BuildContext context, Store store) async {
     final v = await askNumber(
       context,
-      'Weight this morning',
+      tr('Weight this morning'),
       initial: store.weighedToday ? store.latestKg!.toStringAsFixed(1) : null,
       hint: store.latestKg == null
           ? null
-          : 'Last ${store.latestKg!.toStringAsFixed(1)}',
-      suffix: 'kg',
+          : tr('Last {0}', [store.latestKg!.toStringAsFixed(1)]),
+      suffix: tr('kg'),
       decimal: true,
       min: 20,
       max: 300,
@@ -822,7 +823,7 @@ class _Season extends StatelessWidget {
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text('Each square is a day', style: t.meta()),
+              Text(tr('Each square is a day'), style: t.meta()),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -830,7 +831,7 @@ class _Season extends StatelessWidget {
                   const SizedBox(width: 4),
                   for (final f in const [0.0, .5, .75, 1.0]) key(f),
                   const SizedBox(width: 4),
-                  Text('4 meals', style: t.meta()),
+                  Text(tr('4 meals'), style: t.meta()),
                 ],
               ),
             ],
@@ -892,7 +893,7 @@ class _WeightChart extends CustomPainter {
       final l = label(kg.toStringAsFixed(0));
       l.paint(canvas, Offset(0, y(kg) - l.height / 2));
     }
-    for (final (d, text) in [(0, 'Day 1'), (days - 1, 'Day $days')]) {
+    for (final (d, text) in [(0, tr('Day 1')), (days - 1, tr('Day {0}', [days]))]) {
       final l = label(text);
       l.paint(
         canvas,

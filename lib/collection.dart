@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'l10n.dart';
 import 'dau.dart';
 import 'find_art.dart';
 import 'finds.dart';
@@ -37,7 +38,7 @@ class CollectionScreen extends StatelessWidget {
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
-                const PageHeader('Dau\'s collection'),
+                PageHeader(tr('Dau\'s collection')),
                 const SizedBox(height: 12),
                 Panel(
                   padding: const EdgeInsets.fromLTRB(20, 18, 16, 18),
@@ -48,7 +49,7 @@ class CollectionScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Semantics(
-                              label: '$n of ${finds.length} found',
+                              label: tr('{0} of {1} found', [n, finds.length]),
                               excludeSemantics: true,
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,
@@ -58,7 +59,7 @@ class CollectionScreen extends StatelessWidget {
                                   children: [
                                     Text('$n', style: t.x(46, weight: FontWeight.w800)),
                                     const SizedBox(width: 6),
-                                    Text('of ${finds.length}', style: t.x(20, color: t.ink2)),
+                                    Text(tr('of {0}', [finds.length]), style: t.x(20, color: t.ink2)),
                                   ],
                                 ),
                               ),
@@ -66,8 +67,8 @@ class CollectionScreen extends StatelessWidget {
                             const SizedBox(height: 6),
                             Text(
                               n == 0
-                                  ? 'Eat a fish or a fruit, and it gets drawn here.'
-                                  : 'Each new one you eat gets drawn here. Once is enough.',
+                                  ? tr('Eat a fish or a fruit, and it gets drawn here.')
+                                  : tr('Each new one you eat gets drawn here. Once is enough.'),
                               style: t.sec(),
                             ),
                           ],
@@ -80,8 +81,8 @@ class CollectionScreen extends StatelessWidget {
                 ),
                 for (final fish in const [true, false]) ...[
                   SectionHead(
-                    fish ? 'Fish' : 'Fruit',
-                    side: '${s.foundIn(fish: fish)} of ${findSet(fish: fish).length}',
+                    fish ? tr('Fish') : tr('Fruit'),
+                    side: tr('{0} of {1}', [s.foundIn(fish: fish), findSet(fish: fish).length]),
                   ),
                   Panel(
                     padding: const EdgeInsets.fromLTRB(8, 14, 8, 10),
@@ -109,15 +110,15 @@ class CollectionScreen extends StatelessWidget {
 }
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-String _season(Find f) => '${_months[f.season!.$1 - 1]}–${_months[f.season!.$2 - 1]}';
+String _season(Find f) => '${tr(_months[f.season!.$1 - 1])}–${tr(_months[f.season!.$2 - 1])}';
 
 /// The day it was found, in as few words as fit under a picture.
 String _foundOn(Store s, Find f) {
   final day = s.found[f.id]!;
-  if (day.isEmpty) return 'Found';
-  if (day == s.today) return 'Today';
+  if (day.isEmpty) return tr('Found');
+  if (day == s.today) return tr('Today');
   final d = DateTime.parse(day);
-  return '${d.day} ${_months[d.month - 1]}';
+  return '${d.day} ${tr(_months[d.month - 1])}';
 }
 
 class _Tile extends StatelessWidget {
@@ -141,7 +142,7 @@ class _Tile extends StatelessWidget {
         onTap: () => _open(context),
         child: Semantics(
           button: true,
-          label: '${f.name}, ${has ? 'found' : 'not found yet'}',
+          label: '${f.label}, ${has ? tr('found') : tr('not found yet')}',
           excludeSemantics: true,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(4, 8, 4, 10),
@@ -150,7 +151,7 @@ class _Tile extends StatelessWidget {
                 FindArt(f.id, size: 76, found: has),
                 const SizedBox(height: 6),
                 Text(
-                  f.name,
+                  f.label,
                   style: t.sec(has ? t.ink : t.ink2).copyWith(fontWeight: has ? FontWeight.w700 : FontWeight.w500),
                   textAlign: TextAlign.center,
                 ),
@@ -177,13 +178,13 @@ class _Tile extends StatelessWidget {
         final food = foods.firstWhere((x) => x.name == f.food);
         final when = day == null
             ? f.season == null
-                  ? 'Not found yet'
-                  : 'Not found yet. In season ${_season(f)}'
+                  ? tr('Not found yet')
+                  : tr('Not found yet. In season {0}', [_season(f)])
             : day.isEmpty
-            ? 'You\'ve had this one'
+            ? tr('You\'ve had this one')
             : day == store.today
-            ? 'Found today'
-            : 'Found on ${niceDate(DateTime.parse(day))}';
+            ? tr('Found today')
+            : tr('Found on {0}', [niceDate(DateTime.parse(day))]);
         return SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
@@ -201,13 +202,13 @@ class _Tile extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Text(f.name, style: t.title(t.sheetInk)),
+                  Text(f.label, style: t.title(t.sheetInk)),
                   Text(f.bn, style: t.body(color: t.sheetInk2, weight: FontWeight.w500)),
                   const SizedBox(height: 14),
                   Text(when, style: t.body(color: day == null ? t.sheetInk2 : t.accent)),
                   const SizedBox(height: 4),
                   Text(
-                    '${food.portion}: about ${food.kcal} kcal, ${food.protein} g protein',
+                    tr('{0}: about {1} kcal, {2} g protein', [portionText(food.portion), food.kcal, food.protein]),
                     style: t.sec(t.sheetInk2),
                     textAlign: TextAlign.center,
                   ),
@@ -235,7 +236,7 @@ class CollectionCard extends StatelessWidget {
     final next = finds.where((f) => !s.found.containsKey(f.id) && f.inSeason(month));
     final row = [...mine.take(3), ...next.take(5 - mine.take(3).length)];
     return Panel(
-      semantics: 'Dau\'s collection, ${mine.length} of ${finds.length} found',
+      semantics: tr('Dau\'s collection, {0} of {1} found', [mine.length, finds.length]),
       onTap: () => openCollection(context, s),
       child: ExcludeSemantics(
         child: Column(
@@ -243,8 +244,8 @@ class CollectionCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Expanded(child: Text('Dau\'s collection', style: t.head())),
-                Text('${mine.length} of ${finds.length}', style: t.sec()),
+                Expanded(child: Text(tr('Dau\'s collection'), style: t.head())),
+                Text(tr('{0} of {1}', [mine.length, finds.length]), style: t.sec()),
                 Icon(Icons.chevron_right_rounded, color: t.ink2),
               ],
             ),
@@ -296,10 +297,10 @@ class FishAsk extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 0, 4, 0),
               child: Row(
                 children: [
-                  Expanded(child: Text('Which fish was it?', style: t.body())),
+                  Expanded(child: Text(tr('Which fish was it?'), style: t.body())),
                   IconButton(
                     onPressed: () => s.nameFish(null),
-                    tooltip: 'Not now',
+                    tooltip: tr('Not now'),
                     icon: Icon(Icons.close_rounded, size: 20, color: t.ink2),
                   ),
                 ],
@@ -326,7 +327,7 @@ class FishAsk extends StatelessWidget {
                             child: Column(
                               children: [
                                 FindArt(f.id, size: 60),
-                                Text(f.name, style: t.sec(t.ink).copyWith(fontWeight: FontWeight.w600)),
+                                Text(f.label, style: t.sec(t.ink).copyWith(fontWeight: FontWeight.w600)),
                               ],
                             ),
                           ),
@@ -464,10 +465,10 @@ class _FindBannerState extends State<FindBanner> {
     final f = [for (final id in widget.ids) findById(id)];
     final fish = f.first.fish;
     final names = f.length == 1
-        ? f.first.name
+        ? f.first.label
         : f.length == 2
-        ? '${f[0].name} and ${f[1].name.toLowerCase()}'
-        : '${f.first.name} and ${f.length - 1} more';
+        ? tr('{0} and {1}', [f[0].label, f[1].label.toLowerCase()])
+        : tr('{0} and {1} more', [f.first.label, f.length - 1]);
     return Positioned(
       left: 12,
       right: 12,
@@ -515,7 +516,7 @@ class _FindBannerState extends State<FindBanner> {
                     Text(names, style: t.head()),
                     const SizedBox(height: 2),
                     Text(
-                      'New in Dau\'s collection · ${s.foundIn(fish: fish)} of ${findSet(fish: fish).length} ${fish ? 'fish' : 'fruits'}',
+                      tr('New in Dau\'s collection · {0} of {1} {2}', [s.foundIn(fish: fish), findSet(fish: fish).length, fish ? tr('fish') : tr('fruits')]),
                       style: t.sec(),
                     ),
                   ],

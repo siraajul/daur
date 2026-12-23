@@ -8,6 +8,7 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import 'l10n.dart';
 import 'burn.dart' show burnWays, hoursMinutes;
 import 'plan.dart';
 import 'ramadan.dart';
@@ -22,7 +23,7 @@ import 'widget_sync.dart';
 /// even if the app isn't opened. Nothing 22:00–07:00.
 class Reminders {
   static final plugin = FlutterLocalNotificationsPlugin();
-  static bool _ready = false;
+  static String? _ready; // the language iOS has the notifications' buttons in
   static Timer? _debounce;
 
   /// Taps that need the app (Something else, Log weight): Shell listens and routes them.
@@ -32,19 +33,19 @@ class Reminders {
   static const _base = 1000; // scheduled ids live in 1000–1399 (50 per day); 4400 is the live workout
   static const days = 7;
 
-  static const _channels = {
-    'meals': ('Meals', 'When a meal window opens'),
-    'water': ('Water', 'Glass checks through the day'),
-    'weigh': ('Weigh-in', 'Morning weigh-in'),
-    'walk': ('Evening walk', 'Only when you are short of steps'),
-    'streak': ('Streak', 'At 21:30 when today isn\'t complete'),
-    'fasting': ('Fasting', 'When the eating window opens and is about to close'),
-    'checkins': ('Check-ins', 'Pace check, junk rule, end of the plan, a nudge after 2 days away'),
+  static Map<String, (String, String)> get _channels => {
+    'meals': (tr('Meals'), tr('When a meal window opens')),
+    'water': (tr('Water'), tr('Glass checks through the day')),
+    'weigh': (tr('Weigh-in'), tr('Morning weigh-in')),
+    'walk': (tr('Evening walk'), tr('Only when you are short of steps')),
+    'streak': (tr('Streak'), tr('At 21:30 when today isn\'t complete')),
+    'fasting': (tr('Fasting'), tr('When the eating window opens and is about to close')),
+    'checkins': (tr('Check-ins'), tr('Pace check, junk rule, end of the plan, a nudge after 2 days away')),
   };
 
   static Future<void> init() async {
-    if (_ready || !_supported) return;
-    _ready = true;
+    if (_ready == lang || !_supported) return;
+    _ready = lang;
     tzdata.initializeTimeZones();
     try {
       tz.setLocalLocation(tz.getLocation((await FlutterTimezone.getLocalTimezone()).identifier));
@@ -62,16 +63,16 @@ class Reminders {
             DarwinNotificationCategory(
               'meal',
               actions: [
-                DarwinNotificationAction.plain('log', 'Log as planned'),
+                DarwinNotificationAction.plain('log', tr('Log as planned')),
                 DarwinNotificationAction.plain(
                   'other',
-                  'Something else',
+                  tr('Something else'),
                   options: {DarwinNotificationActionOption.foreground},
                 ),
-                DarwinNotificationAction.plain('skip', 'Skip'),
+                DarwinNotificationAction.plain('skip', tr('Skip')),
               ],
             ),
-            DarwinNotificationCategory('water', actions: [DarwinNotificationAction.plain('glass', '+ Glass')]),
+            DarwinNotificationCategory('water', actions: [DarwinNotificationAction.plain('glass', tr('+ Glass'))]),
           ],
         ),
       ),
@@ -195,7 +196,7 @@ class Reminders {
               title,
               body,
               payload,
-              sub: 'Day $lap of $laps',
+              sub: tr('Day {0} of {1}', [lap, laps]),
               progress: progress,
               lines: lines,
             ),
@@ -204,7 +205,7 @@ class Reminders {
       }
 
       if (s.reminderOn('weigh') && !(d == 0 && s.weighedToday)) {
-        add(1, at(7, 30), 'weigh', 'Good morning. Scale first?', 'After the bathroom, before breakfast. Day $lap.', 'weigh');
+        add(1, at(7, 30), 'weigh', tr('Good morning. Scale first?'), tr('After the bathroom, before breakfast. Day {0}.', [lap]), 'weigh');
       }
       // Ramadan's times move a minute a day: each day's meals get that day's
       final dayMeals = s.ramadan ? withRamadanTimes(meals, day) : meals;
@@ -219,22 +220,22 @@ class Reminders {
             // sehri: 45 minutes before it ends; iftar: 10 minutes before
             'm1' => (
               rt.sehri.subtract(const Duration(minutes: 45)),
-              'Sehri ends ${hhmm(rt.sehri)}',
-              '${opt.name} · water too, 2–3 glasses.',
+              tr('Sehri ends {0}', [hhmm(rt.sehri)]),
+              tr('{0} · water too, 2–3 glasses.', [tr(opt.name)]),
             ),
             'm2' => (
               rt.iftar.subtract(const Duration(minutes: 10)),
-              'Iftar at ${hhmm(rt.iftar)}',
-              'Dates and water first, then ${opt.name}.',
+              tr('Iftar at {0}', [hhmm(rt.iftar)]),
+              tr('Dates and water first, then {0}.', [tr(opt.name)]),
             ),
             _ => (
               at(p[0], p[1]),
-              '${m.name} time: ${opt.name}',
-              '${s.optKcal(m, opt)} kcal. ${switch (after) {
-                <= 0 => 'Last one, then the day is yours.',
-                1 => 'One more after this.',
-                final n => '$n more after this one.',
-              }}',
+              tr('{0} time: {1}', [tr(m.name), tr(opt.name)]),
+              tr('{0} kcal. {1}', [s.optKcal(m, opt), switch (after) {
+                <= 0 => tr('Last one, then the day is yours.'),
+                1 => tr('One more after this.'),
+                final n => tr('{0} more after this one.', [n]),
+              }]),
             ),
           };
           add(10 + i, time, 'meals', title, body, 'meal:${m.id}');
@@ -253,12 +254,12 @@ class Reminders {
             20 + i,
             at(h, mm),
             'water',
-            d == 0 ? 'Water · ${litres(s.water)} of ${litres(s.waterGoal)} L' : 'Water',
+            d == 0 ? tr('Water · {0} of {1} L', [litres(s.water), litres(s.waterGoal)]) : tr('Water'),
             d > 0
-                ? '${litres(goal)} L by now keeps you on pace.'
+                ? tr('{0} L by now keeps you on pace.', [litres(goal)])
                 : goal - s.water == 1
-                ? 'One glass and you\'re on pace.'
-                : '${goal - s.water} glasses and you\'re on pace. Start with one.',
+                ? tr('One glass and you\'re on pace.')
+                : tr('{0} glasses and you\'re on pace. Start with one.', [goal - s.water]),
             'water',
             progress: d == 0 ? (s.water, s.waterGoal) : null,
           );
@@ -273,8 +274,8 @@ class Reminders {
             30,
             at(21, 15),
             'walk',
-            'Walk off ${thousands(s.burnAsk)} kcal',
-            '${hoursMinutes(min)} brisk walk covers it, about ${thousands((min / 60 * 5.6 * 1350).round())} steps.',
+            tr('Walk off {0} kcal', [thousands(s.burnAsk)]),
+            tr('{0} brisk walk covers it, about {1} steps.', [hoursMinutes(min), thousands((min / 60 * 5.6 * 1350).round())]),
             'burn',
           );
         } else if (d > 0 || steps == null) {
@@ -282,8 +283,8 @@ class Reminders {
             30,
             at(21, 15),
             'walk',
-            'Evening walk',
-            'Short of ${thousands(target)} steps? 20 minutes after dinner goes a long way.',
+            tr('Evening walk'),
+            tr('Short of {0} steps? 20 minutes after dinner goes a long way.', [thousands(target)]),
             'walk',
           );
         } else if (steps < target) {
@@ -291,8 +292,8 @@ class Reminders {
             30,
             at(21, 15),
             'walk',
-            'Walk · ${thousands(steps)} of ${thousands(target)}',
-            '${((target - steps) / 105).ceil().clamp(1, 999)} minutes of walking and you\'re there.',
+            tr('Walk · {0} of {1}', [thousands(steps), thousands(target)]),
+            tr('{0} minutes of walking and you\'re there.', [((target - steps) / 105).ceil().clamp(1, 999)]),
             'walk',
             progress: (steps, target),
           );
@@ -306,10 +307,10 @@ class Reminders {
             32,
             at(open, 0),
             'fasting',
-            'Eating window open',
+            tr('Eating window open'),
             d == 0 && s.fastFrom != null
-                ? 'Until ${close.toString().padLeft(2, '0')}:00. End your fast in Daur.'
-                : 'Until ${close.toString().padLeft(2, '0')}:00.',
+                ? tr('Until {0}:00. End your fast in Daur.', [close.toString().padLeft(2, '0')])
+                : tr('Until {0}:00.', [close.toString().padLeft(2, '0')]),
             'fasting',
           );
         }
@@ -318,8 +319,8 @@ class Reminders {
             33,
             at(close - 1, 30),
             'fasting',
-            'Window closes in 30 min',
-            'Last bite by ${close.toString().padLeft(2, '0')}:00, then the fast starts.',
+            tr('Window closes in 30 min'),
+            tr('Last bite by {0}:00, then the fast starts.', [close.toString().padLeft(2, '0')]),
             'fasting',
           );
         }
@@ -336,14 +337,14 @@ class Reminders {
           'streak',
           n > 0
               ? s.freezes > 0
-                    ? 'Keep your $n-day streak'
-                    : 'Your $n-day streak ends at midnight'
-              : 'Close today',
+                    ? tr('Keep your {0}-day streak', [n])
+                    : tr('Your {0}-day streak ends at midnight', [n])
+              : tr('Close today'),
           n > 0
-              ? 'One logged meal keeps it.'
+              ? tr('One logged meal keeps it.')
               : d == 0
-              ? '${kept ? 'Your streak is safe. ' : ''}Log the last ${left == 1 ? 'meal' : '$left meals'}, or mark ${left == 1 ? 'it' : 'them'} skipped.'
-              : 'Log what\'s left before midnight.',
+              ? tr('{0}Log the last {1}, or mark {2} skipped.', [kept ? tr('Your streak is safe. ') : '', left == 1 ? tr('meal') : tr('{0} meals', [left]), left == 1 ? 'it' : 'them'])
+              : tr('Log what\'s left before midnight.'),
           'open',
           progress: d == 0 ? (s.legsDone, 4) : null,
           // expanded: everything still open today, one line each (Android inbox style)
@@ -352,11 +353,11 @@ class Reminders {
               : [
                   for (final m in meals)
                     if (!s.fasted(m) && !s.done.containsKey(m.id) && !s.skipped.contains(m.id))
-                      '${m.name} · not logged yet',
-                  if (s.burnAsk > 0 && !s.isPassed('burn')) 'Burn off · ${thousands(s.burnAsk)} kcal',
-                  if (s.water < s.waterGoal) 'Water · ${litres(s.waterGoal - s.water)} L to go',
+                      tr('{0} · not logged yet', [tr(m.name)]),
+                  if (s.burnAsk > 0 && !s.isPassed('burn')) tr('Burn off · {0} kcal', [thousands(s.burnAsk)]),
+                  if (s.water < s.waterGoal) tr('Water · {0} L to go', [litres(s.waterGoal - s.water)]),
                   if (steps != null && steps < s.stepTargetOn(dayKey(day)))
-                    'Steps · ${thousands(s.stepTargetOn(dayKey(day)) - steps)} short',
+                    tr('Steps · {0} short', [thousands(s.stepTargetOn(dayKey(day)) - steps)]),
                 ],
         );
       }
@@ -367,10 +368,10 @@ class Reminders {
           43,
           at(20, 30),
           'checkins',
-          'Your week',
+          tr('Your week'),
           d == 0
-              ? '${w.full} of 7 full days${w.kgChange == null ? '' : ' · ${w.kgChange! <= 0 ? '−' : '+'}${w.kgChange!.abs().toStringAsFixed(1)} kg'}. Tap for the recap.'
-              : 'Full days, weight, steps, gym and spending. Tap for the recap.',
+              ? tr('{0} of 7 full days{1}. Tap for the recap.', [w.full, w.kgChange == null ? '' : tr(' · {0}{1} kg', [w.kgChange! <= 0 ? '−' : '+', w.kgChange!.abs().toStringAsFixed(1)])])
+              : tr('Full days, weight, steps, gym and spending. Tap for the recap.'),
           'recap',
         );
       }
@@ -381,23 +382,23 @@ class Reminders {
           at(19, 30),
           'checkins',
           s.studentsNeed == 0
-              ? 'All ${s.studentsTotal} students on track'
-              : '${s.studentsNeed} of ${s.studentsTotal} students need you',
-          'Open Students to see who, and why.',
+              ? tr('All {0} students on track', [s.studentsTotal])
+              : tr('{0} of {1} students need you', [s.studentsNeed, s.studentsTotal]),
+          tr('Open Students to see who, and why.'),
           'students',
         );
       }
       if (s.reminderOn('checkins')) {
-        const checkins = {
-          28: (40, 9, 0, 'Day 28 · pace check', 'Four weeks in. See how your weight trend compares with the plan.'),
+        final checkins = {
+          28: (40, 9, 0, tr('Day 28 · pace check'), tr('Four weeks in. See how your weight trend compares with the plan.')),
           31: (
             41,
             9,
             0,
-            'Day 31 · the junk rule changes',
-            'From today: one controlled junk meal a week, never a cheat day.',
+            tr('Day 31 · the junk rule changes'),
+            tr('From today: one controlled junk meal a week, never a cheat day.'),
           ),
-          laps: (42, 21, 30, 'Day 84 · the last day', 'Log it and choose what comes next.'),
+          laps: (42, 21, 30, tr('Day 84 · the last day'), tr('Log it and choose what comes next.')),
         };
         final c = checkins[lap];
         if (c != null) add(c.$1, at(c.$2, c.$3), 'checkins', c.$4, c.$5, 'open');
@@ -411,8 +412,8 @@ class Reminders {
           _base + 390,
           when,
           'checkins',
-          'Day ${s.lapIn(2)}, whenever you\'re ready',
-          'Nothing to make up. Log one meal and you\'re going again.',
+          tr('Day {0}, whenever you\'re ready', [s.lapIn(2)]),
+          tr('Nothing to make up. Log one meal and you\'re going again.'),
           'open',
         ),
       );
@@ -433,12 +434,12 @@ class Reminders {
         // today's Sunday recap carries the week as a picture; later Sundays don't know their week yet
         final picture = p.payload == 'recap' && p.when.day == now.day ? await recapPicture(s) : null;
         final actions = switch (p.channel) {
-          'meals' => const [
-            AndroidNotificationAction('log', 'Log as planned'),
-            AndroidNotificationAction('other', 'Something else', showsUserInterface: true),
-            AndroidNotificationAction('skip', 'Skip'),
+          'meals' => [
+            AndroidNotificationAction('log', tr('Log as planned')),
+            AndroidNotificationAction('other', tr('Something else'), showsUserInterface: true),
+            AndroidNotificationAction('skip', tr('Skip')),
           ],
-          'water' => const [AndroidNotificationAction('glass', '+ Glass')],
+          'water' => [AndroidNotificationAction('glass', tr('+ Glass'))],
           _ => const <AndroidNotificationAction>[],
         };
         await plugin.zonedSchedule(
@@ -557,8 +558,8 @@ Future<Uint8List?> recapPicture(Store s) async {
     }
 
     final wk = s.week, days = s.lastDays(7);
-    text('Your week', 56, 36, 32, ink2, weight: ui.FontWeight.w600);
-    text('${wk.full} of 7 full days', 56, 76, 84, ink, weight: ui.FontWeight.w900);
+    text(tr('Your week'), 56, 36, 32, ink2, weight: ui.FontWeight.w600);
+    text(tr('{0} of 7 full days', [wk.full]), 56, 76, 84, ink, weight: ui.FontWeight.w900);
     for (final (i, d) in days.indexed) {
       final cx = 56 + 54 + i * 136.0, cy = 296.0, r = 54.0;
       final legs = d == s.today ? s.legsDone : s.lapHistory[d] ?? 0;
@@ -581,16 +582,16 @@ Future<Uint8List?> recapPicture(Store s) async {
           );
         }
       }
-      final letter = 'MTWTFSS'[DateTime.parse(d).weekday - 1];
+      final letter = dayLetter(DateTime.parse(d).weekday);
       text(letter, cx - 11, cy - 19, 34, s.perfect(d) ? page : ink);
     }
     final kg = wk.kgChange;
     text(
       [
-        if (kg != null) '${kg <= 0 ? '−' : '+'}${kg.abs().toStringAsFixed(1)} kg',
-        '${thousands(wk.steps)} steps a day',
-        '${wk.gym} gym',
-        '${wk.perfect} perfect',
+        if (kg != null) tr('{0}{1} kg', [kg <= 0 ? '−' : '+', kg.abs().toStringAsFixed(1)]),
+        tr('{0} steps a day', [thousands(wk.steps)]),
+        tr('{0} gym', [wk.gym]),
+        tr('{0} perfect', [wk.perfect]),
       ].join('  ·  '),
       56,
       406,

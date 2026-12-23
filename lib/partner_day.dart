@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'l10n.dart';
 import 'activity_anim.dart';
 import 'adaptive.dart' show backIcon;
 import 'cloud.dart';
@@ -49,7 +50,7 @@ class PartnerPage extends StatelessWidget {
                       child: snap.connectionState == ConnectionState.waiting
                           ? const CircularProgressIndicator.adaptive()
                           : Text(
-                              'Shows up once they open Daur',
+                              tr('Shows up once they open Daur'),
                               style: t.sec(),
                               textAlign: TextAlign.center,
                             ),
@@ -64,23 +65,23 @@ class PartnerPage extends StatelessWidget {
                     onNote: (text) =>
                         Cloud.instance.addNote(owner, text, 'partner'),
                   ),
-                const SectionHead('Notes'),
+                SectionHead(tr('Notes')),
                 NotesThread(owner: owner, role: 'partner', store: store),
                 const SizedBox(height: 24),
                 TextButton(
                   onPressed: () async {
                     if (await confirmPop(
                       context,
-                      'Unlink $first?',
-                      'You both stop seeing each other\'s progress.',
-                      'Unlink',
+                      tr('Unlink {0}?', [first]),
+                      tr('You both stop seeing each other\'s progress.'),
+                      tr('Unlink'),
                       destructive: true,
                     )) {
                       await Cloud.instance.unlinkPartner(owner);
                       if (context.mounted) Navigator.maybePop(context);
                     }
                   },
-                  child: Text('Unlink', style: t.sec(t.alert)),
+                  child: Text(tr('Unlink'), style: t.sec(t.alert)),
                 ),
               ],
             );
@@ -122,7 +123,7 @@ class _PartnerDayState extends State<PartnerDay> {
     if (_loved.contains(i) || widget.onNote == null) return;
     HapticFeedback.mediumImpact();
     setState(() => _loved.add(i));
-    final msg = await widget.onNote!('Loved your ${meal.toLowerCase()}');
+    final msg = await widget.onNote!(tr('Loved your {0}', [meal.toLowerCase()]));
     if (msg != null && mounted) {
       setState(() => _loved.remove(i));
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
@@ -172,7 +173,7 @@ class _PartnerDayState extends State<PartnerDay> {
             weekExtra: _n('weekExtra'),
           ),
         ),
-        const SectionHead('Meals'),
+        SectionHead(tr('Meals')),
         for (final (n, m) in meals.take(4).indexed) ...[
           if (n > 0) const SizedBox(height: 10),
           SlideIn(
@@ -191,14 +192,14 @@ class _PartnerDayState extends State<PartnerDay> {
                     foodIcon(e['name'] as String? ?? ''),
                     size: 40,
                   ),
-                  title: e['name'] as String? ?? 'Extra',
-                  sub: 'Extra',
-                  value: '${e['kcal']} kcal',
+                  title: tr(e['name'] as String? ?? 'Extra'),
+                  sub: tr('Extra'),
+                  value: tr('{0} kcal', [e['kcal']]),
                 ),
             ],
           ),
         ],
-        const SectionHead('Habits'),
+        SectionHead(tr('Habits')),
         Panel(
           padding: EdgeInsets.zero,
           child: Stack(
@@ -211,17 +212,17 @@ class _PartnerDayState extends State<PartnerDay> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _label(t, Icons.water_drop_outlined, 'Water'),
+                    _label(t, Icons.water_drop_outlined, tr('Water')),
                     const SizedBox(height: 8),
                     Text.rich(
                       TextSpan(
                         children: [
                           TextSpan(
-                            text: '${litres(water)} L',
+                            text: tr('{0} L', [litres(water)]),
                             style: t.x(26, weight: FontWeight.w800),
                           ),
                           TextSpan(
-                            text: '  of ${litres(_n('waterGoal'))} L',
+                            text: tr('  of {0} L', [litres(_n('waterGoal'))]),
                             style: t.sec(),
                           ),
                         ],
@@ -237,9 +238,9 @@ class _PartnerDayState extends State<PartnerDay> {
         _pair(
           _Small(
             icon: Icons.directions_walk_rounded,
-            label: 'Steps',
+            label: tr('Steps'),
             value: thousands(steps),
-            sub: 'of ${thousands(_n('stepTarget'))}',
+            sub: tr('of {0}', [thousands(_n('stepTarget'))]),
             bar: Meter(
               frac: steps / math.max(1, _n('stepTarget')),
               delay: const Duration(milliseconds: 300),
@@ -247,20 +248,20 @@ class _PartnerDayState extends State<PartnerDay> {
           ),
           _Small(
             icon: Icons.bedtime_outlined,
-            label: 'Sleep',
+            label: tr('Sleep'),
             value: slept
-                ? '${(_n('sleepMin') / 60).toStringAsFixed(1)} h'
+                ? tr('{0} h', [(_n('sleepMin') / 60).toStringAsFixed(1)])
                 : '–',
-            sub: slept ? 'last night' : 'not logged',
+            sub: slept ? tr('last night') : tr('not logged'),
           ),
         ),
         const SizedBox(height: 10),
         _pair(
           _Small(
             icon: Icons.fitness_center_rounded,
-            label: 'Gym',
-            value: '${_n('gymThisWeek')} of 3',
-            sub: 'this week',
+            label: tr('Gym'),
+            value: tr('{0} of 3', [_n('gymThisWeek')]),
+            sub: tr('this week'),
             bar: StepBar(n: 3, done: _n('gymThisWeek')),
           ),
           _weight(hidden.contains('weight')),
@@ -275,7 +276,7 @@ class _PartnerDayState extends State<PartnerDay> {
       if (Navigator.canPop(context))
         IconButton(
           onPressed: () => Navigator.maybePop(context),
-          tooltip: 'Back',
+          tooltip: tr('Back'),
           icon: Icon(backIcon(context), color: t.ink),
         ),
       Face(name: first, photo: widget.photo, size: 48),
@@ -292,8 +293,8 @@ class _PartnerDayState extends State<PartnerDay> {
             ),
             Text(
               today
-                  ? 'Day ${_n('lap')} · ${ago(widget.at)}'
-                  : 'Not opened Daur today',
+                  ? tr('Day {0} · {1}', [_n('lap'), ago(widget.at)])
+                  : tr('Not opened Daur today'),
               style: t.meta(),
             ),
           ],
@@ -301,7 +302,7 @@ class _PartnerDayState extends State<PartnerDay> {
       ),
       const SizedBox(width: 8),
       Semantics(
-        label: '${_n('streak')} day streak',
+        label: tr('{0} day streak', [_n('streak')]),
         excludeSemantics: true,
         child: Container(
           padding: const EdgeInsets.fromLTRB(10, 8, 14, 8),
@@ -323,13 +324,13 @@ class _PartnerDayState extends State<PartnerDay> {
       icon: private
           ? Icons.lock_outline_rounded
           : Icons.monitor_weight_outlined,
-      label: 'Weight',
+      label: tr('Weight'),
       value: private
-          ? 'Private'
+          ? tr('Private')
           : now == null || start == null
           ? '–'
-          : '${now <= start ? '−' : '+'}${(now - start).abs().toStringAsFixed(1)} kg',
-      sub: private ? 'kept private' : 'since day 1',
+          : tr('{0}{1} kg', [now <= start ? '−' : '+', (now - start).abs().toStringAsFixed(1)]),
+      sub: private ? tr('kept private') : tr('since day 1'),
     );
   }
 
@@ -339,17 +340,17 @@ class _PartnerDayState extends State<PartnerDay> {
     final status = today ? m['status'] as String? ?? 'todo' : 'todo';
     final done = status == 'done', next = status == 'next';
     final off = status == 'skipped' || status == 'fasting';
-    final name = m['name'] as String? ?? '';
-    final food = m['food'] as String?;
+    final name = tr(m['name'] as String? ?? '');
+    final food = m['food'] == null ? null : foodLine(m['food'] as String);
     final window = m['window'] as String? ?? '';
     final when = switch (status) {
       'done' => m['time'] as String? ?? '',
-      'skipped' => 'Skipped',
-      'fasting' => 'Fasting',
-      'next' => 'Next · $window',
+      'skipped' => tr('Skipped'),
+      'fasting' => tr('Fasting'),
+      'next' => tr('Next · {0}', [window]),
       _ => window,
     };
-    final kcal = '${m['kcal']} kcal';
+    final kcal = tr('{0} kcal', [m['kcal']]);
     return Panel(
       tint: next ? t.accentSoft : null,
       padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
@@ -393,8 +394,8 @@ class _PartnerDayState extends State<PartnerDay> {
                   done
                       ? (food == null ? kcal : '$kcal · $food')
                       : off
-                      ? food ?? 'No meal logged'
-                      : (food == null ? 'Not logged yet' : 'Plans $food'),
+                      ? food ?? tr('No meal logged')
+                      : (food == null ? tr('Not logged yet') : tr('Plans {0}', [food])),
                   style: t.sec(),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -511,11 +512,11 @@ class _DayCard extends StatelessWidget {
           children: [
             Semantics(
               label:
-                  '${thousands(left.abs())} kcal ${over ? 'over' : 'left'}. ${thousands(kcal)} of ${thousands(goal)} kcal eaten, ${thousands(weekExtra)} extra this week',
+                  tr('{0} kcal {1}. {2} of {3} kcal eaten, {4} extra this week', [thousands(left.abs()), over ? tr('over') : tr('left'), thousands(kcal), thousands(goal), thousands(weekExtra)]),
               excludeSemantics: true,
               child: Row(
                 children: [
-                  Expanded(child: _side(t, thousands(kcal), 'Eaten')),
+                  Expanded(child: _side(t, thousands(kcal), tr('Eaten'))),
                   Ring(
                     frac: kcal / goal,
                     size: 164,
@@ -538,13 +539,13 @@ class _DayCard extends StatelessWidget {
                             ),
                             Text(
                               over
-                                  ? 'kcal over'
+                                  ? tr('kcal over')
                                   : left <= 0
-                                  ? 'target eaten'
-                                  : 'kcal left',
+                                  ? tr('target eaten')
+                                  : tr('kcal left'),
                               style: t.sec(over ? t.alert : null),
                             ),
-                            Text('of ${thousands(goal)}', style: t.meta()),
+                            Text(tr('of {0}', [thousands(goal)]), style: t.meta()),
                           ],
                         ),
                       ),
@@ -554,7 +555,7 @@ class _DayCard extends StatelessWidget {
                     child: _side(
                       t,
                       '${weekExtra > 0 ? '+' : ''}${thousands(weekExtra)}',
-                      'Week extra',
+                      tr('Week extra'),
                     ),
                   ),
                 ],
@@ -567,10 +568,10 @@ class _DayCard extends StatelessWidget {
                 Expanded(
                   child: _goal(
                     t,
-                    'Protein',
+                    tr('Protein'),
                     range.length < 2
                         ? '$protein g'
-                        : '$protein / ${range[0]}–${range[1]} g',
+                        : tr('{0} / {1}–{2} g', [protein, range[0], range[1]]),
                     Meter(
                       frac: range.isEmpty
                           ? 0
@@ -583,7 +584,7 @@ class _DayCard extends StatelessWidget {
                 Expanded(
                   child: _goal(
                     t,
-                    'Meals',
+                    tr('Meals'),
                     '$legs / $of',
                     StepBar(n: of, done: legs),
                   ),
@@ -614,8 +615,8 @@ class _DayCard extends StatelessWidget {
                       Expanded(
                         child: Text(
                           burnLeft > 0
-                              ? '${thousands(burnLeft)} kcal over today'
-                              : 'Closed today',
+                              ? tr('{0} kcal over today', [thousands(burnLeft)])
+                              : tr('Closed today'),
                           style: t
                               .sec(t.ink)
                               .copyWith(fontWeight: FontWeight.w600),

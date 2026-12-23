@@ -70,7 +70,7 @@ One step at a time: what to do now is the green card, and everything else keeps 
 </tr>
 <tr>
 <td align="center"><img src="design/screen-16-day-end.png" width="200"><br><sub><b>The day’s last page</b><br>the streak, and what tomorrow brings</sub></td>
-<td></td>
+<td align="center"><img src="design/screen-32-bangla.png" width="200"><br><sub><b>In Bangla</b><br>the whole app, switched in Settings</sub></td>
 <td></td>
 </tr>
 </table>
@@ -140,6 +140,7 @@ Your partner, friends and family on one page. Invite a trainer and a family memb
 | **Friends** | Together → Friends: a group of up to 20 with a code · this week's leaderboards (Saturday to Friday): **Overall** race points (up to 300 a day for meals, water and steps, each against your own targets), **Steps**, **Lifted** (kg × reps), **Consistency** (full days), **Water** and **Extra kcal** (eaten over your own target; the couple's page and the family board show it too) · only kept meals score (eaten, or fasted by plan; a meal skipped by hand earns nothing) · steps typed in by hand are marked ✎ · the top three on a podium, everyone else with a bar against the leader, their streak and today's meals |
 | **Coaching** | Invite a **trainer** and a **family helper** with a code each · they see a live summary of your day, weight and (trainer) gym and strength, never your spending · notes both ways · the trainer writes your **diet chart** and your **workout** (push / pull / legs, sets, reps, kg), and each reaches your phone with Undo · a helper can swap today's meals within the trainer's options |
 | **Trainer** | A **Students** dashboard: who needs you first and why (not opened in days, no gym, weight not moving for their goal, over or short today), filters by goal, one-tap feedback, a Sunday "3 of 8 need you" |
+| **Bangla** | The whole app in English or বাংলা, switched on the first screen or in Settings: every page, reminders, widgets and live notifications · figures stay 1 2 3 and exercises keep the names on the machines · a trainer and a student can each use their own language |
 | **Ma's page** | For the family member who cooks: did he eat (one sentence, four big circles), **what to cook today** with amounts, the whole chart to share or print, water and weight in plain words, one-tap replies · Bangla first, English one tap away |
 | **Money** | Spending by category against a monthly budget |
 | **Glanceable** | Five widgets drawn to the same design on Android and iPhone · Live Activities for rest, treadmill and the running fast · reminders with their own icons, the plan day, progress bars, an evening list of what's still open and a Sunday recap picture |
@@ -430,6 +431,7 @@ The workflow is `.github/workflows/release.yml`. Release notes come from the mer
 | `lib/coaching.dart` · `students.dart` · `ma_page.dart` · `diet_chart.dart` · `workout_editor.dart` | Coaches, the helper's view, the trainer's dashboard, Ma's page, the diet chart and workout editors |
 | `lib/onboarding.dart` | Account, role (just me · trainer · family), then the plan |
 | `lib/adaptive.dart` | iPhone vs Android controls: menus, segments, date picker, tab bar |
+| `lib/l10n.dart` · `l10n_bn.dart` | `tr()` and the Bangla text, with the English as its key |
 | `lib/dau.dart` | Dau the mascot, in four moods |
 | `lib/reminders.dart` · `widget_sync.dart` · `live.dart` | Notifications, widgets, Live Activities |
 | `android/…/DaurWidgets.kt` · `WidgetFace.kt` · `FastLive.kt` · `ios/DaurWidget/` | Native widgets (drawn faces), the fasting Live Update, iOS widgets and Live Activities |

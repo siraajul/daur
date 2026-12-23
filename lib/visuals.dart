@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'l10n.dart';
 import 'adaptive.dart';
 import 'theme.dart';
 
@@ -259,7 +260,7 @@ class IconDisc extends StatelessWidget {
               right: -3,
               top: -3,
               child: Tooltip(
-                message: 'Junk food',
+                message: tr('Junk food'),
                 child: Container(
                   width: size * .42,
                   height: size * .42,
@@ -410,7 +411,7 @@ class GoogleButton extends StatelessWidget {
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
-                label,
+                tr(label),
                 style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
@@ -478,9 +479,9 @@ class TargetChips extends StatelessWidget {
       runSpacing: 8,
       children: [
         for (final (icon, text) in [
-          (Icons.local_fire_department_rounded, '$k kcal'),
-          (Icons.egg_alt_outlined, '${protein.$1}–${protein.$2} g'),
-          (Icons.water_drop_outlined, '$litres L'),
+          (Icons.local_fire_department_rounded, tr('{0} kcal', [k])),
+          (Icons.egg_alt_outlined, tr('{0}–{1} g', [protein.$1, protein.$2])),
+          (Icons.water_drop_outlined, tr('{0} L', [litres])),
           (Icons.directions_walk_rounded, '7k → 10k'),
           (Icons.fitness_center_rounded, '3–5×'),
         ])
@@ -547,47 +548,47 @@ class PaceGauge extends StatelessWidget {
     final sc = scales[goal]!;
     final kcalS = kcal == null
         ? ''
-        : ' · stay at ${kcal! ~/ 1000},${(kcal! % 1000).toString().padLeft(3, '0')} kcal';
+        : tr(' · stay at {0},{1} kcal', [kcal! ~/ 1000, (kcal! % 1000).toString().padLeft(3, '0')]);
     final onPace = v != null && v >= sc.band.$1 && v <= sc.band.$2 && !stalled;
     final (icon, verdict) = stalled
         ? (
             Icons.trending_flat_rounded,
-            'Flat for two weeks${push == null ? '' : ' · $push'}',
+            tr('Flat for two weeks{0}', [push == null ? '' : ' · $push']),
           )
         : v == null
         ? (
             Icons.monitor_weight_outlined,
-            'Weigh 3–7 mornings, before breakfast · tap +',
+            tr('Weigh 3–7 mornings, before breakfast · tap +'),
           )
         : onPace
         ? (
             Icons.check_circle_outline_rounded,
-            '${goal == 1 ? 'Steady' : 'On pace'}$kcalS',
+            '${goal == 1 ? tr('Steady') : tr('On pace')}$kcalS',
           )
         : switch (goal) {
             1 =>
               v < 0
-                  ? (Icons.trending_down_rounded, 'Dropping · eat a bit more')
-                  : (Icons.trending_up_rounded, 'Rising · eat a bit less'),
+                  ? (Icons.trending_down_rounded, tr('Dropping · eat a bit more'))
+                  : (Icons.trending_up_rounded, tr('Rising · eat a bit less')),
             2 =>
               v < sc.band.$1
                   ? (
                       Icons.trending_flat_rounded,
-                      'Slow · add a snack, about 200 kcal',
+                      tr('Slow · add a snack, about 200 kcal'),
                     )
-                  : (Icons.speed_rounded, 'Fast · trim the extra a little'),
+                  : (Icons.speed_rounded, tr('Fast · trim the extra a little')),
             _ =>
               v < .6
                   ? (
                       Icons.trending_flat_rounded,
-                      'Slow · give it one more week',
+                      tr('Slow · give it one more week'),
                     )
-                  : (Icons.speed_rounded, 'Fast · eat a bit more if tired'),
+                  : (Icons.speed_rounded, tr('Fast · eat a bit more if tired')),
           };
     return Semantics(
       label: c == null
           ? verdict
-          : '${c.toStringAsFixed(1)} kilos a week. $verdict',
+          : tr('{0} kilos a week. {1}', [c.toStringAsFixed(1), verdict]),
       excludeSemantics: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -637,7 +638,7 @@ class _PacePainter extends CustomPainter {
     );
     for (final (s, kg) in sc.labels) {
       final tp = TextPainter(
-        text: TextSpan(text: s, style: t.meta()),
+        text: TextSpan(text: tr(s), style: t.meta()),
         textDirection: TextDirection.ltr,
       )..layout();
       tp.paint(
@@ -659,7 +660,7 @@ class _PacePainter extends CustomPainter {
     );
     final tp = TextPainter(
       text: TextSpan(
-        text: '${c <= 0 ? '−' : '+'}${c.abs().toStringAsFixed(1)} kg/wk',
+        text: tr('{0}{1} kg/wk', [c <= 0 ? '−' : '+', c.abs().toStringAsFixed(1)]),
         style: t.sec(t.ink),
       ),
       textDirection: TextDirection.ltr,
@@ -683,7 +684,7 @@ class BackArrow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IconButton(
     onPressed: onTap ?? () => Navigator.maybePop(context),
-    tooltip: close ? 'Close' : 'Back',
+    tooltip: close ? tr('Close') : tr('Back'),
     padding: EdgeInsets.zero,
     alignment: Alignment.centerLeft,
     style: IconButton.styleFrom(
@@ -804,7 +805,7 @@ Future<bool> confirmPop(
             actions: [
               CupertinoDialogAction(
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Cancel'),
+                child: Text(tr('Cancel')),
               ),
               CupertinoDialogAction(
                 isDefaultAction: !destructive,
@@ -830,7 +831,7 @@ Future<bool> confirmPop(
               () => Navigator.pop(ctx, true),
               destructive: destructive,
             ),
-            _popSide(t, 'Cancel', () => Navigator.pop(ctx, false)),
+            _popSide(t, tr('Cancel'), () => Navigator.pop(ctx, false)),
           ]);
         },
       ) ??
@@ -854,7 +855,7 @@ Future<bool?> eitherPop(
       _popMain(t, first, () => Navigator.pop(ctx, true)),
       const SizedBox(height: 8),
       _popMain(t, second, () => Navigator.pop(ctx, false)),
-      _popSide(t, 'Decide later', () => Navigator.pop(ctx)),
+      _popSide(t, tr('Decide later'), () => Navigator.pop(ctx)),
     ]);
   },
 );
@@ -920,7 +921,7 @@ Future<double?> askNumber(
     if (v != null && (v < min || v > max)) {
       HapticFeedback.mediumImpact();
       final unit = suffix == null ? '' : ' $suffix';
-      set(() => wrong = 'Between ${min.round()} and ${max.round()}$unit');
+      set(() => wrong = tr('Between {0} and {1}{2}', [min.round(), max.round(), unit]));
       // typing again replaces it
       c.selection = TextSelection(baseOffset: 0, extentOffset: c.text.length);
       return;
@@ -988,12 +989,12 @@ Future<double?> askNumber(
               ),
             CupertinoDialogAction(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
+              child: Text(tr('Cancel')),
             ),
             CupertinoDialogAction(
               isDefaultAction: true,
               onPressed: () => save(ctx, set),
-              child: const Text('Save'),
+              child: Text(tr('Save')),
             ),
           ],
         ),
@@ -1037,7 +1038,7 @@ Future<double?> askNumber(
             ),
           ),
           const SizedBox(height: 20),
-          _popMain(t, 'Save', () => save(ctx, set)),
+          _popMain(t, tr('Save'), () => save(ctx, set)),
           if (side != null)
             _popSide(t, side.$1, () {
               Navigator.pop(ctx);

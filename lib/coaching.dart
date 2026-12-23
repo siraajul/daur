@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'l10n.dart';
 import 'activity_anim.dart';
 import 'adaptive.dart';
 import 'cloud.dart';
@@ -25,22 +26,22 @@ import 'workout_editor.dart';
 // Helpers follow someone's plan: a diet helper (a mother) and a trainer. The owner invites with a
 // code per role; helpers see a live summary (cloud.dart coachSummary) and leave notes both ways.
 
-const goalWords = ['losing', 'keeping', 'gaining'];
+List<String> get goalWords => [tr('losing'), tr('keeping'), tr('gaining')];
 
-const roleNames = {
-  'diet': 'Diet helper',
-  'trainer': 'Trainer',
-  'partner': 'Partner',
-  'owner': 'You',
+Map<String, String> get roleNames => {
+  'diet': tr('Diet helper'),
+  'trainer': tr('Trainer'),
+  'partner': tr('Partner'),
+  'owner': tr('You'),
 };
 
 String ago(DateTime? t) {
   if (t == null) return '';
   final d = DateTime.now().difference(t);
-  if (d.inMinutes < 1) return 'just now';
-  if (d.inMinutes < 60) return '${d.inMinutes} min ago';
-  if (d.inHours < 24) return '${d.inHours} h ago';
-  return '${d.inDays} d ago';
+  if (d.inMinutes < 1) return tr('just now');
+  if (d.inMinutes < 60) return tr('{0} min ago', [d.inMinutes]);
+  if (d.inHours < 24) return tr('{0} h ago', [d.inHours]);
+  return tr('{0} d ago', [d.inDays]);
 }
 
 /// A name that has to share its line with a heading.
@@ -206,13 +207,13 @@ class _CoachesScreenState extends State<CoachesScreen> {
       builder: (context, _) {
         final s = widget.store;
         final invites = [
-          SectionHead(_peopleFirst ? 'Invite codes' : 'Invite someone'),
-          for (final (i, (role, icon, sees)) in const [
-            ('diet', Icons.restaurant_rounded, 'Meals, kcal, water, weight'),
+          SectionHead(_peopleFirst ? tr('Invite codes') : tr('Invite someone')),
+          for (final (i, (role, icon, sees)) in [
+            ('diet', Icons.restaurant_rounded, tr('Meals, kcal, water, weight')),
             (
               'trainer',
               Icons.fitness_center_rounded,
-              'All that, plus gym and strength',
+              tr('All that, plus gym and strength'),
             ),
           ].indexed)
             SlideIn(
@@ -237,9 +238,9 @@ class _CoachesScreenState extends State<CoachesScreen> {
         ];
         final people = [
           if (s.inviteCodes.isNotEmpty) ...[
-            const SectionHead('Following you'),
+            SectionHead(tr('Following you')),
             _Followers(stream: c.helpers()),
-            const SectionHead('Notes'),
+            SectionHead(tr('Notes')),
             NotesThread(owner: c.user?.uid ?? '', role: 'owner', store: s),
           ],
         ];
@@ -248,25 +249,25 @@ class _CoachesScreenState extends State<CoachesScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
-                const PageHeader('Coaches', sub: 'People who follow your plan'),
+                PageHeader(tr('Coaches'), sub: tr('People who follow your plan')),
                 if (!c.signedIn) ...[
                   const SizedBox(height: 16),
                   Intro(
                     icon: Icons.family_restroom_rounded,
-                    title: 'Someone in your corner',
-                    sub: 'Your mother, your trainer: they see your day, you get their notes',
-                    points: const [
+                    title: tr('Someone in your corner'),
+                    sub: tr('Your mother, your trainer: they see your day, you get their notes'),
+                    points: [
                       (
                         Icons.restaurant_rounded,
-                        'A diet helper sees meals, water and weight',
+                        tr('A diet helper sees meals, water and weight'),
                       ),
                       (
                         Icons.fitness_center_rounded,
-                        'A trainer sees the gym too, and can write your workout',
+                        tr('A trainer sees the gym too, and can write your workout'),
                       ),
                       (
                         Icons.lock_outline_rounded,
-                        'Only people with your code, until you stop it',
+                        tr('Only people with your code, until you stop it'),
                       ),
                     ],
                     actions: [
@@ -284,7 +285,7 @@ class _CoachesScreenState extends State<CoachesScreen> {
                     ...invites,
                     ...people,
                   ],
-                  const SectionHead('Helping someone?'),
+                  SectionHead(tr('Helping someone?')),
                   _HelpedList(store: s),
                   _JoinRow(
                     busy: _busy,
@@ -307,10 +308,10 @@ class _Followers extends StatelessWidget {
   const _Followers({required this.stream});
   final Stream<List<Map<String, dynamic>>> stream;
 
-  static const _sees = {
-    'diet': 'Sees meals, water and weight',
-    'trainer': 'Sees everything, gym too',
-    'partner': 'Sees what you share in Couple',
+  static Map<String, String> get _sees => {
+    'diet': tr('Sees meals, water and weight'),
+    'trainer': tr('Sees everything, gym too'),
+    'partner': tr('Sees what you share in Couple'),
   };
 
   @override
@@ -328,7 +329,7 @@ class _Followers extends StatelessWidget {
               const IconDisc(Icons.person_add_alt_rounded, size: 40),
               const SizedBox(width: 14),
               Expanded(
-                child: Text('No one yet · share a code', style: t.sec()),
+                child: Text(tr('No one yet · share a code'), style: t.sec()),
               ),
             ],
           ),
@@ -352,19 +353,19 @@ class _Followers extends StatelessWidget {
                   [
                     roleNames[h['role']] ?? '',
                     if (h['joinedAt'] != null)
-                      'joined ${ago((h['joinedAt'] as dynamic)?.toDate() as DateTime?)}',
+                      tr('joined {0}', [ago((h['joinedAt'] as dynamic)?.toDate() as DateTime?)]),
                   ].where((x) => x.isNotEmpty).join(' · '),
                   ?_sees[h['role']],
                 ].join('\n'),
                 trailing: IconButton(
-                  tooltip: 'Remove',
+                  tooltip: tr('Remove'),
                   icon: Icon(Icons.close_rounded, color: t.ink2),
                   onPressed: () async {
                     if (await confirmPop(
                       context,
-                      'Remove ${h['name']}?',
-                      'They stop seeing your progress.',
-                      'Remove',
+                      tr('Remove {0}?', [h['name']]),
+                      tr('They stop seeing your progress.'),
+                      tr('Remove'),
                       destructive: true,
                     )) {
                       await Cloud.instance.removeHelper(h['uid'] as String);
@@ -402,7 +403,7 @@ class InviteCard extends StatelessWidget {
     Clipboard.setData(ClipboardData(text: code!));
     HapticFeedback.selectionClick();
     ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Code copied')));
+        .showSnackBar(SnackBar(content: Text(tr('Code copied'))));
   }
 
   @override
@@ -442,11 +443,11 @@ class InviteCard extends StatelessWidget {
                             minimumSize: const Size(64, 44),
                             padding: const EdgeInsets.symmetric(horizontal: 18),
                           ),
-                          child: const Text('Invite'),
+                          child: Text(tr('Invite')),
                         )
                       : MoreButton([
                           MenuItem(
-                            'Stop this code',
+                            tr('Stop this code'),
                             onRevoke,
                             destructive: true,
                           ),
@@ -481,19 +482,19 @@ class InviteCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       IconButton(
-                        tooltip: 'Copy',
+                        tooltip: tr('Copy'),
                         icon: Icon(Icons.copy_rounded, color: t.accent),
                         onPressed: () => _copy(context),
                       ),
                       RoundAction(
                         icon: Icons.ios_share_rounded,
-                        label: 'Share the code',
+                        label: tr('Share the code'),
                         primary: true,
                         onTap: () => SharePlus.instance.share(
                           ShareParams(
                             text: role == 'partner'
-                                ? 'Let\'s see each other\'s progress on Daur: install it, open Together → Partner and enter $code'
-                                : 'Follow my diet on Daur as my ${roleNames[role]!.toLowerCase()}: install Daur, choose "Helping someone?" and enter $code',
+                                ? tr('Let\'s see each other\'s progress on Daur: install it, open Together → Partner and enter {0}', [code])
+                                : tr('Follow my diet on Daur as my {0}: install Daur, choose "Helping someone?" and enter {1}', [roleNames[role]!.toLowerCase(), code]),
                           ),
                         ),
                       ),
@@ -551,7 +552,7 @@ class _JoinRowState extends State<_JoinRow> {
                   style: t.x(18).copyWith(letterSpacing: 1),
                   cursorColor: t.accent,
                   decoration: InputDecoration(
-                    hintText: 'THEIR CODE',
+                    hintText: tr('THEIR CODE'),
                     hintStyle: t.x(16, color: t.ink2, weight: FontWeight.w600),
                     filled: true,
                     fillColor: t.ground,
@@ -579,7 +580,7 @@ class _JoinRowState extends State<_JoinRow> {
                     minimumSize: const Size(72, 50),
                     padding: const EdgeInsets.symmetric(horizontal: 18),
                   ),
-                  child: const Text('Join'),
+                  child: Text(tr('Join')),
                 ),
               ),
             ],
@@ -660,9 +661,9 @@ class _NotesThreadState extends State<NotesThread> {
       now.day,
     ).difference(DateTime.utc(d.year, d.month, d.day)).inDays;
     return days <= 0
-        ? 'Today'
+        ? tr('Today')
         : days == 1
-        ? 'Yesterday'
+        ? tr('Yesterday')
         : niceDate(d);
   }
 
@@ -689,7 +690,7 @@ class _NotesThreadState extends State<NotesThread> {
               return Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Trouble(
-                  what: 'the notes',
+                  what: tr('the notes'),
                   small: true,
                   onRetry: () => setState(
                     () => _notes = Cloud.instance.notes(widget.owner),
@@ -703,7 +704,7 @@ class _NotesThreadState extends State<NotesThread> {
                 child: Text(
                   snap.connectionState == ConnectionState.waiting
                       ? ''
-                      : 'No notes yet',
+                      : tr('No notes yet'),
                   style: t.sec(),
                 ),
               );
@@ -722,7 +723,7 @@ class _NotesThreadState extends State<NotesThread> {
                     onPressed: () => setState(() => _all = true),
                     style: TextButton.styleFrom(foregroundColor: t.accent),
                     child: Text(
-                      'Earlier notes · ${notes.length - shown.length}',
+                      tr('Earlier notes · {0}', [notes.length - shown.length]),
                       style: t.sec(t.accent),
                     ),
                   ),
@@ -790,10 +791,10 @@ class _NotesThreadState extends State<NotesThread> {
                   cursorColor: t.accent,
                   decoration: InputDecoration(
                     hintText: switch (widget.role) {
-                      'owner' => 'Write to your helpers',
-                      'trainer' => 'e.g. Bench 50 kg next push day',
-                      'partner' => 'e.g. Gym together at 7?',
-                      _ => 'e.g. Less rice tonight',
+                      'owner' => tr('Write to your helpers'),
+                      'trainer' => tr('e.g. Bench 50 kg next push day'),
+                      'partner' => tr('e.g. Gym together at 7?'),
+                      _ => tr('e.g. Less rice tonight'),
                     },
                     hintStyle: t.sec(),
                     hintMaxLines: 1,
@@ -811,7 +812,7 @@ class _NotesThreadState extends State<NotesThread> {
                   valueListenable: _text,
                   builder: (context, v, _) => RoundAction(
                     icon: Icons.arrow_upward_rounded,
-                    label: 'Send',
+                    label: tr('Send'),
                     primary: true,
                     onTap: _sending || v.text.trim().isEmpty ? null : _send,
                   ),
@@ -871,7 +872,7 @@ class _Bubble extends StatelessWidget {
             ),
             child: Semantics(
               button: onTap != null,
-              hint: onTap == null ? null : 'Tap to delete',
+              hint: onTap == null ? null : tr('Tap to delete'),
               child: Material(
                 color: mine ? t.accent : t.card,
                 borderRadius: BorderRadius.only(
@@ -895,7 +896,7 @@ class _Bubble extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           at == null
-                              ? 'Sending'
+                              ? tr('Sending')
                               : TimeOfDay.fromDateTime(at!).format(context),
                           style: t
                               .meta(mine ? t.onAccent : t.ink2)
@@ -910,12 +911,12 @@ class _Bubble extends StatelessWidget {
           ),
           if (open)
             Tooltip(
-              message: 'Delete note',
+              message: tr('Delete note'),
               child: TextButton.icon(
                 onPressed: onDelete,
                 style: TextButton.styleFrom(foregroundColor: t.alert),
                 icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                label: Text('Delete', style: t.sec(t.alert)),
+                label: Text(tr('Delete'), style: t.sec(t.alert)),
               ),
             ),
         ],
@@ -976,7 +977,7 @@ class _HelperViewState extends State<HelperView> {
     if (!mounted) return;
     if (msg == null) setState(() => _sent.add(text));
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(msg ?? 'Sent')));
+        .showSnackBar(SnackBar(content: Text(msg ?? tr('Sent'))));
   }
 
   @override
@@ -1003,7 +1004,7 @@ class _HelperViewState extends State<HelperView> {
                   _Attention(
                     flags: flags,
                     stale: stale
-                        ? 'From ${d['day']} · they haven\'t opened Daur today'
+                        ? tr('From {0} · they haven\'t opened Daur today', [d['day']])
                         : null,
                   ),
                 _DayPanel(d: d),
@@ -1031,12 +1032,12 @@ class _HelperViewState extends State<HelperView> {
                   PageHeader(
                     p?.name ?? name,
                     sub: p == null
-                        ? 'Waiting for their first update'
-                        : 'Day ${n('lap')} of 84 · ${n('streak')}-day streak · ${ago(p.at)}',
+                        ? tr('Waiting for their first update')
+                        : tr('Day {0} of 84 · {1}-day streak · {2}', [n('lap'), n('streak'), ago(p.at)]),
                     actions: [
                       RoundAction(
                         icon: Icons.chat_bubble_outline_rounded,
-                        label: 'Write a note',
+                        label: tr('Write a note'),
                         onTap: _toNotes,
                       ),
                     ],
@@ -1052,36 +1053,36 @@ class _HelperViewState extends State<HelperView> {
                   if (snap.hasError &&
                       snap.connectionState != ConnectionState.waiting)
                     Trouble(
-                      what: '$name\'s day',
+                      what: tr('{0}\'s day', [name]),
                       onRetry: () => setState(
                         () => _progress = Cloud.instance.progress(owner),
                       ),
                     )
                   else if (p == null &&
                       snap.connectionState != ConnectionState.waiting)
-                    const Panel(
+                    Panel(
                       child: Tip(
                         Icons.schedule_rounded,
-                        'Shows up once they open Daur',
+                        tr('Shows up once they open Daur'),
                       ),
                     ),
                   for (final (i, w) in parts.indexed)
                     SlideIn(i: i, after: Duration.zero, child: w),
                   SizedBox(key: _notes, height: 0),
-                  const SectionHead('Notes'),
+                  SectionHead(tr('Notes')),
                   NotesThread(owner: owner, role: role, store: widget.store),
                   if (trainer) ...[
-                    const SectionHead('Quick feedback', side: 'one tap sends'),
+                    SectionHead(tr('Quick feedback'), side: tr('one tap sends')),
                     Wrap(
                       spacing: 8,
                       runSpacing: 4,
                       children: [
-                        for (final text in const [
-                          'Great week, keep going',
-                          'Missed sessions · back on it Monday',
-                          'Add 2.5 kg next time',
-                          'More protein, please',
-                          'Log every meal this week',
+                        for (final text in [
+                          tr('Great week, keep going'),
+                          tr('Missed sessions · back on it Monday'),
+                          tr('Add 2.5 kg next time'),
+                          tr('More protein, please'),
+                          tr('Log every meal this week'),
                         ])
                           ActionChip(
                             avatar: _sent.contains(text)
@@ -1115,16 +1116,16 @@ class _HelperViewState extends State<HelperView> {
                       onPressed: () async {
                         if (await confirmPop(
                           context,
-                          'Stop helping $name?',
-                          'You stop seeing their progress.',
-                          'Stop',
+                          tr('Stop helping {0}?', [name]),
+                          tr('You stop seeing their progress.'),
+                          tr('Stop'),
                           destructive: true,
                         )) {
                           await Cloud.instance.leaveHelping(owner);
                           if (context.mounted) Navigator.maybePop(context);
                         }
                       },
-                      child: Text('Stop helping', style: t.sec()),
+                      child: Text(tr('Stop helping'), style: t.sec()),
                     ),
                   ),
                 ],
@@ -1153,14 +1154,14 @@ class _Attention extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (flags.isNotEmpty) ...[
-              Text('Needs a look', style: t.body()),
+              Text(tr('Needs a look'), style: t.body()),
               const SizedBox(height: 10),
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
                 children: [
                   for (final f in flags)
-                    ReasonTag(f, over: f.endsWith('over today')),
+                    ReasonTag(f, over: isOver(f)),
                 ],
               ),
             ],
@@ -1206,7 +1207,7 @@ class _DayPanel extends StatelessWidget {
           Row(
             children: [
               Semantics(
-                label: '${n('kcal')} of ${n('kcalGoal')} kilocalories',
+                label: tr('{0} of {1} kilocalories', [n('kcal'), n('kcalGoal')]),
                 excludeSemantics: true,
                 child: Ring(
                   frac: n('kcal') / math.max(1, n('kcalGoal')),
@@ -1223,7 +1224,7 @@ class _DayPanel extends StatelessWidget {
                           Text(thousands(n('kcal')), style: t.x(28)),
                           const SizedBox(height: 2),
                           Text(
-                            'of ${thousands(n('kcalGoal'))} kcal',
+                            tr('of {0} kcal', [thousands(n('kcalGoal'))]),
                             style: t.meta(),
                           ),
                         ],
@@ -1239,14 +1240,14 @@ class _DayPanel extends StatelessWidget {
                   children: [
                     Text(
                       over
-                          ? '${thousands(n('burnLeft'))} kcal over'
+                          ? tr('{0} kcal over', [thousands(n('burnLeft'))])
                           : n('eatLeft') > 0
-                          ? '${thousands(n('eatLeft'))} kcal still to eat'
-                          : '${thousands(math.max(0, n('kcalGoal') - n('kcal')))} kcal left',
+                          ? tr('{0} kcal still to eat', [thousands(n('eatLeft'))])
+                          : tr('{0} kcal left', [thousands(math.max(0, n('kcalGoal') - n('kcal')))]),
                       style: t.head(over ? t.alert : null),
                     ),
                     const SizedBox(height: 12),
-                    Figure('${n('protein')} g', 'protein', size: 18),
+                    Figure(tr('{0} g', [n('protein')]), tr('protein'), size: 18),
                     const SizedBox(height: 10),
                     ReasonTag(goalWords[n('goal')]),
                   ],
@@ -1259,22 +1260,22 @@ class _DayPanel extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               bar(
-                'of ${litres(n('waterGoal'))} L water',
-                '${litres(n('water'))} L',
+                tr('of {0} L water', [litres(n('waterGoal'))]),
+                tr('{0} L', [litres(n('water'))]),
                 n('water') / math.max(1, n('waterGoal')),
               ),
               const SizedBox(width: 14),
               bar(
-                'of ${thousands(n('stepTarget'))} steps',
+                tr('of {0} steps', [thousands(n('stepTarget'))]),
                 thousands(n('steps')),
                 n('steps') / math.max(1, n('stepTarget')),
               ),
               const SizedBox(width: 14),
               bar(
-                'of 8 h sleep',
+                tr('of 8 h sleep'),
                 d['sleepMin'] == null
                     ? '–'
-                    : '${(n('sleepMin') / 60).toStringAsFixed(1)} h',
+                    : tr('{0} h', [(n('sleepMin') / 60).toStringAsFixed(1)]),
                 n('sleepMin') / 480,
               ),
             ],
@@ -1294,21 +1295,13 @@ class _WeekPanel extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const SectionHead('Last 7 days', side: 'meals eaten'),
+      SectionHead(tr('Last 7 days'), side: tr('meals eaten')),
       WeekStrip(
-        label: 'Meals eaten over the last 7 days',
+        label: tr('Meals eaten over the last 7 days'),
         days: [
           for (final (i, x) in days.indexed)
             (
-              letter: const [
-                'M',
-                'T',
-                'W',
-                'T',
-                'F',
-                'S',
-                'S',
-              ][DateTime.parse(x[0] as String).weekday - 1],
+              letter: dayLetter(DateTime.parse(x[0] as String).weekday),
               date: DateTime.parse(x[0] as String).day,
               frac: ((x[1] as num) / 4).clamp(0, 1).toDouble(),
               today: i == days.length - 1,
@@ -1334,9 +1327,9 @@ class _Meals extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionHead(
-          'Meals',
+          tr('Meals'),
           side:
-              '${meals.where((m) => m['status'] == 'done').length} of ${meals.length} eaten',
+              tr('{0} of {1} eaten', [meals.where((m) => m['status'] == 'done').length, meals.length]),
         ),
         RowGroup(
           children: [
@@ -1370,12 +1363,12 @@ class MealRow extends StatelessWidget {
     final when = (m['time'] ?? m['window'] ?? '') as String;
     // a partner may not see the food itself (couple.dart privacy)
     final what = eaten
-        ? '${m['food'] ?? 'Done'}'
+        ? foodLine(m['food'] as String? ?? 'Done')
         : status == 'skipped'
-        ? 'Skipped'
+        ? tr('Skipped')
         : m['food'] == null
         ? ''
-        : 'Planned: ${m['food']}';
+        : tr('Planned: {0}', [foodLine(m['food'] as String)]);
     return RowLine(
       icon: switch (status) {
         'done' => Icons.check_rounded,
@@ -1395,9 +1388,9 @@ class MealRow extends StatelessWidget {
           : status == 'next' || status == 'extra'
           ? t.accentSoft
           : t.faint,
-      title: m['name'] as String? ?? '',
+      title: tr(m['name'] as String? ?? ''),
       sub: [what, when].where((x) => x.isNotEmpty).join(' · '),
-      value: eaten ? '${m['kcal']} kcal' : null,
+      value: eaten ? tr('{0} kcal', [m['kcal']]) : null,
     );
   }
 }
@@ -1418,7 +1411,7 @@ class _Weight extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionHead('Weight'),
+        SectionHead(tr('Weight')),
         Panel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1429,15 +1422,15 @@ class _Weight extends StatelessWidget {
                   Expanded(
                     child: Text(
                       now == null
-                          ? 'No weigh-in yet'
-                          : '${now.toStringAsFixed(1)} kg',
+                          ? tr('No weigh-in yet')
+                          : tr('{0} kg', [now.toStringAsFixed(1)]),
                       style: now == null ? t.sec() : t.x(28),
                     ),
                   ),
                   if (now != null && start != null)
                     Flexible(
                       child: Text(
-                        '${now <= start ? '−' : '+'}${(now - start).abs().toStringAsFixed(1)} kg since day 1',
+                        tr('{0}{1} kg since day 1', [now <= start ? '−' : '+', (now - start).abs().toStringAsFixed(1)]),
                         style: t.sec(t.ink),
                         textAlign: TextAlign.end,
                       ),
@@ -1484,19 +1477,19 @@ class _Gym extends StatelessWidget {
     final by = d['gymBy'] as String? ?? '';
     final week = (d['gymThisWeek'] as num?)?.toInt() ?? 0;
     String amount(num v, String unit) => unit == 's'
-        ? '${v.round()} s'
+        ? tr('{0} s', [v.round()])
         : unit == 'reps'
-        ? '${v.round()} reps'
-        : '${v.toStringAsFixed(1)} kg';
+        ? tr('{0} reps', [v.round()])
+        : tr('{0} kg', [v.toStringAsFixed(1)]);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionHead('Gym'),
+        SectionHead(tr('Gym')),
         Panel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('$week of 3–5 this week', style: t.body()),
+              Text(tr('{0} of 3–5 this week', [week]), style: t.body()),
               const SizedBox(height: 10),
               StepBar(n: 5, done: math.min(5, week)),
               if (sessions.isNotEmpty) const SizedBox(height: 8),
@@ -1509,13 +1502,13 @@ class _Gym extends StatelessWidget {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          '${x[1] ?? 'Gym'} day',
+                          tr('{0} day', [tr('${x[1] ?? 'Gym'}')]),
                           style: t.body(weight: FontWeight.w500),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        '${niceDate(DateTime.parse(x[0] as String))} · ${x[2]} done',
+                        tr('{0} · {1} done', [niceDate(DateTime.parse(x[0] as String)), x[2]]),
                         style: t.meta(),
                       ),
                     ],
@@ -1525,14 +1518,14 @@ class _Gym extends StatelessWidget {
           ),
         ),
         if (strength.isNotEmpty) ...[
-          const SectionHead('Strength', side: 'since the first session'),
+          SectionHead(tr('Strength'), side: tr('since the first session')),
           RowGroup(
             indent: 16,
             children: [
               for (final x in strength)
                 RowLine(
                   title: x['ex'] as String? ?? '',
-                  sub: 'from ${amount(x['start'] as num, x['unit'] as String)}',
+                  sub: tr('from {0}', [amount(x['start'] as num, x['unit'] as String)]),
                   value: amount(x['now'] as num, x['unit'] as String),
                   trailing: (x['now'] as num) > (x['start'] as num)
                       ? Icon(
@@ -1547,17 +1540,17 @@ class _Gym extends StatelessWidget {
         ],
         if (workout != null) ...[
           SectionHead(
-            'Workout',
-            side: by.isEmpty ? 'their own plan' : 'by ${_short(by)}',
+            tr('Workout'),
+            side: by.isEmpty ? tr('their own plan') : tr('by {0}', [_short(by)]),
           ),
           RowGroup(
             children: [
               for (final MapEntry(key: day, value: list) in workout.entries)
                 RowLine(
                   icon: dayIcon(day),
-                  title: '$day day',
+                  title: tr('{0} day', [tr(day)]),
                   sub: list.isEmpty
-                      ? 'nothing yet'
+                      ? tr('nothing yet')
                       : [for (final (n, p) in list) '$n · ${planText(p)}']
                             .join('\n'),
                 ),
@@ -1566,9 +1559,9 @@ class _Gym extends StatelessWidget {
           const SizedBox(height: 10),
           SoftButton(
             icon: Icons.edit_outlined,
-            label: 'Edit workout',
+            label: tr('Edit workout'),
             trailing:
-                '${workout.values.fold(0, (a, l) => a + l.length)} exercises',
+                tr('{0} exercises', [workout.values.fold<int>(0, (a, l) => a + l.length)]),
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute(
@@ -1609,24 +1602,24 @@ class _ChartSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionHead(
-          'Diet chart',
-          side: by.isEmpty ? 'the starting plan' : 'by ${_short(by)}',
+          tr('Diet chart'),
+          side: by.isEmpty ? tr('the starting plan') : tr('by {0}', [_short(by)]),
         ),
         RowGroup(
           children: [
             for (final m in chart)
               RowLine(
                 icon: mealIcon(m.id),
-                title: m.name,
-                sub: m.options.map((o) => o.name).join(' · '),
+                title: tr(m.name),
+                sub: m.options.map((o) => tr(o.name)).join(' · '),
               ),
           ],
         ),
         const SizedBox(height: 10),
         SoftButton(
           icon: Icons.edit_outlined,
-          label: 'Edit diet chart',
-          trailing: '${(d['kcalGoal'] as num?)?.toInt() ?? 0} kcal a day',
+          label: tr('Edit diet chart'),
+          trailing: tr('{0} kcal a day', [(d['kcalGoal'] as num?)?.toInt() ?? 0]),
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(
@@ -1741,10 +1734,10 @@ class PeopleScreen extends StatelessWidget {
         if (s.role == 'trainer')
           return StudentsScreen(store: s, standalone: standalone);
         final title = s.role == 'trainer'
-            ? 'Students'
+            ? tr('Students')
             : s.role == 'family'
-            ? 'Family'
-            : 'People';
+            ? tr('Family')
+            : tr('People');
         return Scaffold(
           body: SafeArea(
             child: ListView(
@@ -1763,22 +1756,22 @@ class PeopleScreen extends StatelessWidget {
                 ),
                 Text(
                   standalone
-                      ? 'Helping with their plan'
-                      : 'Their day at a glance · who needs a look comes first',
+                      ? tr('Helping with their plan')
+                      : tr('Their day at a glance · who needs a look comes first'),
                   style: t.sec(),
                 ),
                 const SizedBox(height: 16),
                 if (!c.signedIn)
                   Intro(
                     icon: Icons.volunteer_activism_outlined,
-                    title: 'Follow their day',
-                    sub: 'Sign in, then enter the code they sent you',
-                    points: const [
+                    title: tr('Follow their day'),
+                    sub: tr('Sign in, then enter the code they sent you'),
+                    points: [
                       (
                         Icons.restaurant_rounded,
-                        'What they ate and what comes next',
+                        tr('What they ate and what comes next'),
                       ),
-                      (Icons.forum_outlined, 'Notes both ways'),
+                      (Icons.forum_outlined, tr('Notes both ways')),
                     ],
                     actions: [
                       GoogleButton(
@@ -1789,19 +1782,19 @@ class PeopleScreen extends StatelessWidget {
                   )
                 else ...[
                   if (s.helping.isEmpty)
-                    const Intro(
+                    Intro(
                       icon: Icons.vpn_key_outlined,
-                      title: 'Start with their code',
-                      sub: 'Ask for their code: in their Daur, Together → Coaches → Invite',
+                      title: tr('Start with their code'),
+                      sub: tr('Ask for their code: in their Daur, Together → Coaches → Invite'),
                     ),
                   _HelpedList(store: s),
-                  const SectionHead('Add someone'),
+                  SectionHead(tr('Add someone')),
                   JoinByCode(store: s),
                 ],
                 if (standalone) ...[
                   const SizedBox(height: 28),
                   Cta(
-                    label: 'Start my own plan too',
+                    label: tr('Start my own plan too'),
                     muted: true,
                     onTap: () => s.setHelperOnly(false),
                   ),
@@ -1889,11 +1882,11 @@ class _HelpedListState extends State<_HelpedList> {
   static (String, bool)? _reason(Progress? p, DateTime now) {
     if (p == null) return null;
     int n(String k) => (p.data[k] as num?)?.toInt() ?? 0;
-    if (p.data['day'] != dayKey(now)) return ('Not opened today', false);
+    if (p.data['day'] != dayKey(now)) return (tr('Not opened today'), false);
     if (n('burnLeft') > 0)
-      return ('${thousands(n('burnLeft'))} kcal over', true);
+      return (tr('{0} kcal over', [thousands(n('burnLeft'))]), true);
     if (n('goal') == 2 && n('eatLeft') > 0 && now.hour >= 18)
-      return ('${thousands(n('eatLeft'))} kcal still to eat', false);
+      return (tr('{0} kcal still to eat', [thousands(n('eatLeft'))]), false);
     return null;
   }
 
@@ -1977,7 +1970,7 @@ class _Helped extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       p == null
-                          ? 'Waiting for their first update'
+                          ? tr('Waiting for their first update')
                           : [
                               goalWords[n('goal')],
                               ago(p!.at),
@@ -2001,7 +1994,7 @@ class _Helped extends StatelessWidget {
                 Expanded(
                   child: Figure(
                     today ? thousands(n('kcal')) : '–',
-                    'of ${thousands(n('kcalGoal'))} kcal',
+                    tr('of {0} kcal', [thousands(n('kcalGoal'))]),
                     size: 18,
                   ),
                 ),
@@ -2010,7 +2003,7 @@ class _Helped extends StatelessWidget {
                   Expanded(
                     child: Figure(
                       '${n('gymThisWeek')}',
-                      'gym / week',
+                      tr('gym / week'),
                       size: 18,
                     ),
                   ),
@@ -2019,8 +2012,8 @@ class _Helped extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Figure(
-                      '${now <= start ? '−' : '+'}${(now - start).abs().toStringAsFixed(1)} kg',
-                      'since day 1',
+                      tr('{0}{1} kg', [now <= start ? '−' : '+', (now - start).abs().toStringAsFixed(1)]),
+                      tr('since day 1'),
                       size: 18,
                     ),
                   ),
@@ -2084,7 +2077,7 @@ class NoteCard extends StatelessWidget {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Dismiss',
+                  tooltip: tr('Dismiss'),
                   icon: Icon(Icons.close_rounded, color: t.ink2),
                   onPressed: () => store.seeNotes(at),
                 ),

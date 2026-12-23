@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'l10n.dart';
 import 'activity_anim.dart' show SlideIn;
 import 'cloud.dart';
 import 'collection.dart' show openCollection;
@@ -78,7 +79,7 @@ class DayEndScreen extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
                 child: Cta(
-                  label: 'See you tomorrow',
+                  label: tr('See you tomorrow'),
                   onTap: () => Navigator.pop(context),
                 ),
               ),
@@ -112,10 +113,10 @@ class _Body extends StatelessWidget {
       children: [
         const Dau(mood: DauMood.cheer, size: 136),
         const SizedBox(height: 12),
-        Text('That was day ${s.lap}', style: t.sec()),
+        Text(tr('That was day {0}', [s.lap]), style: t.sec()),
         const SizedBox(height: 4),
         Semantics(
-          label: '$n ${n == 1 ? 'day' : 'days'} in a row',
+          label: tr('{0} {1} in a row', [n, n == 1 ? tr('day') : tr('days')]),
           excludeSemantics: true,
           child: Column(
             children: [
@@ -141,7 +142,7 @@ class _Body extends StatelessWidget {
                 ),
               ),
               Text(
-                n == 1 ? 'day in a row' : 'days in a row',
+                n == 1 ? tr('day in a row') : tr('days in a row'),
                 style: t.x(18, color: t.ink2),
               ),
             ],
@@ -153,8 +154,8 @@ class _Body extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             s.goalMet
-                ? 'First goal reached'
-                : '$n of ${s.streakGoal} days to your first goal',
+                ? tr('First goal reached')
+                : tr('{0} of {1} days to your first goal', [n, s.streakGoal]),
             style: t.sec(s.goalMet ? t.accent : null),
             textAlign: TextAlign.center,
           ),
@@ -162,14 +163,14 @@ class _Body extends StatelessWidget {
           WeekRow(store: s),
         const SizedBox(height: 28),
         Text(
-          'Tomorrow makes ${n + 1}',
+          tr('Tomorrow makes {0}', [n + 1]),
           style: t.title(),
           textAlign: TextAlign.center,
         ),
         if ((n + 1) % 7 == 0 && s.freezes < 2) ...[
           const SizedBox(height: 4),
           Text(
-            'and earns a freeze, for a day you miss',
+            tr('and earns a freeze, for a day you miss'),
             style: t.sec(),
             textAlign: TextAlign.center,
           ),
@@ -180,7 +181,7 @@ class _Body extends StatelessWidget {
             i: 0,
             child: _Next(
               mealIcon(first.id),
-              first.name,
+              tr(first.name),
               first.window.split('–').first,
             ),
           ),
@@ -188,10 +189,10 @@ class _Body extends StatelessWidget {
         SlideIn(
           i: 1,
           child: gym == null
-              ? const _Next(Icons.hotel_rounded, 'Rest day', 'No gym')
+              ? _Next(Icons.hotel_rounded, tr('Rest day'), tr('No gym'))
               : _Next(
                   Icons.fitness_center_rounded,
-                  '$gym day',
+                  tr('{0} day', [tr(gym)]),
                   '${s.gymHour.toString().padLeft(2, '0')}:00',
                 ),
         ),
@@ -226,7 +227,7 @@ class _Next extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(child: Text(name, style: t.body())),
           const SizedBox(width: 8),
-          Text(when, style: t.sec()),
+          RowEnd(child: Text(when, style: t.sec())),
         ],
       ),
     );
@@ -251,14 +252,16 @@ class _FoundToday extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              found.length == 1 ? 'Found ${f.name.toLowerCase()}' : 'Found ${found.length} new ones',
+              found.length == 1 ? tr('Found {0}', [f.label.toLowerCase()]) : tr('Found {0} new ones', [found.length]),
               style: t.body(),
             ),
           ),
           const SizedBox(width: 8),
-          Text(
-            '${store.foundIn(fish: f.fish)} of ${findSet(fish: f.fish).length} ${f.fish ? 'fish' : 'fruits'}',
-            style: t.sec(),
+          RowEnd(
+            child: Text(
+              tr('{0} of {1} {2}', [store.foundIn(fish: f.fish), findSet(fish: f.fish).length, f.fish ? tr('fish') : tr('fruits')]),
+              style: t.sec(),
+            ),
           ),
         ],
       ),
@@ -308,9 +311,9 @@ class ClosedToo extends StatelessWidget {
     if (who.isEmpty) return const SizedBox.shrink();
     String name(int i) => (who[i]['name'] as String? ?? '').trim().split(' ').first;
     final text = switch (who.length) {
-      1 => '${name(0)} closed today too',
-      2 => '${name(0)} and ${name(1)} closed today too',
-      final n => '${name(0)}, ${name(1)} and ${n - 2} more closed today too',
+      1 => tr('{0} closed today too', [name(0)]),
+      2 => tr('{0} and {1} closed today too', [name(0), name(1)]),
+      final n => tr('{0}, {1} and {2} more closed today too', [name(0), name(1), n - 2]),
     };
     final shown = who.take(3).toList();
     return Padding(
@@ -366,7 +369,7 @@ class _GoalOffer extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              'First goal: ${Store.firstGoal} days in a row',
+              tr('First goal: {0} days in a row', [Store.firstGoal]),
               style: t.body(),
             ),
           ),
@@ -375,7 +378,7 @@ class _GoalOffer extends StatelessWidget {
               HapticFeedback.mediumImpact();
               store.setStreakGoal(Store.firstGoal);
             },
-            child: Text('I\'m in', style: t.body(color: t.accent)),
+            child: Text(tr('I\'m in'), style: t.body(color: t.accent)),
           ),
         ],
       ),
@@ -421,7 +424,7 @@ class GoalDays extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Daur.of(context);
     return Semantics(
-      label: '$done of ${Store.firstGoal} days',
+      label: tr('{0} of {1} days', [done, Store.firstGoal]),
       excludeSemantics: true,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -463,7 +466,6 @@ class WeekRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Daur.of(context), s = store;
     final now = DateTime.parse(s.today);
-    const letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
     return ExcludeSemantics(
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -475,9 +477,7 @@ class WeekRow extends StatelessWidget {
                 child: Column(
                   children: [
                     Text(
-                      letters[DateTime(now.year, now.month, now.day + i)
-                              .weekday -
-                          1],
+                      dayLetter(DateTime(now.year, now.month, now.day + i).weekday),
                       style: t.meta(i == 0 ? t.accent : null),
                     ),
                     const SizedBox(height: 6),

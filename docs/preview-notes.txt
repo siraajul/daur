@@ -1,6 +1,7 @@
 Daur Preview: a new Daur. It installs beside your Daur app, so keep both.
 
 New in this update
+- Daur in Bangla. Change it on the first screen, or in You > Settings > Language
 - Dau's collection: 12 fish and 13 fruits, each drawn the first time you eat it. Find it on the You tab
 - When a meal only says "fish", Today asks which one it was
 - Dau stands on Today's card and remembers something you did
@@ -14,8 +15,8 @@ From the last update
 - Dau is on the home-screen widgets. To add one: You > Settings > Home-screen widget
 
 Good to know
-- This version is in English only. Bangla from the last Preview is not in it yet
+- In Bangla, exercises keep their English names and numbers stay 1 2 3
 - The vegetarian and pescatarian filter is not in it yet. Your food notes still show
 - If your backup was changed in the other app, Preview asks which copy to keep. The other one stays in Settings > Your data
 
-Please try: log a fish or a fruit, open Dau's collection, and say what was confusing.
+Please try: use Daur in Bangla for a day, and send a screenshot of any word that reads wrong.

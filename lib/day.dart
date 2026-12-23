@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'l10n.dart';
 import 'plan.dart';
 import 'store.dart';
 import 'visuals.dart' show mealIcon;
@@ -61,16 +62,16 @@ List<DayStep> dayPlan(Store s, DateTime now, {int? steps}) {
       id: 'sleep',
       icon: Icons.bedtime_outlined,
       at: 4 * 60,
-      time: 'Morning',
-      title: 'Last night\'s sleep',
+      time: tr('Morning'),
+      title: tr('Last night\'s sleep'),
       state: state('sleep', 4 * 60, s.sleepMin != null),
     ),
     DayStep(
       id: 'weigh',
       icon: Icons.monitor_weight_outlined,
       at: 4 * 60 + 1,
-      time: 'Morning',
-      title: 'Weigh in',
+      time: tr('Morning'),
+      title: tr('Weigh in'),
       state: state('weigh', 4 * 60 + 1, s.weighedToday),
     ),
     for (final m in meals)
@@ -83,7 +84,7 @@ List<DayStep> dayPlan(Store s, DateTime now, {int? steps}) {
           at: at,
           end: _minutes(w.last),
           time: w.first,
-          title: m.name,
+          title: tr(m.name),
           meal: m,
           state: s.done.containsKey(m.id)
               ? DayState.done
@@ -100,7 +101,7 @@ List<DayStep> dayPlan(Store s, DateTime now, {int? steps}) {
         icon: Icons.fitness_center_rounded,
         at: s.gymHour * 60,
         time: '${s.gymHour.toString().padLeft(2, '0')}:00',
-        title: '${s.gymDay} day',
+        title: tr('{0} day', [tr(s.gymDay)]),
         state: state('gym', s.gymHour * 60, gymOver),
         running: trained && !gymOver,
       ),
@@ -110,16 +111,16 @@ List<DayStep> dayPlan(Store s, DateTime now, {int? steps}) {
         id: 'burn',
         icon: Icons.local_fire_department_rounded,
         at: _walkAt - 1,
-        time: 'Any time',
-        title: s.burnAsk == 0 ? 'Burned it off' : 'Burn off ${s.burnAsk} kcal',
+        time: tr('Any time'),
+        title: s.burnAsk == 0 ? tr('Burned it off') : tr('Burn off {0} kcal', [s.burnAsk]),
         state: state('burn', 0, s.burnAsk == 0),
       ),
     DayStep(
       id: 'walk',
       icon: Icons.directions_walk_rounded,
       at: _walkAt,
-      time: 'Evening',
-      title: 'Walk',
+      time: tr('Evening'),
+      title: tr('Walk'),
       state: state('walk', _walkAt, walked >= s.stepTargetOn(s.today)),
     ),
   ];

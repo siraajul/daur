@@ -8,6 +8,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:home_widget/home_widget.dart';
 
+import 'l10n.dart';
 import 'adaptive.dart';
 import 'add_sheet.dart';
 import 'badges.dart' show checkBadges;
@@ -87,13 +88,49 @@ SystemUiOverlayStyle _bars(Brightness b) {
   );
 }
 
-class DaurApp extends StatelessWidget {
+class DaurApp extends StatefulWidget {
   const DaurApp({super.key, required this.store});
   final Store store;
+  @override
+  State<DaurApp> createState() => _DaurAppState();
+}
+
+class _DaurAppState extends State<DaurApp> {
+  late String _lang = lang;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.store.addListener(_language);
+  }
+
+  @override
+  void dispose() {
+    widget.store.removeListener(_language);
+    super.dispose();
+  }
+
+  /// A new language redraws everything on screen, the pages underneath too: tr() is read as each
+  /// widget builds, and nothing else would tell the const ones.
+  void _language() {
+    if (_lang == lang) return;
+    setState(() => _lang = lang);
+    void redraw(Element e) {
+      e.markNeedsBuild();
+      e.visitChildren(redraw);
+    }
+
+    (context as Element).visitChildren(redraw);
+  }
+
+  Store get store => widget.store;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: appDisplayName,
+    locale: Locale(_lang),
+    supportedLocales: const [Locale('en'), Locale('bn')],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
     debugShowCheckedModeBanner: false,
     theme: buildTheme(Brightness.light),
     darkTheme: buildTheme(Brightness.dark),
@@ -350,14 +387,14 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     switch (uri.host) {
       case 'water':
         s.setWater(s.water + 1);
-        undoToast(context, 'Glass ${s.water} logged', () => s.restore(snap));
+        undoToast(context, tr('Glass {0} logged', [s.water]), () => s.restore(snap));
       case 'meal':
         final m = s.nextMeal;
         if (m == null) return;
         s.logMeal(m);
         undoToast(
           context,
-          '${m.name} logged: ${s.chosen(m).name}',
+          tr('{0} logged: {1}', [tr(m.name), tr(s.chosen(m).name)]),
           () => s.restore(snap),
         );
     }
@@ -394,9 +431,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   Future<void> _addWidget(BuildContext context) async {
     if (defaultTargetPlatform != TargetPlatform.android) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           behavior: SnackBarBehavior.floating,
-          content: Text('Hold the home screen → Edit → Add Widget → Daur'),
+          content: Text(tr('Hold the home screen → Edit → Add Widget → Daur')),
         ),
       );
       return;
@@ -415,7 +452,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-                  child: Text('Add a widget', style: t.title()),
+                  child: Text(tr('Add a widget'), style: t.title()),
                 ),
                 for (final (cls, name, sub) in WidgetSync.catalog)
                   RowLine(
@@ -450,7 +487,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       initial: DateTime.parse(s.startDay),
       first: DateTime.now().subtract(const Duration(days: laps * 2)),
       last: DateTime.now(),
-      help: 'Day 1 of the 12-week plan',
+      help: tr('Day 1 of the 12-week plan'),
     );
     if (d != null) s.setStartDay(d);
   }
@@ -516,11 +553,11 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
               steps: _steps,
               onRefreshSteps: _refreshSteps,
             ),
-            items: const [
-              (Icons.today_outlined, Icons.today_rounded, 'Today'),
-              (Icons.route_outlined, Icons.route_rounded, 'Plan'),
-              (Icons.group_outlined, Icons.group_rounded, 'Together'),
-              (Icons.person_outline_rounded, Icons.person_rounded, 'You'),
+            items: [
+              (Icons.today_outlined, Icons.today_rounded, tr('Today')),
+              (Icons.route_outlined, Icons.route_rounded, tr('Plan')),
+              (Icons.group_outlined, Icons.group_rounded, tr('Together')),
+              (Icons.person_outline_rounded, Icons.person_rounded, tr('You')),
             ],
           ),
         ),

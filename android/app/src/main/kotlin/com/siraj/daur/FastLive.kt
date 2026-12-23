@@ -26,12 +26,17 @@ object FastLive {
     private const val ID = 4401
     private const val CHANNEL = "fast_live"
     private const val PREFS = "daur_fast_live"
+    private val english = listOf(
+        "Fasting timer", "The fast you are on, live, while it runs", "Fasting · {0}",
+        "Goal done · {0}h · end it in Daur", "{0}h {1}m to go · goal at {2}", "{0}h",
+    )
     private val shades = longArrayOf(0xFFA9D8BE, 0xFF78C29A, 0xFF46A673, 0xFF1B7A4B, 0xFF115535)
 
-    fun show(ctx: Context, from: Long, goalHours: Int, hours: List<Int>, names: List<String>) {
+    fun show(ctx: Context, from: Long, goalHours: Int, hours: List<Int>, names: List<String>, words: List<String>) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putLong("from", from).putInt("goal", goalHours)
             .putString("hours", hours.joinToString(",")).putString("names", names.joinToString("|"))
+            .putString("words", words.joinToString("|"))
             .apply()
         post(ctx)
     }
@@ -50,22 +55,24 @@ object FastLive {
         val goal = p.getInt("goal", 16)
         val hours = p.getString("hours", "")!!.split(",").mapNotNull { it.toIntOrNull() }
         val names = p.getString("names", "")!!.split("|")
+        // the app's words in its language, with {0}, {1}… to fill (lib/live.dart); a fast started before an update has none
+        val words = p.getString("words", null)?.split("|")?.takeIf { it.size == english.size } ?: english
+        fun say(i: Int, vararg args: Any) = args.foldIndexed(words[i]) { n, s, a -> s.replace("{$n}", "$a") }
         val now = System.currentTimeMillis()
         val min = ((now - from) / 60000).toInt().coerceAtLeast(0)
         val goalMin = goal * 60
         val stage = hours.indexOfLast { min >= it * 60 }.coerceAtLeast(0)
         val done = min >= goalMin
-        val at = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(from + goalMin * 60000L))
+        val at = SimpleDateFormat("HH:mm", Locale.ROOT).format(Date(from + goalMin * 60000L))
 
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        if (nm.getNotificationChannel(CHANNEL) == null) {
-            nm.createNotificationChannel(
-                NotificationChannel(CHANNEL, "Fasting timer", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "The fast you are on, live, while it runs"
-                    setShowBadge(false)
-                },
-            )
-        }
+        // asked again each time: the channel's name follows the app's language, its settings stay the person's own
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL, say(0), NotificationManager.IMPORTANCE_LOW).apply {
+                description = say(1)
+                setShowBadge(false)
+            },
+        )
         val open = PendingIntent.getActivity(
             ctx, 0,
             Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -75,10 +82,10 @@ object FastLive {
             .setSmallIcon(R.drawable.ic_stat_daur)
             .setLargeIcon(Icon.createWithResource(ctx, R.drawable.notif_fasting))
             .setColor(0xFF1B7A4B.toInt())
-            .setContentTitle("Fasting · ${names.getOrElse(stage) { "" }}")
+            .setContentTitle(say(2, names.getOrElse(stage) { "" }))
             .setContentText(
-                if (done) "Goal done · ${goal}h · end it in Daur"
-                else "${(goalMin - min) / 60}h ${"%02d".format((goalMin - min) % 60)}m to go · goal at $at",
+                if (done) say(3, goal)
+                else say(4, (goalMin - min) / 60, "%02d".format(Locale.ROOT, (goalMin - min) % 60), at),
             )
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -105,7 +112,7 @@ object FastLive {
                     .setProgress(min.coerceAtMost(goalMin))
                     .setProgressTrackerIcon(Icon.createWithResource(ctx, R.drawable.ic_stat_daur)),
             )
-            b.setShortCriticalText("${min / 60}h") // the status-bar chip
+            b.setShortCriticalText(say(5, min / 60)) // the status-bar chip
             b.setRequestPromotedOngoing(true) // ask to be a Live Update
         } else {
             b.setProgress(goalMin, min.coerceAtMost(goalMin), false)

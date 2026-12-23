@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'l10n.dart';
 import 'badges.dart';
 import 'motion.dart';
 import 'store.dart';
@@ -39,7 +40,7 @@ class StreakScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
-            const PageHeader('Streak'),
+            PageHeader(tr('Streak')),
             const SizedBox(height: 12),
             // the flame lands, the days count up beside it
             Panel(
@@ -70,7 +71,7 @@ class StreakScreen extends StatelessWidget {
                   const SizedBox(height: 10),
                   Semantics(
                     label:
-                        '${s.streak} ${s.streak == 1 ? 'day' : 'days'} in a row',
+                        tr('{0} {1} in a row', [s.streak, s.streak == 1 ? tr('day') : tr('days')]),
                     excludeSemantics: true,
                     child: SpringValue(
                       value: s.streak.toDouble(),
@@ -83,7 +84,7 @@ class StreakScreen extends StatelessWidget {
                   ),
                   ExcludeSemantics(
                     child: Text(
-                      s.streak == 1 ? 'day in a row' : 'days in a row',
+                      s.streak == 1 ? tr('day in a row') : tr('days in a row'),
                       style: t.x(18, color: t.ink2),
                     ),
                   ),
@@ -108,8 +109,8 @@ class StreakScreen extends StatelessWidget {
                         Flexible(
                           child: Text(
                             todayDone
-                                ? 'Today counted'
-                                : 'Log one meal to ${s.streak > 0 ? 'keep it' : 'start'}',
+                                ? tr('Today counted')
+                                : tr('Log one meal to {0}', [s.streak > 0 ? tr('keep it') : tr('start')]),
                             style: t.sec(todayDone ? t.onAccent : t.accent),
                           ),
                         ),
@@ -122,13 +123,13 @@ class StreakScreen extends StatelessWidget {
             const SizedBox(height: 10),
             // a freeze saves the streak on a missed day; one is earned every 7 days
             Tooltip(
-              message: 'A freeze saves the streak on a missed day. Earn one every 7 days.',
+              message: tr('A freeze saves the streak on a missed day. Earn one every 7 days.'),
               child: Tiles([
-                (Icons.emoji_events_outlined, '${s.bestStreak}', 'best streak'),
+                (Icons.emoji_events_outlined, '${s.bestStreak}', tr('best streak')),
                 (
                   Icons.ac_unit_rounded,
                   '${s.freezes}',
-                  s.freezes == 1 ? 'freeze left' : 'freezes left',
+                  s.freezes == 1 ? tr('freeze left') : tr('freezes left'),
                 ),
               ]),
             ),
@@ -138,9 +139,9 @@ class StreakScreen extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      for (final d in const ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
+                      for (var d = 1; d <= 7; d++)
                         Expanded(
-                          child: Center(child: Text(d, style: t.meta())),
+                          child: Center(child: Text(dayLetter(d), style: t.meta())),
                         ),
                     ],
                   ),
@@ -161,22 +162,22 @@ class StreakScreen extends StatelessWidget {
                       _legend(
                         t,
                         _key(t, color: t.accent),
-                        'perfect: meals, water, steps',
+                        tr('perfect: meals, water, steps'),
                       ),
                       _legend(
                         t,
                         _key(t, color: Color.lerp(t.accentSoft, t.accent, .3)!),
-                        'all 4 meals',
+                        tr('all 4 meals'),
                       ),
                       _legend(
                         t,
                         _key(t, color: t.accentSoft),
-                        'a meal logged',
+                        tr('a meal logged'),
                       ),
                       _legend(
                         t,
                         Icon(Icons.ac_unit_rounded, size: 13, color: t.ink),
-                        'frozen',
+                        tr('frozen'),
                       ),
                     ],
                   ),
@@ -194,12 +195,12 @@ class StreakScreen extends StatelessWidget {
                 children: [
                   const IconDisc(Icons.insights_rounded, size: 40),
                   const SizedBox(width: 12),
-                  Expanded(child: Text('This week\'s recap', style: t.body())),
+                  Expanded(child: Text(tr('This week\'s recap'), style: t.body())),
                   Icon(Icons.chevron_right_rounded, color: t.ink2),
                 ],
               ),
             ),
-            const SectionHead('Medals'),
+            SectionHead(tr('Medals')),
             if (nextMedal(s) case final next?) ...[
               _NextMedal(next),
               const SizedBox(height: 10),
@@ -255,12 +256,12 @@ class _Day extends StatelessWidget {
     final key = dayKey(day);
     final n = key == store.today ? store.legsDone : store.lapHistory[key] ?? 0;
     final what = store.frozenDays.contains(key)
-        ? 'frozen'
+        ? tr('frozen')
         : store.perfect(key)
-        ? 'perfect day'
+        ? tr('perfect day')
         : n == 4
-        ? 'all 4 meals'
-        : '$n of 4 meals';
+        ? tr('all 4 meals')
+        : tr('{0} of 4 meals', [n]);
     return Semantics(
       label: '${day.day}: $what',
       excludeSemantics: true,
@@ -332,8 +333,8 @@ class _NextMedal extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Next: ${m.title.toLowerCase()}', style: t.body()),
-                Text(left == 1 ? 'One to go' : '$left to go', style: t.meta()),
+                Text(tr('Next: {0}', [m.title.toLowerCase()]), style: t.body()),
+                Text(left == 1 ? tr('One to go') : tr('{0} to go', [left]), style: t.meta()),
                 const SizedBox(height: 8),
                 Meter(frac: have / need),
               ],
@@ -437,26 +438,26 @@ class RecapScreen extends StatelessWidget {
     final w = s.week;
     final kg = w.kgChange;
     final tiles = <(IconData, String, String)>[
-      (Icons.star_rounded, '${w.perfect}/7', 'perfect days'),
+      (Icons.star_rounded, '${w.perfect}/7', tr('perfect days')),
       (
         Icons.monitor_weight_outlined,
         kg == null
             ? '—'
             : '${kg <= 0 ? '−' : '+'}${kg.abs().toStringAsFixed(1)}',
-        kg == null ? 'weigh 3+ mornings' : 'kg vs last week',
+        kg == null ? tr('weigh 3+ mornings') : tr('kg vs last week'),
       ),
-      (Icons.local_fire_department_rounded, '${s.streak}', 'day streak'),
-      (Icons.fitness_center_rounded, '${w.gym}', 'gym sessions'),
-      (Icons.water_drop_outlined, '${w.water}/7', 'water days'),
+      (Icons.local_fire_department_rounded, '${s.streak}', tr('day streak')),
+      (Icons.fitness_center_rounded, '${w.gym}', tr('gym sessions')),
+      (Icons.water_drop_outlined, '${w.water}/7', tr('water days')),
       (
         Icons.directions_walk_rounded,
         w.steps == 0 ? '—' : thousands(w.steps),
-        'steps a day',
+        tr('steps a day'),
       ),
       (
         Icons.account_balance_wallet_outlined,
         '৳${thousands(w.spent)}',
-        'spent',
+        tr('spent'),
       ),
     ];
     return Scaffold(
@@ -464,7 +465,7 @@ class RecapScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
-            const PageHeader('Your week'),
+            PageHeader(tr('Your week')),
             const SizedBox(height: 12),
             Panel(
               child: Column(
@@ -474,7 +475,7 @@ class RecapScreen extends StatelessWidget {
                   const SizedBox(height: 14),
                   StepBar(n: 7, done: w.full, height: 10),
                   const SizedBox(height: 8),
-                  Text('${w.full} of 7 full days', style: t.sec()),
+                  Text(tr('{0} of 7 full days', [w.full]), style: t.sec()),
                 ],
               ),
             ),
@@ -523,10 +524,10 @@ class RecapScreen extends StatelessWidget {
   }
 
   static String _verdict(int full) => full == 7
-      ? 'Seven for seven.'
+      ? tr('Seven for seven.')
       : full >= 5
-      ? 'A strong week.'
+      ? tr('A strong week.')
       : full >= 3
-      ? 'Halfway there. Next week, one more day.'
-      : 'A fresh week starts Monday.';
+      ? tr('Halfway there. Next week, one more day.')
+      : tr('A fresh week starts Monday.');
 }

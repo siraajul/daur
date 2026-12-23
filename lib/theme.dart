@@ -3,6 +3,8 @@ import 'package:cupertino_ui/cupertino_ui.dart'
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'l10n.dart';
+
 /// Design tokens (design/DIRECTION.md, "The calm look"): a quiet neutral page, white cards, and one
 /// accent, paddy green. Green means "done" or "do this next"; clay is only for over the target.
 class Daur {
@@ -92,8 +94,9 @@ class Daur {
   }) => GoogleFonts.figtree(
     fontSize: size,
     fontWeight: weight,
-    height: 1.05,
-    letterSpacing: -size * .022,
+    // Bangla hangs marks above and below the line, and its letters join: room for both
+    height: bn ? 1.25 : 1.05,
+    letterSpacing: bn ? 0 : -size * .022,
     color: color ?? ink,
     fontFeatures: const [FontFeature.tabularFigures()],
   );
@@ -107,7 +110,7 @@ class Daur {
         fontSize: 16,
         fontWeight: weight,
         color: color ?? ink,
-        height: 1.3,
+        height: bn ? 1.4 : 1.3,
       );
   TextStyle sec([Color? c]) =>
       GoogleFonts.figtree(fontSize: 14, color: c ?? ink2, height: 1.35);

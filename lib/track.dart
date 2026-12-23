@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
+import 'l10n.dart';
 import 'motion.dart';
 import 'theme.dart';
 
@@ -354,7 +355,7 @@ class _TrackState extends State<Track> with TickerProviderStateMixin {
     final t = Daur.of(context);
     return Semantics(
       label:
-          '${widget.count ?? widget.meters.clamp(0, 400) ~/ 100} of ${widget.of} meals logged. ${widget.caption.replaceAll('\n', '. ')}',
+          tr('{0} of {1} meals logged. {2}', [widget.count ?? widget.meters.clamp(0, 400) ~/ 100, widget.of, widget.caption.replaceAll('\n', '. ')]),
       excludeSemantics: true,
       child: AspectRatio(
         aspectRatio: TrackPainter.w / TrackPainter.h,
@@ -390,7 +391,7 @@ class _TrackState extends State<Track> with TickerProviderStateMixin {
                                 '${widget.count ?? widget.meters.clamp(0, 400) ~/ 100}',
                             style: t.x(52, weight: FontWeight.w900),
                           ),
-                          Text(' of ${widget.of} meals', style: t.x(18)),
+                          Text(tr(' of {0} meals', [widget.of]), style: t.x(18)),
                         ],
                       ),
                       const SizedBox(height: 8),

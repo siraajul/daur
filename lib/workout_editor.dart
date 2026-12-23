@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'l10n.dart';
 import 'adaptive.dart';
 import 'cloud.dart';
 import 'coaching.dart' show SoftButton;
@@ -140,7 +141,7 @@ class _WorkoutEditorState extends State<WorkoutEditor> {
     }
     HapticFeedback.heavyImpact();
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('Sent to ${widget.ownerName}')));
+        .showSnackBar(SnackBar(content: Text(tr('Sent to {0}', [widget.ownerName]))));
     Navigator.pop(context);
   }
 
@@ -176,12 +177,12 @@ class _WorkoutEditorState extends State<WorkoutEditor> {
                 header: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    PageHeader('Workout', sub: widget.ownerName),
+                    PageHeader(tr('Workout'), sub: widget.ownerName),
                     const SizedBox(height: 14),
                     Segments<String>(
                       items: [
                         for (final d in Store.splitDays)
-                          (d, '$d · ${_w[d]!.length}', dayIcon(d)),
+                          (d, '${tr(d)} · ${_w[d]!.length}', dayIcon(d)),
                       ],
                       value: _day,
                       onChanged: (d) => setState(() => _day = d),
@@ -197,7 +198,7 @@ class _WorkoutEditorState extends State<WorkoutEditor> {
                               const SizedBox(width: 14),
                               Expanded(
                                 child: Text(
-                                  'Nothing on $_day day yet.',
+                                  tr('Nothing on {0} day yet.', [tr(_day)]),
                                   style: t.sec(),
                                 ),
                               ),
@@ -212,11 +213,11 @@ class _WorkoutEditorState extends State<WorkoutEditor> {
                   children: [
                     SoftButton(
                       icon: Icons.add_rounded,
-                      label: 'Exercise on $_day day',
+                      label: tr('Exercise on {0} day', [tr(_day)]),
                       onTap: _edit,
                     ),
                     if (changes.isNotEmpty) ...[
-                      const SectionHead('What you changed'),
+                      SectionHead(tr('What you changed')),
                       Panel(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -224,7 +225,7 @@ class _WorkoutEditorState extends State<WorkoutEditor> {
                             for (final (i, c) in changes.indexed)
                               Padding(
                                 padding: EdgeInsets.only(top: i == 0 ? 0 : 6),
-                                child: Text(c, style: t.sec(t.ink)),
+                                child: Text(changeLine(c), style: t.sec(t.ink)),
                               ),
                           ],
                         ),
@@ -250,11 +251,11 @@ class _WorkoutEditorState extends State<WorkoutEditor> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
               child: Cta(
                 label: changes.isEmpty
-                    ? 'No changes yet'
-                    : 'Send to ${widget.ownerName.split(' ').first}',
+                    ? tr('No changes yet')
+                    : tr('Send to {0}', [widget.ownerName.split(' ').first]),
                 trailing: changes.isEmpty
                     ? null
-                    : '${changes.length} ${changes.length == 1 ? 'change' : 'changes'}',
+                    : '${changes.length} ${changes.length == 1 ? tr('change') : tr('changes')}',
                 muted: changes.isEmpty || empty,
                 onTap: changes.isEmpty || empty || _saving ? null : _send,
               ),
@@ -292,7 +293,7 @@ class _ExerciseCard extends StatelessWidget {
           ReorderableDragStartListener(
             index: index,
             child: Semantics(
-              label: 'Drag to move $name',
+              label: tr('Drag to move {0}', [name]),
               child: SizedBox(
                 width: 46,
                 height: 56,
@@ -309,12 +310,12 @@ class _ExerciseCard extends StatelessWidget {
                 Row(
                   children: [
                     for (final (value, label) in [
-                      ('${plan.sets}', 'sets'),
-                      ('${plan.reps}', plan.timed ? 'seconds' : 'reps'),
+                      ('${plan.sets}', tr('sets')),
+                      ('${plan.reps}', plan.timed ? tr('seconds') : tr('reps')),
                       if (!plan.timed)
                         plan.kg > 0
-                            ? (kgText(plan.kg), 'kg')
-                            : ('–', 'bodyweight'),
+                            ? (kgText(plan.kg), tr('kg'))
+                            : ('–', tr('bodyweight')),
                     ])
                       Expanded(child: Figure(value, label, size: 20)),
                     if (plan.timed) const Expanded(child: SizedBox.shrink()),
@@ -324,7 +325,7 @@ class _ExerciseCard extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: 'Remove $name',
+            tooltip: tr('Remove {0}', [name]),
             icon: Icon(Icons.close_rounded, color: t.ink2),
             onPressed: onRemove,
           ),
@@ -365,9 +366,9 @@ class _ExerciseEditState extends State<_ExerciseEdit> {
 
   void _done() {
     final n = _name.text.trim();
-    if (n.isEmpty) return setState(() => _error = 'Give it a name');
+    if (n.isEmpty) return setState(() => _error = tr('Give it a name'));
     if (widget.taken.contains(n.toLowerCase()))
-      return setState(() => _error = '$n is already in the workout');
+      return setState(() => _error = tr('{0} is already in the workout', [n]));
     Navigator.pop(context, (
       _day,
       n,
@@ -387,7 +388,7 @@ class _ExerciseEditState extends State<_ExerciseEdit> {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                 children: [
                   PageHeader(
-                    widget.name.isEmpty ? 'New exercise' : widget.name,
+                    widget.name.isEmpty ? tr('New exercise') : widget.name,
                     close: true,
                   ),
                   const SizedBox(height: 14),
@@ -413,7 +414,7 @@ class _ExerciseEditState extends State<_ExerciseEdit> {
                             }
                           : null,
                       decoration: InputDecoration(
-                        hintText: 'Name, e.g. Incline dumbbell press',
+                        hintText: tr('Name, e.g. Incline dumbbell press'),
                         hintStyle: t.sec(),
                         counterText: '',
                         errorText: _error,
@@ -427,7 +428,7 @@ class _ExerciseEditState extends State<_ExerciseEdit> {
                   const SizedBox(height: 10),
                   Segments<String>(
                     items: [
-                      for (final d in Store.splitDays) (d, d, dayIcon(d)),
+                      for (final d in Store.splitDays) (d, tr(d), dayIcon(d)),
                     ],
                     value: _day,
                     onChanged: (d) => setState(() => _day = d),
@@ -438,8 +439,8 @@ class _ExerciseEditState extends State<_ExerciseEdit> {
                     child: Column(
                       children: [
                         NumberStepper(
-                          label: 'Sets',
-                          sub: 'rest $restSeconds s between',
+                          label: tr('Sets'),
+                          sub: tr('rest {0} s between', [restSeconds]),
                           value: '$_sets',
                           onMinus: () =>
                               setState(() => _sets = (_sets - 1).clamp(1, 10)),
@@ -448,8 +449,8 @@ class _ExerciseEditState extends State<_ExerciseEdit> {
                         ),
                         const Divider(height: 1),
                         NumberStepper(
-                          label: _timed ? 'Seconds' : 'Reps',
-                          sub: _timed ? '5 s steps' : 'each set',
+                          label: _timed ? tr('Seconds') : tr('Reps'),
+                          sub: _timed ? tr('5 s steps') : tr('each set'),
                           value: '$_reps',
                           onMinus: () => setState(
                             () => _reps = (_reps - (_timed ? 5 : 1)).clamp(
@@ -467,10 +468,10 @@ class _ExerciseEditState extends State<_ExerciseEdit> {
                         if (!_timed) ...[
                           const Divider(height: 1),
                           NumberStepper(
-                            label: 'Weight',
-                            sub: _kg == 0 ? 'bodyweight' : '2.5 kg steps',
+                            label: tr('Weight'),
+                            sub: _kg == 0 ? tr('bodyweight') : tr('2.5 kg steps'),
                             value: kgText(_kg),
-                            unit: 'kg',
+                            unit: tr('kg'),
                             onMinus: () =>
                                 setState(() => _kg = (_kg - 2.5).clamp(0, 500)),
                             onPlus: () =>
@@ -485,9 +486,9 @@ class _ExerciseEditState extends State<_ExerciseEdit> {
                     padding: EdgeInsets.zero,
                     child: SwitchListTile.adaptive(
                       contentPadding: const EdgeInsets.fromLTRB(16, 4, 12, 4),
-                      title: Text('A hold, in seconds', style: t.body()),
+                      title: Text(tr('A hold, in seconds'), style: t.body()),
                       subtitle: Text(
-                        'plank, wall sit, dead hang',
+                        tr('plank, wall sit, dead hang'),
                         style: t.meta(),
                       ),
                       value: _timed,
@@ -503,7 +504,7 @@ class _ExerciseEditState extends State<_ExerciseEdit> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
               child: Cta(
-                label: 'Done',
+                label: tr('Done'),
                 trailing: planText(
                   ExPlan(_sets, _reps, _timed ? 0 : _kg, timed: _timed),
                 ),

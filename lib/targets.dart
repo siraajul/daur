@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'l10n.dart';
 import 'activity_anim.dart' show SlideIn;
 import 'adaptive.dart' show Segments;
 import 'motion.dart' show Odometer;
@@ -16,7 +17,7 @@ import 'water_walk.dart' show litres;
 // round-trips exactly (rounding error under half an inch).
 int cmToInches(int cm) => (cm / 2.54).round();
 int inchesToCm(int inches) => (inches * 2.54).round();
-String feetInches(int cm) => '${cmToInches(cm) ~/ 12} ft ${cmToInches(cm) % 12}';
+String feetInches(int cm) => tr('{0} ft {1}', [cmToInches(cm) ~/ 12, cmToInches(cm) % 12]);
 
 /// A choice chip on the page: light outline, green when picked (the default chip
 /// colours are meant for light surfaces and go dark-on-red here).
@@ -82,7 +83,7 @@ class ProfileFields extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // the goal first: everything else (kcal, protein, month targets, medals) follows it
-        Text('Goal', style: t.meta()),
+        Text(tr('Goal'), style: t.meta()),
         const SizedBox(height: 8),
         IntrinsicHeight(
           child: Row(
@@ -97,7 +98,7 @@ class ProfileFields extends StatelessWidget {
                       Icons.trending_flat_rounded,
                       Icons.trending_up_rounded,
                     ][i],
-                    label: '$name weight',
+                    label: tr('{0} weight', [name]),
                     on: value.goal == i,
                     tall: true,
                     onTap: () => set(_with(goal: i)),
@@ -109,19 +110,19 @@ class ProfileFields extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         Segments<bool>(
-          items: const [(true, 'Man', null), (false, 'Woman', null)],
+          items: [(true, tr('Man'), null), (false, tr('Woman'), null)],
           value: value.male,
           onChanged: (m) => onChanged(_with(male: m)),
         ),
         const SizedBox(height: 8),
         _Step(
-          label: 'Age',
+          label: tr('Age'),
           value: '${value.age}',
           onMinus: () => set(_with(age: value.age - 1)),
           onPlus: () => set(_with(age: value.age + 1)),
         ),
         _Step(
-          label: 'Height',
+          label: tr('Height'),
           value: feetInches(value.heightCm),
           onMinus: () =>
               set(_with(heightCm: inchesToCm(cmToInches(value.heightCm) - 1))),
@@ -129,7 +130,7 @@ class ProfileFields extends StatelessWidget {
               set(_with(heightCm: inchesToCm(cmToInches(value.heightCm) + 1))),
         ),
         const SizedBox(height: 16),
-        Text('Day to day', style: t.meta()),
+        Text(tr('Day to day'), style: t.meta()),
         for (final (i, name) in Profile.activityNames.indexed)
           Padding(
             padding: const EdgeInsets.only(top: 8),
@@ -250,7 +251,7 @@ class _Step extends StatelessWidget {
         }
       },
       child: RoundAction(
-        label: '${i == Icons.add ? 'More' : 'Less'} ${label.toLowerCase()}',
+        label: '${i == Icons.add ? tr('More') : tr('Less')} ${label.toLowerCase()}',
         onTap: f,
         icon: i,
       ),
@@ -277,6 +278,9 @@ class _Step extends StatelessWidget {
   }
 }
 
+/// By a date. Bangla has another word for "by" a person, which is what tr('by {0}') is.
+String _by(String date) => bn ? '$date-এর মধ্যে' : 'by $date';
+
 /// Plan → Daily targets: what the day aims for with how far today has got, the month targets,
 /// and the body details behind it all.
 class TargetsScreen extends StatefulWidget {
@@ -291,7 +295,7 @@ class _TargetsScreenState extends State<TargetsScreen> {
 
   /// The two-week push from the "Two weeks flat" card, with a way out.
   Widget _pushRow(Store s) {
-    final from = s.pushFrom!.compareTo(s.today) > 0 ? 'From tomorrow, ' : '';
+    final from = s.pushFrom!.compareTo(s.today) > 0 ? tr('From tomorrow, ') : '';
     return RowGroup(
       children: [
         RowLine(
@@ -299,20 +303,20 @@ class _TargetsScreenState extends State<TargetsScreen> {
               ? Icons.rice_bowl_outlined
               : Icons.directions_walk_rounded,
           title: s.push == 'kcal'
-              ? '−${s.kcalCut} kcal a day'
-              : '+2,000 steps a day',
-          sub: '${from}until ${niceDate(DateTime.parse(s.pushUntil!))}',
+              ? tr('−{0} kcal a day', [s.kcalCut])
+              : tr('+2,000 steps a day'),
+          sub: tr('{0}until {1}', [from, niceDate(DateTime.parse(s.pushUntil!))]),
           trailing: TextButton(
             onPressed: () {
               final snap = s.snapshot();
               s.stopPush();
               undoToast(
                 context,
-                'Back to your usual targets',
+                tr('Back to your usual targets'),
                 () => s.restore(snap),
               );
             },
-            child: const Text('Stop'),
+            child: Text(tr('Stop')),
           ),
         ),
       ],
@@ -335,18 +339,18 @@ class _TargetsScreenState extends State<TargetsScreen> {
           _pair(
             _Goal(
               icon: Icons.egg_alt_outlined,
-              label: 'Protein',
+              label: tr('Protein'),
               value: s.proteinText,
-              unit: 'g',
-              now: '${s.protein} g today',
+              unit: tr('g'),
+              now: tr('{0} g today', [s.protein]),
               frac: s.protein / s.proteinRange.$1,
             ),
             _Goal(
               icon: Icons.water_drop_outlined,
-              label: 'Water',
+              label: tr('Water'),
               value: litres(s.waterGoal),
-              unit: 'L',
-              now: '${litres(s.water)} L today',
+              unit: tr('L'),
+              now: tr('{0} L today', [litres(s.water)]),
               frac: s.water / s.waterGoal,
             ),
           ),
@@ -354,48 +358,48 @@ class _TargetsScreenState extends State<TargetsScreen> {
           _pair(
             _Goal(
               icon: Icons.directions_walk_rounded,
-              label: 'Steps',
+              label: tr('Steps'),
               value: s.push == 'steps'
                   ? thousands(s.stepTargetOn(s.today))
                   : '7k → 10k',
-              now: '${thousands(s.stepsToday)} today',
+              now: tr('{0} today', [thousands(s.stepsToday)]),
               frac: s.stepsToday / s.stepTargetOn(s.today),
             ),
             _Goal(
               icon: Icons.bedtime_outlined,
-              label: 'Sleep',
+              label: tr('Sleep'),
               value: '7–8',
-              unit: 'h',
+              unit: tr('h'),
               now: sleep == null
-                  ? 'Not logged today'
-                  : '${sleep ~/ 60} h ${sleep % 60} min last night',
+                  ? tr('Not logged today')
+                  : tr('{0} h {1} min last night', [sleep ~/ 60, sleep % 60]),
               frac: (sleep ?? 0) / (7 * 60),
             ),
           ),
           const SizedBox(height: 10),
           _Goal(
             icon: Icons.fitness_center_rounded,
-            label: 'Gym',
+            label: tr('Gym'),
             value: '3–5',
-            unit: 'a week',
-            now: '${s.gymThisWeek} this week',
+            unit: tr('a week'),
+            now: tr('{0} this week', [s.gymThisWeek]),
             frac: s.gymThisWeek / 3,
           ),
-          const SectionHead('Weight'),
+          SectionHead(tr('Weight')),
           RowGroup(
             children: [
               for (final (name, range, day) in s.targets)
                 RowLine(
                   icon: Icons.flag_outlined,
-                  title: name,
+                  title: tr(name),
                   sub:
-                      'by ${niceDate(DateTime(start.year, start.month, start.day + day - 1))}',
-                  value: '$range kg',
+                      _by(niceDate(DateTime(start.year, start.month, start.day + day - 1))),
+                  value: tr('{0} kg', [range]),
                 ),
             ],
           ),
           if (_p == null) ...[
-            const SectionHead('The original plan'),
+            SectionHead(tr('The original plan')),
             Panel(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -406,7 +410,7 @@ class _TargetsScreenState extends State<TargetsScreen> {
                       const SizedBox(width: 14),
                       Expanded(
                         child: Text(
-                          'Written for a 109 kg start',
+                          tr('Written for a 109 kg start'),
                           style: t.body(),
                         ),
                       ),
@@ -414,7 +418,7 @@ class _TargetsScreenState extends State<TargetsScreen> {
                   ),
                   const SizedBox(height: 16),
                   Cta(
-                    label: 'Personalise',
+                    label: tr('Personalise'),
                     onTap: () {
                       const p = Profile(male: true, age: 30, heightCm: 170);
                       setState(() => _p = p);
@@ -425,13 +429,13 @@ class _TargetsScreenState extends State<TargetsScreen> {
               ),
             ),
           ] else ...[
-            const SectionHead('About you'),
+            SectionHead(tr('About you')),
             Panel(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${s.profile?.paceText ?? 'about 0.5 kg a week down'} · follows your trend, now ${s.planKg.toStringAsFixed(1)} kg',
+                    tr('{0} · follows your trend, now {1} kg', [s.profile?.paceText ?? tr('about 0.5 kg a week down'), s.planKg.toStringAsFixed(1)]),
                     style: t.sec(),
                   ),
                   const SizedBox(height: 16),
@@ -453,7 +457,7 @@ class _TargetsScreenState extends State<TargetsScreen> {
                   s.setProfile(null);
                 },
                 child: Text(
-                  'Use the original 1,800 kcal plan',
+                  tr('Use the original 1,800 kcal plan'),
                   style: t.sec(t.ink).copyWith(fontWeight: FontWeight.w600),
                 ),
               ),
@@ -468,7 +472,7 @@ class _TargetsScreenState extends State<TargetsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const PageHeader('Your targets'),
+                  PageHeader(tr('Your targets')),
                   const SizedBox(height: 12),
                   for (final (i, w) in parts.indexed)
                     SlideIn(i: i ~/ 2, after: Duration.zero, child: w),
@@ -501,7 +505,7 @@ class _TargetsScreenState extends State<TargetsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Calories', style: t.sec()),
+              Text(tr('Calories'), style: t.sec()),
               const SizedBox(height: 6),
               FittedBox(
                 fit: BoxFit.scaleDown,
@@ -516,13 +520,13 @@ class _TargetsScreenState extends State<TargetsScreen> {
                     const SizedBox(width: 6),
                     Padding(
                       padding: const EdgeInsets.only(bottom: 5),
-                      child: Text('kcal', style: t.x(17, color: t.ink2)),
+                      child: Text(tr('kcal'), style: t.x(17, color: t.ink2)),
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: 6),
-              Text('${thousands(s.kcal)} eaten today', style: t.meta()),
+              Text(tr('{0} eaten today', [thousands(s.kcal)]), style: t.meta()),
             ],
           ),
         ),

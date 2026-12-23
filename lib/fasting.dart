@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 
+import 'l10n.dart';
 import 'activity_anim.dart';
 import 'plan.dart';
 import 'ramadan.dart';
@@ -18,16 +19,16 @@ import 'water_walk.dart' show WeekBars;
 
 String _hh(int h) => '${(h % 24).toString().padLeft(2, '0')}:00';
 String _dur(Duration d) =>
-    '${d.inHours}h ${(d.inMinutes % 60).toString().padLeft(2, '0')}m';
+    tr('{0}h {1}m', [d.inHours, (d.inMinutes % 60).toString().padLeft(2, '0')]);
 
 /// The stages of a fast in plain words, from the hour each starts. A rough guide: bodies vary,
 /// and no app can measure this; it's there to make the hours feel like they are going somewhere.
-const fastStages = <(int, String, IconData)>[
-  (0, 'Digesting', Icons.restaurant_rounded),
-  (4, 'Sugar dropping', Icons.trending_down_rounded),
-  (8, 'Switching to fat', Icons.sync_rounded),
-  (12, 'Burning fat', Icons.local_fire_department_rounded),
-  (16, 'Deep fast', Icons.auto_awesome_rounded),
+List<(int, String, IconData)> get fastStages => [
+  (0, tr('Digesting'), Icons.restaurant_rounded),
+  (4, tr('Sugar dropping'), Icons.trending_down_rounded),
+  (8, tr('Switching to fat'), Icons.sync_rounded),
+  (12, tr('Burning fat'), Icons.local_fire_department_rounded),
+  (16, tr('Deep fast'), Icons.auto_awesome_rounded),
 ];
 
 int stageAt(Duration d) =>
@@ -121,21 +122,21 @@ class FastBar extends StatelessWidget {
     final (String title, String side) = !s.ramadan
         ? (
             f.eating
-                ? '${_dur(f.left)} left to eat'
-                : 'Fasting ${_dur(f.elapsed)} · ${fastStages[stageAt(f.elapsed)].$2}',
+                ? tr('{0} left to eat', [_dur(f.left)])
+                : tr('Fasting {0} · {1}', [_dur(f.elapsed), fastStages[stageAt(f.elapsed)].$2]),
             f.eating
-                ? 'closes ${_hh(s.eatEnd)}'
+                ? tr('closes {0}', [_hh(s.eatEnd)])
                 : s.fastFrom == null
-                ? 'eat at ${_hh(s.eatStart)}'
+                ? tr('eat at {0}', [_hh(s.eatStart)])
                 : f.left == Duration.zero
-                ? 'goal done'
-                : '${_dur(f.left)} left',
+                ? tr('goal done')
+                : tr('{0} left', [_dur(f.left)]),
           )
         : !s.fastingToday
-        ? ('Not fasting today', 'iftar ${hhmm(times.iftar)}')
+        ? (tr('Not fasting today'), tr('iftar {0}', [hhmm(times.iftar)]))
         : f.eating
-        ? ('Sehri ends in ${_dur(f.left)}', hhmm(next.sehri))
-        : ('Iftar in ${_dur(f.left)}', hhmm(times.iftar));
+        ? (tr('Sehri ends in {0}', [_dur(f.left)]), hhmm(next.sehri))
+        : (tr('Iftar in {0}', [_dur(f.left)]), hhmm(times.iftar));
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Panel(
@@ -216,8 +217,8 @@ class _FastingScreenState extends State<FastingScreen> {
     undoToast(
       context,
       d.inMinutes < 30
-          ? 'Fast ended · too short to keep'
-          : 'Fast saved · ${_dur(d)}',
+          ? tr('Fast ended · too short to keep')
+          : tr('Fast saved · {0}', [_dur(d)]),
       () {
         s.restore(snap);
       },
@@ -254,12 +255,12 @@ class _FastingScreenState extends State<FastingScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                     children: [
                       PageHeader(
-                        'Fasting',
+                        tr('Fasting'),
                         sub: s.ramadan
-                            ? 'Sehri ends ${hhmm(times.sehri)} · iftar ${hhmm(times.iftar)}'
+                            ? tr('Sehri ends {0} · iftar {1}', [hhmm(times.sehri), hhmm(times.iftar)])
                             : on
-                            ? 'Eat ${_hh(s.eatStart)}–${_hh(s.eatEnd)} · fast ${s.fastHours}h'
-                            : 'Eat inside a window, fast the rest',
+                            ? tr('Eat {0}–{1} · fast {2}h', [_hh(s.eatStart), _hh(s.eatEnd), s.fastHours])
+                            : tr('Eat inside a window, fast the rest'),
                       ),
                       const SizedBox(height: 12),
                       Panel(
@@ -267,9 +268,9 @@ class _FastingScreenState extends State<FastingScreen> {
                         child: SwitchListTile.adaptive(
                           contentPadding: EdgeInsets.zero,
                           secondary: Icon(Icons.nightlight_round, color: t.ink),
-                          title: Text('Ramadan', style: t.body()),
+                          title: Text(tr('Ramadan'), style: t.body()),
                           subtitle: Text(
-                            'Sehri and iftar times, meals around the fast',
+                            tr('Sehri and iftar times, meals around the fast'),
                             style: t.meta(),
                           ),
                           value: s.ramadan,
@@ -292,10 +293,10 @@ class _FastingScreenState extends State<FastingScreen> {
                       if (s.ramadanMissed.isNotEmpty) _MakeUp(store: s),
                       const SizedBox(height: 12),
                       if (!live) ...[
-                        for (final (p, eat, how) in const [
-                          ('14:10', 10, 'Easy start'),
-                          ('16:8', 8, 'The usual one'),
-                          ('18:6', 6, 'Hard'),
+                        for (final (p, eat, how) in [
+                          ('14:10', 10, tr('Easy start')),
+                          ('16:8', 8, tr('The usual one')),
+                          ('18:6', 6, tr('Hard')),
                         ])
                           _PlanCard(
                             plan: p,
@@ -304,9 +305,9 @@ class _FastingScreenState extends State<FastingScreen> {
                             onTap: () => s.setFast(p),
                           ),
                         const SizedBox(height: 8),
-                        const Tip(
+                        Tip(
                           Icons.restaurant_rounded,
-                          'Same food for the day, eaten in fewer hours',
+                          tr('Same food for the day, eaten in fewer hours'),
                         ),
                       ] else ...[
                         if (on)
@@ -316,7 +317,7 @@ class _FastingScreenState extends State<FastingScreen> {
                             children: [
                               groundChip(
                                 context,
-                                'Off',
+                                tr('Off'),
                                 false,
                                 () => s.setFast(null),
                               ),
@@ -361,7 +362,7 @@ class _FastingScreenState extends State<FastingScreen> {
                                   children: [
                                     Expanded(
                                       child: Text(
-                                        'Fasts kept',
+                                        tr('Fasts kept'),
                                         style: t.body(),
                                       ),
                                     ),
@@ -375,12 +376,12 @@ class _FastingScreenState extends State<FastingScreen> {
                                     Icons.place_outlined,
                                     color: t.ink,
                                   ),
-                                  title: Text('Times for', style: t.body()),
+                                  title: Text(tr('Times for'), style: t.body()),
                                   trailing: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Text(
-                                        s.ramadanPlace ?? 'Dhaka',
+                                        tr(s.ramadanPlace ?? 'Dhaka'),
                                         style: t.x(15),
                                       ),
                                       Icon(
@@ -404,11 +405,11 @@ class _FastingScreenState extends State<FastingScreen> {
                                 SwitchListTile.adaptive(
                                   contentPadding: EdgeInsets.zero,
                                   title: Text(
-                                    'Not fasting today',
+                                    tr('Not fasting today'),
                                     style: t.body(),
                                   ),
                                   subtitle: Text(
-                                    'Ill, travelling or on your period · it goes on the make-up list',
+                                    tr('Ill, travelling or on your period · it goes on the make-up list'),
                                     style: t.meta(),
                                   ),
                                   value: !s.fastingToday,
@@ -440,7 +441,7 @@ class _FastingScreenState extends State<FastingScreen> {
                                         ),
                                         const SizedBox(width: 12),
                                         Expanded(
-                                          child: Text(m.name, style: t.body()),
+                                          child: Text(tr(m.name), style: t.body()),
                                         ),
                                         Text(m.window, style: t.sec(t.ink)),
                                       ],
@@ -450,13 +451,13 @@ class _FastingScreenState extends State<FastingScreen> {
                             ),
                           ),
                           const SizedBox(height: 8),
-                          const Tip(
+                          Tip(
                             Icons.water_drop_outlined,
-                            'Drink your water between iftar and sehri, a glass an hour',
+                            tr('Drink your water between iftar and sehri, a glass an hour'),
                           ),
-                          const Tip(
+                          Tip(
                             Icons.directions_walk_rounded,
-                            'Walk after iftar, not before it',
+                            tr('Walk after iftar, not before it'),
                           ),
                         ],
                         if (on) ...[
@@ -470,12 +471,12 @@ class _FastingScreenState extends State<FastingScreen> {
                                   children: [
                                     Expanded(
                                       child: Text(
-                                        'Eat from',
+                                        tr('Eat from'),
                                         style: t.body(weight: FontWeight.w400),
                                       ),
                                     ),
                                     IconButton(
-                                      tooltip: 'Earlier',
+                                      tooltip: tr('Earlier'),
                                       onPressed: () {
                                         HapticFeedback.selectionClick();
                                         s.setFast(
@@ -493,7 +494,7 @@ class _FastingScreenState extends State<FastingScreen> {
                                       style: t.x(18),
                                     ),
                                     IconButton(
-                                      tooltip: 'Later',
+                                      tooltip: tr('Later'),
                                       onPressed: () {
                                         HapticFeedback.selectionClick();
                                         s.setFast(
@@ -532,7 +533,7 @@ class _FastingScreenState extends State<FastingScreen> {
                                         const SizedBox(width: 12),
                                         Expanded(
                                           child: Text(
-                                            m.name,
+                                            tr(m.name),
                                             style: t.body(
                                               color: s.fasted(m)
                                                   ? t.ink2
@@ -542,8 +543,8 @@ class _FastingScreenState extends State<FastingScreen> {
                                         ),
                                         Text(
                                           s.fasted(m)
-                                              ? 'fasting'
-                                              : '${thousands(s.mealKcal(m))} kcal',
+                                              ? tr('fasting')
+                                              : tr('{0} kcal', [thousands(s.mealKcal(m))]),
                                           style: s.fasted(m)
                                               ? t.sec()
                                               : t.x(15),
@@ -562,12 +563,12 @@ class _FastingScreenState extends State<FastingScreen> {
                                     children: [
                                       Expanded(
                                         child: Text(
-                                          'Your day',
+                                          tr('Your day'),
                                           style: t.body(),
                                         ),
                                       ),
                                       Text(
-                                        '${thousands(day)} kcal',
+                                        tr('{0} kcal', [thousands(day)]),
                                         style: t.x(17),
                                       ),
                                     ],
@@ -586,14 +587,14 @@ class _FastingScreenState extends State<FastingScreen> {
                               Row(
                                 children: [
                                   Expanded(
-                                    child: Text('Last 7 days', style: t.head()),
+                                    child: Text(tr('Last 7 days'), style: t.head()),
                                   ),
                                   Text(
                                     streak > 0
-                                        ? '$streak-day fasting streak'
+                                        ? tr('{0}-day fasting streak', [streak])
                                         : s.ramadan
-                                        ? 'counts at iftar'
-                                        : 'tap Start to log a fast',
+                                        ? tr('counts at iftar')
+                                        : tr('tap Start to log a fast'),
                                     style: t.meta(t.ink),
                                   ),
                                 ],
@@ -609,18 +610,18 @@ class _FastingScreenState extends State<FastingScreen> {
                           ),
                         ),
                         const SizedBox(height: 16),
-                        const Tip(
+                        Tip(
                           Icons.insights_rounded,
-                          'Stages are a rough guide · bodies vary',
+                          tr('Stages are a rough guide · bodies vary'),
                         ),
                       ],
-                      const Tip(
+                      Tip(
                         Icons.local_cafe_outlined,
-                        'While fasting: water, black tea, black coffee',
+                        tr('While fasting: water, black tea, black coffee'),
                       ),
-                      const Tip(
+                      Tip(
                         Icons.medical_services_outlined,
-                        'Diabetic or on medicine? Ask your doctor first',
+                        tr('Diabetic or on medicine? Ask your doctor first'),
                       ),
                     ],
                   ),
@@ -630,13 +631,13 @@ class _FastingScreenState extends State<FastingScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                     child: s.fastFrom != null
                         ? Cta(
-                            label: 'End fast',
+                            label: tr('End fast'),
                             trailing: _dur(f.elapsed),
                             onTap: () => _end(context),
                           )
                         : Cta(
-                            label: 'Start fast now',
-                            trailing: 'goal ${s.fastGoal}h',
+                            label: tr('Start fast now'),
+                            trailing: tr('goal {0}h', [s.fastGoal]),
                             onTap: () {
                               HapticFeedback.mediumImpact();
                               s.startFast();
@@ -668,7 +669,7 @@ class _PlacePickerState extends State<_PlacePicker> {
     final t = Daur.of(context);
     final shown = [
       for (final (i, p) in ramadanPlaces.indexed)
-        if (p.$1.toLowerCase().contains(_q.toLowerCase()))
+        if ('${p.$1} ${tr(p.$1)}'.toLowerCase().contains(_q.toLowerCase()))
           (p.$1, i < ramadanDistricts),
     ];
     return SizedBox(
@@ -683,13 +684,13 @@ class _PlacePickerState extends State<_PlacePicker> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Times for', style: t.x(20, color: t.accent)),
+            Text(tr('Times for'), style: t.x(20, color: t.accent)),
             TextField(
               onChanged: (v) => setState(() => _q = v.trim()),
               style: t.body(color: t.sheetInk, weight: FontWeight.w500),
               decoration: InputDecoration(
                 prefixIcon: Icon(Icons.search_rounded, color: t.sheetInk2),
-                hintText: 'District or city',
+                hintText: tr('District or city'),
                 hintStyle: t.sec(t.sheetInk2),
               ),
             ),
@@ -701,13 +702,13 @@ class _PlacePickerState extends State<_PlacePicker> {
                       Padding(
                         padding: const EdgeInsets.only(top: 16, bottom: 4),
                         child: Text(
-                          home ? 'Bangladesh' : 'Abroad',
+                          home ? tr('Bangladesh') : tr('Abroad'),
                           style: t.meta(t.sheetInk2),
                         ),
                       ),
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: Text(name, style: t.body(color: t.sheetInk)),
+                      title: Text(tr(name), style: t.body(color: t.sheetInk)),
                       trailing: name == widget.current
                           ? Icon(Icons.check_rounded, color: t.accent)
                           : null,
@@ -722,7 +723,7 @@ class _PlacePickerState extends State<_PlacePicker> {
                     Padding(
                       padding: const EdgeInsets.only(top: 16),
                       child: Text(
-                        'Not on the list · pick the nearest place',
+                        tr('Not on the list · pick the nearest place'),
                         style: t.sec(t.sheetInk2),
                       ),
                     ),
@@ -749,7 +750,7 @@ class _MakeUp extends StatelessWidget {
       children: [
         Expanded(
           child: Text(
-            '$n ${n == 1 ? 'fast' : 'fasts'} to make up',
+            tr('{0} {1} to make up', [n, n == 1 && !bn ? 'fast' : tr('fasts')]),
             style: t.body(weight: FontWeight.w400),
           ),
         ),
@@ -760,11 +761,11 @@ class _MakeUp extends StatelessWidget {
             store.madeUpFast();
             undoToast(
               context,
-              'One made up · ${n - 1} left',
+              tr('One made up · {0} left', [n - 1]),
               () => store.restore(snap),
             );
           },
-          child: Text('Made one up', style: t.sec(t.accent)),
+          child: Text(tr('Made one up'), style: t.sec(t.accent)),
         ),
       ],
     );
@@ -812,7 +813,7 @@ class _PlanCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(how, style: t.body()),
-                  Text('eat $eat hours · fast ${24 - eat}', style: t.meta()),
+                  Text(tr('eat {0} hours · fast {1}', [eat, 24 - eat]), style: t.meta()),
                 ],
               ),
             ),
@@ -870,12 +871,12 @@ class _StageRingState extends State<_StageRing>
     final done = !f.eating && f.left == Duration.zero && widget.byHand;
     final icon = st?.$3 ?? Icons.restaurant_rounded;
     final name = f.eating
-        ? (widget.ramadan ? 'After iftar' : 'Eating window')
+        ? (widget.ramadan ? tr('After iftar') : tr('Eating window'))
         : st!.$2;
     return Semantics(
       label: f.eating
-          ? 'Eating window, ${_dur(f.left)} left'
-          : 'Fasting ${_dur(d)} of ${widget.goal} hours, ${st!.$2}',
+          ? tr('Eating window, {0} left', [_dur(f.left)])
+          : tr('Fasting {0} of {1} hours, {2}', [_dur(d), widget.goal, st!.$2]),
       excludeSemantics: true,
       child: Center(
         // a finished fast throws confetti
@@ -954,13 +955,13 @@ class _StageRingState extends State<_StageRing>
                         Text(
                           f.eating
                               ? widget.ramadan
-                                    ? 'until sehri ends'
-                                    : 'left to eat'
+                                    ? tr('until sehri ends')
+                                    : tr('left to eat')
                               : widget.ramadan
-                              ? 'iftar in ${_dur(f.left)}'
+                              ? tr('iftar in {0}', [_dur(f.left)])
                               : done
-                              ? 'Goal done · ${widget.goal}h'
-                              : 'of ${widget.goal}h',
+                              ? tr('Goal done · {0}h', [widget.goal])
+                              : tr('of {0}h', [widget.goal]),
                           style: t.meta(done ? t.accent : null),
                         ),
                       ],
@@ -1148,7 +1149,7 @@ class _StageLine extends StatelessWidget {
                           maxLines: 2,
                           style: t.meta(i == cur ? t.ink : null),
                         ),
-                        Text('${h}h', style: t.meta(t.ink2)),
+                        Text(tr('{0}h', [h]), style: t.meta(t.ink2)),
                       ],
                     ),
                   ),

@@ -1,3 +1,4 @@
+import 'l10n.dart';
 // Siraj's 12-week plan, carried over from "Siraj vai Diet App (1).html".
 // kcal / protein per option are estimates (design/DIRECTION.md, Content).
 
@@ -199,14 +200,14 @@ class Profile {
   final int goal; // 0 lose, 1 keep, 2 gain
   const Profile({required this.male, required this.age, required this.heightCm, this.activity = 0, this.goal = 0});
 
-  static const activityNames = ['Desk job', 'On my feet', 'Physical work'];
-  static const goalNames = ['Lose', 'Keep', 'Gain'];
+  static List<String> get activityNames => [tr('Desk job'), tr('On my feet'), tr('Physical work')];
+  static List<String> get goalNames => [tr('Lose'), tr('Keep'), tr('Gain')];
 
   /// The weekly pace each goal aims for, in words.
   String get paceText => switch (goal) {
-    1 => 'steady weight',
-    2 => 'about 0.25 kg a week up',
-    _ => 'about 0.5 kg a week down',
+    1 => tr('steady weight'),
+    2 => tr('about 0.25 kg a week up'),
+    _ => tr('about 0.5 kg a week down'),
   };
   static const _factor = [1.2, 1.375, 1.55];
 

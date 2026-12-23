@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
+import 'l10n.dart';
 import 'motion.dart';
 import 'theme.dart';
 import 'today.dart' show thousands;
@@ -963,7 +964,7 @@ class _LoveButtonState extends State<LoveButton>
                     },
                   ),
               IconButton(
-                tooltip: widget.tooltip,
+                tooltip: tr(widget.tooltip),
                 padding: EdgeInsets.zero,
                 onPressed: widget.onTap == null
                     ? null

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'l10n.dart';
 import 'activity_anim.dart';
 import 'cloud.dart';
 import 'friends.dart' show CodeBlock, CodeEntry, ErrorNote, Face;
@@ -56,7 +57,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
-                const PageHeader('Family'),
+                PageHeader(tr('Family')),
                 const SizedBox(height: 16),
                 if (!c.signedIn || code == null) ...[
                   SlideIn(
@@ -64,19 +65,19 @@ class _FamilyScreenState extends State<FamilyScreen> {
                     after: Duration.zero,
                     child: Intro(
                       icon: Icons.groups_outlined,
-                      title: 'Close the day as a family',
-                      points: const [
+                      title: tr('Close the day as a family'),
+                      points: [
                         (
                           Icons.restaurant_outlined,
-                          'See who has logged all four meals today',
+                          tr('See who has logged all four meals today'),
                         ),
                         (
                           Icons.local_fire_department_outlined,
-                          'Everyone\'s streak on one board',
+                          tr('Everyone\'s streak on one board'),
                         ),
                         (
                           Icons.lock_outline_rounded,
-                          'Only people with the code can see the board',
+                          tr('Only people with the code can see the board'),
                         ),
                       ],
                       actions: [
@@ -87,14 +88,14 @@ class _FamilyScreenState extends State<FamilyScreen> {
                           )
                         else
                           Cta(
-                            label: 'Start a family board',
+                            label: tr('Start a family board'),
                             onTap: _busy ? null : () => _run(c.createFamily),
                           ),
                       ],
                     ),
                   ),
                   if (c.signedIn) ...[
-                    const SectionHead('Or join one'),
+                    SectionHead(tr('Or join one')),
                     CodeEntry(
                       controller: _code,
                       busy: _busy,
@@ -106,10 +107,10 @@ class _FamilyScreenState extends State<FamilyScreen> {
                     stream: c.board(code),
                     builder: (context, snap) {
                       final invite = CodeBlock(
-                        label: 'Family code',
+                        label: tr('Family code'),
                         code: code,
                         share:
-                            'Join our family board on Daur: install it, open Together → Family and enter $code',
+                            tr('Join our family board on Daur: install it, open Together → Family and enter {0}', [code]),
                       );
                       // nobody else yet: the code is the thing to use
                       final alone = snap.hasData && snap.data!.length < 2;
@@ -121,7 +122,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                           if (snap.hasError &&
                               snap.connectionState != ConnectionState.waiting)
                             Trouble(
-                              what: 'the board',
+                              what: tr('the board'),
                               onRetry: () => setState(() {}),
                             )
                           else if (!snap.hasData)
@@ -138,7 +139,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                               today: s.today,
                             ),
                           if (!alone) ...[
-                            const SectionHead('Add someone'),
+                            SectionHead(tr('Add someone')),
                             invite,
                           ],
                         ],
@@ -148,7 +149,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                   const SizedBox(height: 16),
                   TextButton(
                     onPressed: () => c.leaveFamily(),
-                    child: Text('Leave this board', style: t.sec(t.ink)),
+                    child: Text(tr('Leave this board'), style: t.sec(t.ink)),
                   ),
                 ],
                 if (_error != null) ErrorNote(_error!),
@@ -196,14 +197,14 @@ class FamilyBoard extends StatelessWidget {
       for (final r in sorted)
         if (_legs(r) < 4)
           r['uid'] == me
-              ? 'you'
+              ? tr('you')
               : (r['name'] as String? ?? '').split(' ').first,
     ];
     final who = switch (waiting.length) {
-      0 => 'Every meal logged. See you tomorrow!',
-      1 => 'Waiting for ${waiting.first}',
-      2 => 'Waiting for ${waiting[0]} and ${waiting[1]}',
-      final w => 'Waiting for ${waiting[0]}, ${waiting[1]} and ${w - 2} more',
+      0 => tr('Every meal logged. See you tomorrow!'),
+      1 => tr('Waiting for {0}', [waiting.first]),
+      2 => tr('Waiting for {0} and {1}', [waiting[0], waiting[1]]),
+      final w => tr('Waiting for {0}, {1} and {2} more', [waiting[0], waiting[1], w - 2]),
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -215,7 +216,7 @@ class FamilyBoard extends StatelessWidget {
             child: Row(
               children: [
                 Semantics(
-                  label: '$closed of $n closed today',
+                  label: tr('{0} of {1} closed today', [closed, n]),
                   excludeSemantics: true,
                   child: Ring(
                     frac: closed / n,
@@ -234,7 +235,7 @@ class FamilyBoard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        all ? 'Everyone closed today' : 'Closed today',
+                        all ? tr('Everyone closed today') : tr('Closed today'),
                         style: t.head(),
                       ),
                       const SizedBox(height: 4),
@@ -246,7 +247,7 @@ class FamilyBoard extends StatelessWidget {
             ),
           ),
         ),
-        const SectionHead('Everyone'),
+        SectionHead(tr('Everyone')),
         RowGroup(
           indent: 78,
           children: [
@@ -296,7 +297,7 @@ class _Member extends StatelessWidget {
       child: Row(
         children: [
           Semantics(
-            label: '$legs of 4 meals today',
+            label: tr('{0} of 4 meals today', [legs]),
             child: Face(
               name: name,
               photo: row['photoUrl'] as String?,
@@ -314,7 +315,7 @@ class _Member extends StatelessWidget {
                   children: [
                     Flexible(
                       child: Text(
-                        me ? '$name (you)' : name,
+                        me ? tr('{0} (you)', [name]) : name,
                         style: t.body(),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -326,17 +327,17 @@ class _Member extends StatelessWidget {
                         Icons.star_rounded,
                         size: 18,
                         color: t.accent,
-                        semanticLabel: 'Perfect day',
+                        semanticLabel: tr('Perfect day'),
                       ),
                     ],
                   ],
                 ),
                 Text(
                   closed
-                      ? 'Closed today'
+                      ? tr('Closed today')
                       : !opened
-                      ? 'Not opened Daur today'
-                      : '$left ${left == 1 ? 'meal' : 'meals'} to go',
+                      ? tr('Not opened Daur today')
+                      : tr('{0} {1} to go', [left, left == 1 ? tr('meal') : tr('meals')]),
                   style: closed
                       ? t.meta(t.accent).copyWith(fontWeight: FontWeight.w700)
                       : t.meta(),
@@ -344,7 +345,7 @@ class _Member extends StatelessWidget {
                 // kcal over their own target this week
                 if (extra > 0)
                   Text(
-                    '+${thousands(extra)} kcal extra this week',
+                    tr('+{0} kcal extra this week', [thousands(extra)]),
                     style: t.meta(t.alert),
                   ),
               ],
@@ -352,7 +353,7 @@ class _Member extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Semantics(
-            label: '$streak day streak',
+            label: tr('{0} day streak', [streak]),
             excludeSemantics: true,
             child: Row(
               mainAxisSize: MainAxisSize.min,
