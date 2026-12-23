@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'l10n.dart';
 import 'activity_anim.dart' show SlideIn;
 import 'adaptive.dart';
 import 'plan.dart';
@@ -31,13 +32,13 @@ class _FoodScreenState extends State<FoodScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const PageHeader('Food guide'),
+              PageHeader(tr('Food guide')),
               const SizedBox(height: 12),
               Segments<String>(
-                items: const [
-                  ('Plate', 'Plate', Icons.rice_bowl_outlined),
-                  ('Rules', 'Rules', Icons.checklist_rounded),
-                  ('Junk', 'Junk', Icons.fastfood_outlined),
+                items: [
+                  ('Plate', tr('Plate'), Icons.rice_bowl_outlined),
+                  ('Rules', tr('Rules'), Icons.checklist_rounded),
+                  ('Junk', tr('Junk'), Icons.fastfood_outlined),
                 ],
                 value: _tab,
                 onChanged: (v) => setState(() => _tab = v),
@@ -149,7 +150,7 @@ class _FoodScreenState extends State<FoodScreen> {
       shape: const StadiumBorder(),
     ),
     child: Text(
-      sometimes ? '$s · sometimes' : s,
+      sometimes ? tr('{0} · sometimes', [tr(s)]) : tr(s),
       style: t
           .sec(sometimes ? t.ink2 : t.ink)
           .copyWith(fontWeight: FontWeight.w600),
@@ -157,27 +158,27 @@ class _FoodScreenState extends State<FoodScreen> {
   );
 
   List<Widget> _plate(Daur t) => [
-    const SectionHead('Rice is not banned'),
-    _portions(t, const [
-      (Icons.light_mode_outlined, '1', 'cup at lunch', 'cooked rice'),
-      (Icons.bedtime_outlined, '½', 'cup at dinner', 'or roti instead'),
-      (Icons.soup_kitchen_outlined, '½', 'cup of dal', 'per meal'),
-      (Icons.restaurant_outlined, '1', 'serving', 'no second plate'),
+    SectionHead(tr('Rice is not banned')),
+    _portions(t, [
+      (Icons.light_mode_outlined, '1', tr('cup at lunch'), tr('cooked rice')),
+      (Icons.bedtime_outlined, '½', tr('cup at dinner'), tr('or roti instead')),
+      (Icons.soup_kitchen_outlined, '½', tr('cup of dal'), tr('per meal')),
+      (Icons.restaurant_outlined, '1', tr('serving'), tr('no second plate')),
     ]),
-    const Padding(
+    Padding(
       padding: EdgeInsets.only(top: 10),
       child: Panel(
         padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         child: Tip(
           Icons.opacity_rounded,
-          'Measure the oil: the biggest hidden calories',
+          tr('Measure the oil: the biggest hidden calories'),
         ),
       ),
     ),
-    const SectionHead('What goes with it'),
-    _names(t, Icons.set_meal_outlined, 'Fish', fish, fishSometimes),
+    SectionHead(tr('What goes with it')),
+    _names(t, Icons.set_meal_outlined, tr('Fish'), fish, fishSometimes),
     const SizedBox(height: 10),
-    _names(t, Icons.eco_outlined, 'Vegetables', vegetables),
+    _names(t, Icons.eco_outlined, tr('Vegetables'), vegetables),
   ];
 
   List<Widget> _rules(Daur t) => [
@@ -200,21 +201,21 @@ class _FoodScreenState extends State<FoodScreen> {
                 textScaler: TextScaler.noScaling, // it has to fit its disc
               ),
             ),
-            title: r,
+            title: tr(r),
           ),
       ],
     ),
-    const SectionHead('Keep in mind'),
-    const Panel(
+    SectionHead(tr('Keep in mind')),
+    Panel(
       padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       child: Column(
         children: [
           Tip(
             Icons.calendar_month_outlined,
-            'Twelve weeks of these, not one perfect day',
+            tr('Twelve weeks of these, not one perfect day'),
           ),
-          Tip(Icons.egg_alt_outlined, 'Enough protein, real food'),
-          Tip(Icons.no_food_outlined, 'Not as little as possible'),
+          Tip(Icons.egg_alt_outlined, tr('Enough protein, real food')),
+          Tip(Icons.no_food_outlined, tr('Not as little as possible')),
         ],
       ),
     ),
@@ -261,28 +262,28 @@ class _FoodScreenState extends State<FoodScreen> {
                 children: [
                   Text(title, style: t.body()),
                   const SizedBox(height: 2),
-                  Text('Week ${s.cutWeek} · $sub', style: t.meta()),
+                  Text(tr('Week {0} · {1}', [s.cutWeek, sub]), style: t.meta()),
                 ],
               ),
             ),
           ],
         ),
       ),
-      const SectionHead('How much'),
-      const Panel(
+      SectionHead(tr('How much')),
+      Panel(
         padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         child: Column(
           children: [
-            Tip(Icons.calendar_month_outlined, 'Month 1: keep it to a minimum'),
+            Tip(Icons.calendar_month_outlined, tr('Month 1: keep it to a minimum')),
             Tip(
               Icons.lunch_dining_outlined,
-              'Then 1 a week: a burger, 2 pizza slices or a small biryani',
+              tr('Then 1 a week: a burger, 2 pizza slices or a small biryani'),
             ),
-            Tip(Icons.do_not_disturb_on_outlined, 'Never a whole cheat day'),
+            Tip(Icons.do_not_disturb_on_outlined, tr('Never a whole cheat day')),
           ],
         ),
       ),
-      const SectionHead('What counts as junk'),
+      SectionHead(tr('What counts as junk')),
       RowGroup(
         children: [
           for (final e in keepRare.entries)
@@ -296,8 +297,8 @@ class _FoodScreenState extends State<FoodScreen> {
               },
               color: t.ink2,
               fill: t.faint,
-              title: e.key,
-              sub: e.value,
+              title: tr(e.key),
+              sub: tr(e.value),
             ),
         ],
       ),

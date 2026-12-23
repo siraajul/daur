@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'l10n.dart';
 import 'activity_anim.dart';
 import 'cloud.dart';
 import 'store.dart';
@@ -62,7 +63,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
-                const PageHeader('Friends', sub: 'This week\'s leaderboard'),
+                PageHeader(tr('Friends'), sub: tr('This week\'s leaderboard')),
                 const SizedBox(height: 16),
                 if (!c.signedIn || code == null) ...[
                   SlideIn(
@@ -70,19 +71,19 @@ class _FriendsScreenState extends State<FriendsScreen> {
                     after: Duration.zero,
                     child: Intro(
                       icon: Icons.emoji_events_outlined,
-                      title: 'Race your friends every week',
-                      points: const [
+                      title: tr('Race your friends every week'),
+                      points: [
                         (
                           Icons.restaurant_outlined,
-                          'Points for meals, water and steps',
+                          tr('Points for meals, water and steps'),
                         ),
                         (
                           Icons.balance_rounded,
-                          'Each against your own targets, so it\'s fair',
+                          tr('Each against your own targets, so it\'s fair'),
                         ),
                         (
                           Icons.lock_outline_rounded,
-                          'Only people with the code see the board',
+                          tr('Only people with the code see the board'),
                         ),
                       ],
                       actions: [
@@ -93,7 +94,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                           )
                         else
                           Cta(
-                            label: 'Start a friends group',
+                            label: tr('Start a friends group'),
                             onTap: _busy
                                 ? null
                                 : () => _run(() => c.createBoard('friends')),
@@ -102,7 +103,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                     ),
                   ),
                   if (c.signedIn) ...[
-                    const SectionHead('Or join one'),
+                    SectionHead(tr('Or join one')),
                     CodeEntry(
                       controller: _code,
                       busy: _busy,
@@ -117,10 +118,10 @@ class _FriendsScreenState extends State<FriendsScreen> {
                     stream: c.board(code),
                     builder: (context, snap) {
                       final invite = CodeBlock(
-                        label: 'Group code',
+                        label: tr('Group code'),
                         code: code,
                         share:
-                            'Race me on Daur this week: install it, open Together → Friends and enter $code',
+                            tr('Race me on Daur this week: install it, open Together → Friends and enter {0}', [code]),
                       );
                       // nobody to race yet: the code is the thing to use
                       final alone = snap.hasData && snap.data!.length < 2;
@@ -132,7 +133,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                           if (snap.hasError &&
                               snap.connectionState != ConnectionState.waiting)
                             Trouble(
-                              what: 'the board',
+                              what: tr('the board'),
                               onRetry: () => setState(() {}),
                             )
                           else if (!snap.hasData)
@@ -152,7 +153,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                               by: _by,
                             ),
                           if (!alone) ...[
-                            const SectionHead('Add a friend'),
+                            SectionHead(tr('Add a friend')),
                             invite,
                           ],
                         ],
@@ -162,7 +163,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                   const SizedBox(height: 16),
                   TextButton(
                     onPressed: () => c.leaveBoard('friends'),
-                    child: Text('Leave this group', style: t.sec(t.ink)),
+                    child: Text(tr('Leave this group'), style: t.sec(t.ink)),
                   ),
                 ],
                 if (_error != null) ErrorNote(_error!),
@@ -295,7 +296,7 @@ class CodeBlock extends StatelessWidget {
       Clipboard.setData(ClipboardData(text: code));
       HapticFeedback.selectionClick();
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Code copied')));
+          .showSnackBar(SnackBar(content: Text(tr('Code copied'))));
     }
 
     return Panel(
@@ -311,7 +312,7 @@ class CodeBlock extends StatelessWidget {
           const SizedBox(height: 10),
           Semantics(
             button: true,
-            label: '$label ${code.split('').join(' ')}. Copy',
+            label: tr('{0} {1}. Copy', [label, code.split('').join(' ')]),
             excludeSemantics: true,
             child: Material(
               color: t.accentSoft,
@@ -344,8 +345,8 @@ class CodeBlock extends StatelessWidget {
                 child: _button(
                   t,
                   Icons.copy_rounded,
-                  'Copy',
-                  'Copy',
+                  tr('Copy'),
+                  tr('Copy'),
                   copy,
                   main: false,
                 ),
@@ -355,8 +356,8 @@ class CodeBlock extends StatelessWidget {
                 child: _button(
                   t,
                   Icons.ios_share_rounded,
-                  'Share',
-                  'Share the code',
+                  tr('Share'),
+                  tr('Share the code'),
                   () => SharePlus.instance.share(ShareParams(text: share)),
                   main: true,
                 ),
@@ -428,7 +429,7 @@ class CodeEntry extends StatelessWidget {
               cursorColor: t.accent,
               onSubmitted: busy ? null : (_) => onJoin(),
               decoration: InputDecoration(
-                hintText: hint,
+                hintText: tr(hint),
                 hintStyle: t.x(18, color: t.ink2, weight: FontWeight.w600),
                 filled: true,
                 fillColor: t.ground,
@@ -454,7 +455,7 @@ class CodeEntry extends StatelessWidget {
                 minimumSize: const Size(0, 50),
                 textStyle: t.body(),
               ),
-              child: const Text('Join'),
+              child: Text(tr('Join')),
             ),
           ),
         ],
@@ -492,56 +493,56 @@ class ErrorNote extends StatelessWidget {
 }
 
 /// What the leaderboard can rank by: (row field, chip, icon, how a value reads, what it counts).
-const boards = <(String, String, IconData, String Function(int), String)>[
+List<(String, String, IconData, String Function(int), String)> get boards => [
   (
     'points',
-    'Overall',
+    tr('Overall'),
     Icons.emoji_events_outlined,
     _plain,
-    'Up to 300 a day: 100 each for meals, water and steps, against your own targets',
+    tr('Up to 300 a day: 100 each for meals, water and steps, against your own targets'),
   ),
   (
     'steps',
-    'Steps',
+    tr('Steps'),
     Icons.directions_walk_rounded,
     _plain,
-    'Steps walked this week',
+    tr('Steps walked this week'),
   ),
   (
     'lifted',
-    'Lifted',
+    tr('Lifted'),
     Icons.fitness_center_rounded,
     _kg,
-    'kg × reps over every set logged this week',
+    tr('kg × reps over every set logged this week'),
   ),
   (
     'full',
-    'Consistency',
+    tr('Consistency'),
     Icons.event_available_rounded,
     _days,
-    'Days with all four meals logged this week',
+    tr('Days with all four meals logged this week'),
   ),
   (
     'water',
-    'Water',
+    tr('Water'),
     Icons.water_drop_outlined,
     _litres,
-    'Water drunk this week',
+    tr('Water drunk this week'),
   ),
   (
     'extra',
-    'Extra kcal',
+    tr('Extra kcal'),
     Icons.local_fire_department_outlined,
     _kcal,
-    'kcal eaten over each one\'s own target this week · Burn shows how to walk it off',
+    tr('kcal eaten over each one\'s own target this week · Burn shows how to walk it off'),
   ),
 ];
 
 String _plain(int n) => thousands(n);
-String _kg(int n) => '${thousands(n)} kg';
-String _days(int n) => '$n ${n == 1 ? 'day' : 'days'}';
-String _litres(int n) => '${litres(n)} L';
-String _kcal(int n) => '${n > 0 ? '+' : ''}${thousands(n)} kcal';
+String _kg(int n) => tr('{0} kg', [thousands(n)]);
+String _days(int n) => '$n ${n == 1 ? tr('day') : tr('days')}';
+String _litres(int n) => tr('{0} L', [litres(n)]);
+String _kcal(int n) => tr('{0}{1} kcal', [n > 0 ? '+' : '', thousands(n)]);
 
 /// This week's ranking by one of [boards], on one card: the top three on a podium that rises in,
 /// everyone else under it with a bar against the leader. A longer streak breaks a tie.
@@ -602,8 +603,8 @@ class Leaderboard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         day >= 7
-                            ? 'Last day · resets tomorrow'
-                            : 'Day $day of 7 · resets Saturday',
+                            ? tr('Last day · resets tomorrow')
+                            : tr('Day {0} of 7 · resets Saturday', [day]),
                         style: t.meta(),
                       ),
                     ),
@@ -619,7 +620,7 @@ class Leaderboard extends StatelessWidget {
                           shape: const StadiumBorder(),
                         ),
                         child: Text(
-                          'You\'re ${_ordinal(mine + 1)}',
+                          tr('You\'re {0}', [_ordinal(mine + 1)]),
                           style: t
                               .meta(t.accent)
                               .copyWith(fontWeight: FontWeight.w700),
@@ -668,7 +669,7 @@ class Leaderboard extends StatelessWidget {
               Text(counts, style: t.meta()),
               if (ranked.any(typed))
                 Text(
-                  '✎ some steps typed in by hand, not from Health',
+                  tr('✎ some steps typed in by hand, not from Health'),
                   style: t.meta(),
                 ),
             ],
@@ -678,8 +679,9 @@ class Leaderboard extends StatelessWidget {
     );
   }
 
-  static String _ordinal(int n) =>
-      '$n${n % 100 >= 11 && n % 100 <= 13 ? 'th' : switch (n % 10) {
+  static String _ordinal(int n) => bn
+      ? tr('{0}th', [n])
+      : '$n${n % 100 >= 11 && n % 100 <= 13 ? 'th' : switch (n % 10) {
               1 => 'st',
               2 => 'nd',
               3 => 'rd',
@@ -763,7 +765,7 @@ class _Podium extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            mine ? 'You' : name,
+            mine ? tr('You') : name,
             style: t.body(color: mine ? t.accent : t.ink),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -834,7 +836,7 @@ class _Flame extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Daur.of(context);
     return Semantics(
-      label: '$streak day streak',
+      label: tr('{0} day streak', [streak]),
       excludeSemantics: true,
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -896,7 +898,7 @@ class _RankRow extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           Semantics(
-            label: '$legs of 4 meals today',
+            label: tr('{0} of 4 meals today', [legs]),
             child: Face(
               name: name,
               photo: row['photoUrl'] as String?,
@@ -915,7 +917,7 @@ class _RankRow extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        me ? '$name (you)' : name,
+                        me ? tr('{0} (you)', [name]) : name,
                         style: t.body(),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

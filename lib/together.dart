@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'l10n.dart';
 import 'cloud.dart';
 import 'coaching.dart';
 import 'couple.dart';
@@ -57,25 +58,25 @@ class _TogetherScreenState extends State<TogetherScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Together', style: t.title()),
-                    Text('The people on this with you', style: t.meta()),
+                    Text(tr('Together'), style: t.title()),
+                    Text(tr('The people on this with you'), style: t.meta()),
                   ],
                 ),
               ),
               if (!c.signedIn)
                 Intro(
                   icon: Icons.group_outlined,
-                  title: 'Easier with someone',
-                  points: const [
+                  title: tr('Easier with someone'),
+                  points: [
                     (
                       Icons.favorite_outline_rounded,
-                      'Your partner\'s day beside yours',
+                      tr('Your partner\'s day beside yours'),
                     ),
-                    (Icons.emoji_events_outlined, 'A weekly race with friends'),
-                    (Icons.groups_outlined, 'Who has closed the day at home'),
+                    (Icons.emoji_events_outlined, tr('A weekly race with friends')),
+                    (Icons.groups_outlined, tr('Who has closed the day at home')),
                     (
                       Icons.sports_outlined,
-                      'A trainer or your mother following your plan',
+                      tr('A trainer or your mother following your plan'),
                     ),
                   ],
                   actions: [
@@ -90,42 +91,42 @@ class _TogetherScreenState extends State<TogetherScreen> {
                     s.role == 'family' ||
                     s.helping.any((h) => h['role'] != 'partner'))
                   _helping(t, s),
-                _head('Partner'),
+                _head(tr('Partner')),
                 partner == null
                     ? _invite(
                         Icons.favorite_outline_rounded,
-                        'See each other\'s day',
-                        'Share a code with your partner',
+                        tr('See each other\'s day'),
+                        tr('Share a code with your partner'),
                         CoupleScreen(store: s),
                       )
                     : _partner(t, s, partner),
-                _head('Friends'),
+                _head(tr('Friends')),
                 s.friendsId == null
                     ? _invite(
                         Icons.emoji_events_outlined,
-                        'Race your friends',
-                        'Points for meals, water and steps',
+                        tr('Race your friends'),
+                        tr('Points for meals, water and steps'),
                         FriendsScreen(store: s),
                       )
                     : _friends(t, s),
-                _head('Family'),
+                _head(tr('Family')),
                 s.familyId == null
                     ? _invite(
                         Icons.groups_outlined,
-                        'Close the day as a family',
-                        'See who has logged all four meals',
+                        tr('Close the day as a family'),
+                        tr('See who has logged all four meals'),
                         FamilyScreen(store: s),
                       )
                     : _family(t, s),
-                _head('Coaches'),
+                _head(tr('Coaches')),
                 _invite(
                   Icons.sports_outlined,
                   s.inviteCodes.keys.any((r) => r != 'partner')
-                      ? 'Coaches and notes'
-                      : 'Get a trainer or diet helper',
+                      ? tr('Coaches and notes')
+                      : tr('Get a trainer or diet helper'),
                   s.inviteCodes.keys.any((r) => r != 'partner')
-                      ? 'Who follows you, what they wrote'
-                      : 'They see your day and send notes',
+                      ? tr('Who follows you, what they wrote')
+                      : tr('They see your day and send notes'),
                   CoachesScreen(store: s),
                 ),
               ],
@@ -167,15 +168,15 @@ class _TogetherScreenState extends State<TogetherScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  trainer ? 'Your students' : 'People you help',
+                  trainer ? tr('Your students') : tr('People you help'),
                   style: t.head(),
                 ),
                 Text(
                   n == 0
-                      ? 'Add the first with their code'
+                      ? tr('Add the first with their code')
                       : trainer && s.studentsNeed > 0
-                      ? '${s.studentsNeed} of $n need a look'
-                      : '$n ${n == 1 ? 'person' : 'people'}',
+                      ? tr('{0} of {1} need a look', [s.studentsNeed, n])
+                      : '$n ${n == 1 ? tr('person') : tr('people')}',
                   style: t.sec(t.ink),
                 ),
               ],
@@ -195,7 +196,7 @@ class _TogetherScreenState extends State<TogetherScreen> {
         children: [
           Avatar(who, size: 72, ring: meals / 4, me: me),
           const SizedBox(height: 8),
-          Text(me ? 'You' : who, style: t.body(), maxLines: 1),
+          Text(me ? tr('You') : who, style: t.body(), maxLines: 1),
           Text(line, style: t.meta(), textAlign: TextAlign.center),
         ],
       ),
@@ -214,13 +215,13 @@ class _TogetherScreenState extends State<TogetherScreen> {
                   if ((m as Map)['status'] == 'done') m,
               ].length
             : 0;
-        String line(int n) => n == 4 ? 'All meals in' : '$n of 4 meals';
+        String line(int n) => n == 4 ? tr('All meals in') : tr('{0} of 4 meals', [n]);
         return Panel(
           onTap: () => _open(CoupleScreen(store: s)),
           child: Row(
             children: [
               side(
-                Cloud.instance.user?.displayName ?? 'You',
+                Cloud.instance.user?.displayName ?? tr('You'),
                 true,
                 s.legsDone,
                 line(s.legsDone),
@@ -230,9 +231,9 @@ class _TogetherScreenState extends State<TogetherScreen> {
                 false,
                 eaten,
                 d == null
-                    ? 'Waiting for their day'
+                    ? tr('Waiting for their day')
                     : !today
-                    ? 'Not opened today'
+                    ? tr('Not opened today')
                     : line(eaten),
               ),
             ],
@@ -250,7 +251,7 @@ class _TogetherScreenState extends State<TogetherScreen> {
     builder: (context, snap) {
       if (snap.hasError && snap.connectionState != ConnectionState.waiting) {
         return Trouble(
-          what: 'the board',
+          what: tr('the board'),
           small: true,
           onRetry: () => setState(() => _boards.remove(code)),
         );
@@ -282,12 +283,12 @@ class _TogetherScreenState extends State<TogetherScreen> {
         children: [
           Text(
             ranked.length < 2
-                ? 'Share the code to start the race'
+                ? tr('Share the code to start the race')
                 : place < 0
-                ? 'This week\'s race'
+                ? tr('This week\'s race')
                 : place == 0
-                ? 'You\'re leading this week'
-                : 'You\'re ${_nth(place + 1)} of ${ranked.length}',
+                ? tr('You\'re leading this week')
+                : tr('You\'re {0} of {1}', [_nth(place + 1), ranked.length]),
             style: t.body(),
           ),
           for (final i in shown)
@@ -303,7 +304,7 @@ class _TogetherScreenState extends State<TogetherScreen> {
                     flex: 2,
                     child: Text(
                       ranked[i]['uid'] == me
-                          ? 'You'
+                          ? tr('You')
                           : (ranked[i]['name'] as String? ?? '')
                                 .split(' ')
                                 .first,
@@ -336,10 +337,10 @@ class _TogetherScreenState extends State<TogetherScreen> {
   });
 
   static String _nth(int n) => switch (n) {
-    1 => '1st',
-    2 => '2nd',
-    3 => '3rd',
-    _ => '${n}th',
+    1 => tr('1st'),
+    2 => tr('2nd'),
+    3 => tr('3rd'),
+    _ => tr('{0}th', [n]),
   };
 
   /// Everyone at home with a ring as full as their day.
@@ -355,10 +356,10 @@ class _TogetherScreenState extends State<TogetherScreen> {
         children: [
           Text(
             rows.length < 2
-                ? 'Share the code with your family'
+                ? tr('Share the code with your family')
                 : closed == rows.length
-                ? 'Everyone has closed the day'
-                : '$closed of ${rows.length} have closed the day',
+                ? tr('Everyone has closed the day')
+                : tr('{0} of {1} have closed the day', [closed, rows.length]),
             style: t.body(),
           ),
           const SizedBox(height: 14),
@@ -380,7 +381,7 @@ class _TogetherScreenState extends State<TogetherScreen> {
                       const SizedBox(height: 6),
                       Text(
                         r['uid'] == me
-                            ? 'You'
+                            ? tr('You')
                             : (r['name'] as String? ?? '').split(' ').first,
                         style: t.meta(),
                         maxLines: 1,

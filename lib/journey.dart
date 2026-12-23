@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageRoute;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'l10n.dart';
 import 'activity_anim.dart' show SlideIn;
 import 'adaptive.dart';
 import 'fasting.dart' show FastingScreen;
@@ -24,26 +25,26 @@ List<Milestone> milestonesOf(Store s) => <Milestone>[
   (
     day: 1,
     icon: Icons.flag_outlined,
-    title: 'Start',
-    sub: '${s.startKg.toStringAsFixed(1)} kg · 7,000 steps a day',
+    title: tr('Start'),
+    sub: tr('{0} kg · 7,000 steps a day', [s.startKg.toStringAsFixed(1)]),
   ),
   (
     day: 15,
     icon: Icons.directions_walk_rounded,
-    title: '8,000 steps a day',
-    sub: 'Up from 7,000',
+    title: tr('8,000 steps a day'),
+    sub: tr('Up from 7,000'),
   ),
   (
     day: 29,
     icon: Icons.directions_walk_rounded,
-    title: '10,000 steps a day',
-    sub: 'Up from 8,000, and it stays there',
+    title: tr('10,000 steps a day'),
+    sub: tr('Up from 8,000, and it stays there'),
   ),
   (
     day: 31,
     icon: Icons.fastfood_outlined,
-    title: 'One junk meal a week',
-    sub: 'Month 1 keeps it to a minimum',
+    title: tr('One junk meal a week'),
+    sub: tr('Month 1 keeps it to a minimum'),
   ),
   for (final (name, range, day) in s.targets)
     (
@@ -51,8 +52,8 @@ List<Milestone> milestonesOf(Store s) => <Milestone>[
       icon: day >= laps
           ? Icons.emoji_events_outlined
           : Icons.monitor_weight_outlined,
-      title: '$range kg',
-      sub: day >= laps ? 'Day $laps, the finish' : '$name target',
+      title: tr('{0} kg', [range]),
+      sub: day >= laps ? tr('Day {0}, the finish', [laps]) : tr('{0} target', [tr(name)]),
     ),
 ]..sort((a, b) => a.day.compareTo(b.day));
 
@@ -91,11 +92,11 @@ class PlanScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Your 12 weeks', style: t.title()),
+                Text(tr('Your 12 weeks'), style: t.title()),
                 Text(
                   left > 0
-                      ? 'Ends ${niceDate(end)} · $left ${left == 1 ? 'day' : 'days'} to go'
-                      : 'Ended ${niceDate(end)}',
+                      ? tr('Ends {0} · {1} {2} to go', [niceDate(end), left, left == 1 ? tr('day') : tr('days')])
+                      : tr('Ended {0}', [niceDate(end)]),
                   style: t.meta(),
                 ),
               ],
@@ -105,47 +106,47 @@ class PlanScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
             child: _Weeks(store: s),
           ),
-          SectionHead('This week', side: 'Week ${s.cutWeek}'),
+          SectionHead(tr('This week'), side: tr('Week {0}', [s.cutWeek])),
           _week(t, s),
-          const SectionHead('What changes'),
+          SectionHead(tr('What changes')),
           _Road(store: s),
-          const SectionHead('Training'),
+          SectionHead(tr('Training')),
           _training(context, t, s),
-          const SectionHead('Food'),
+          SectionHead(tr('Food')),
           RowGroup(
             children: [
               RowLine(
                 icon: Icons.restaurant_outlined,
-                title: 'Your meals',
-                sub: 'What to eat, what to keep rare',
+                title: tr('Your meals'),
+                sub: tr('What to eat, what to keep rare'),
                 onTap: () => _open(context, FoodScreen(store: s)),
               ),
               RowLine(
                 icon: Icons.hourglass_bottom_rounded,
-                title: 'Fasting',
-                value: s.ramadan ? 'Ramadan' : s.fastPlan ?? 'Off',
+                title: tr('Fasting'),
+                value: s.ramadan ? tr('Ramadan') : s.fastPlan ?? tr('Off'),
                 onTap: () => _open(context, FastingScreen(store: s)),
               ),
               RowLine(
                 icon: Icons.menu_book_outlined,
-                title: 'Food database',
-                sub: 'Calories of anything, and your own foods',
+                title: tr('Food database'),
+                sub: tr('Calories of anything, and your own foods'),
                 onTap: () => _open(context, FoodDbScreen(store: s)),
               ),
             ],
           ),
-          const SectionHead('Set up'),
+          SectionHead(tr('Set up')),
           RowGroup(
             children: [
               RowLine(
                 icon: Icons.tune_rounded,
-                title: 'Daily targets',
-                value: '${thousands(s.kcalGoal)} kcal',
+                title: tr('Daily targets'),
+                value: tr('{0} kcal', [thousands(s.kcalGoal)]),
                 onTap: () => _open(context, TargetsScreen(store: s)),
               ),
               RowLine(
                 icon: Icons.event_outlined,
-                title: 'Start date',
+                title: tr('Start date'),
                 value: niceDate(start),
                 onTap: onPickStart,
               ),
@@ -186,12 +187,12 @@ class PlanScreen extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
       child: Column(
         children: [
-          ask('All meals logged', '$full of 7 days', full / 7),
-          ask('${thousands(target)} steps', '$walked of 7 days', walked / 7),
+          ask(tr('All meals logged'), tr('{0} of 7 days', [full]), full / 7),
+          ask(tr('{0} steps', [thousands(target)]), tr('{0} of 7 days', [walked]), walked / 7),
           if (train > 0)
             ask(
-              'Gym sessions',
-              '${s.gymThisWeek} of $train',
+              tr('Gym sessions'),
+              tr('{0} of {1}', [s.gymThisWeek, train]),
               s.gymThisWeek / train,
             ),
         ],
@@ -219,8 +220,8 @@ class PlanScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text('Workout', style: t.body()),
-                        Text('Next: ${s.gymDay} day', style: t.meta()),
+                        Text(tr('Workout'), style: t.body()),
+                        Text(tr('Next: {0} day', [tr(s.gymDay)]), style: t.meta()),
                       ],
                     ),
                   ),
@@ -249,8 +250,8 @@ class _Weeks extends StatelessWidget {
       return Expanded(
         child: Semantics(
           label: ahead
-              ? 'Week $w, ahead'
-              : 'Week $w${now ? ', now' : ''}, ${(s.weekFull(w) * 100).round()} percent of meals logged',
+              ? tr('Week {0}, ahead', [w])
+              : tr('Week {0}{1}, {2} percent of meals logged', [w, now ? tr(', now') : '', (s.weekFull(w) * 100).round()]),
           excludeSemantics: true,
           child: Center(
             child: Container(
@@ -363,10 +364,10 @@ class _Road extends StatelessWidget {
                         children: [
                           Text(
                             m.day <= s.lap
-                                ? 'Now'
+                                ? tr('Now')
                                 : m == ahead.firstOrNull
                                 ? _in(m.day - s.lap)
-                                : 'Week ${(m.day - 1) ~/ 7 + 1} · ${niceDate(DateTime(start.year, start.month, start.day + m.day - 1))}',
+                                : tr('Week {0} · {1}', [(m.day - 1) ~/ 7 + 1, niceDate(DateTime(start.year, start.month, start.day + m.day - 1))]),
                             style: t.meta(
                               m == ahead.firstOrNull ? t.accent : null,
                             ),
@@ -385,7 +386,7 @@ class _Road extends StatelessWidget {
     );
   }
 
-  static String _in(int days) => days == 1 ? 'Tomorrow' : 'In $days days';
+  static String _in(int days) => days == 1 ? tr('Tomorrow') : tr('In {0} days', [days]);
 }
 
 /// The weekdays you train and the time of day: they put the session on Today's path. Asked at
@@ -398,14 +399,14 @@ class TrainingDays extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Daur.of(context);
     final s = store;
-    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final names = [tr('Mon'), tr('Tue'), tr('Wed'), tr('Thu'), tr('Fri'), tr('Sat'), tr('Sun')];
     const order = [6, 7, 1, 2, 3, 4, 5]; // the week starts on Saturday here
     return ListenableBuilder(
       listenable: s,
       builder: (context, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Days you train', style: t.body()),
+          Text(tr('Days you train'), style: t.body()),
           const SizedBox(height: 10),
           Row(
             children: [
@@ -455,10 +456,10 @@ class TrainingDays extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           Segments<int>(
-            items: const [
-              (7, 'Morning', Icons.wb_twilight_rounded),
-              (12, 'Midday', Icons.wb_sunny_outlined),
-              (18, 'Evening', Icons.nights_stay_outlined),
+            items: [
+              (7, tr('Morning'), Icons.wb_twilight_rounded),
+              (12, tr('Midday'), Icons.wb_sunny_outlined),
+              (18, tr('Evening'), Icons.nights_stay_outlined),
             ],
             value: s.gymHour,
             onChanged: s.setGymHour,

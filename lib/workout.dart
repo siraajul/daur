@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'l10n.dart';
 import 'activity_anim.dart';
 import 'adaptive.dart';
 import 'gym.dart';
@@ -62,8 +63,8 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
           content: Text(
             stepUp ??
                 (s.setsToday(ex).any((x) => x.reps < p.reps)
-                    ? 'A few reps short · same plan next time'
-                    : 'Lighter today · plan stays ${planText(p)}'),
+                    ? tr('A few reps short · same plan next time')
+                    : tr('Lighter today · plan stays {0}', [planText(p)])),
           ),
         ),
       );
@@ -78,7 +79,7 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
           ex: ex,
           nextSet: n + 1,
           sets: p.sets,
-          next: p.timed ? '$reps s hold' : '$reps reps × ${kgText(kg)} kg',
+          next: p.timed ? tr('{0} s hold', [reps]) : tr('{0} reps × {1} kg', [reps, kgText(kg)]),
         ),
       ),
     );
@@ -94,7 +95,7 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
     messenger.showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
-        content: Text(eased ?? '$n of ${p.sets} sets · same plan next time'),
+        content: Text(eased ?? tr('{0} of {1} sets · same plan next time', [n, p.sets])),
       ),
     );
   }
@@ -114,8 +115,8 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
           ex,
         ); // first time: the weight comes from them
         String setText(SetLog x) => p.timed
-            ? '${x.reps} s hold'
-            : '${x.reps} reps × ${kgText(x.kg)} kg';
+            ? tr('{0} s hold', [x.reps])
+            : tr('{0} reps × {1} kg', [x.reps, kgText(x.kg)]);
 
         return Scaffold(
           body: SafeArea(
@@ -128,24 +129,24 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
                       PageHeader(
                         ex,
                         sub:
-                            '${s.splitDayOf(ex)} · ${widget.index + 1} of ${s.exercisesOn(s.splitDayOf(ex)).length} · ${noKg ? '' : 'plan '}${planTextFor(s, ex)}',
+                            tr('{0} · {1} of {2} · {3}{4}', [tr(s.splitDayOf(ex)), widget.index + 1, s.exercisesOn(s.splitDayOf(ex)).length, noKg ? '' : tr('plan '), planTextFor(s, ex)]),
                         actions: [
-                          MoreButton(tooltip: 'Move or remove', [
+                          MoreButton(tooltip: tr('Move or remove'), [
                             for (final d in Store.splitDays)
                               if (d != s.splitDayOf(ex))
                                 MenuItem(
-                                  'Move to $d day',
+                                  tr('Move to {0} day', [tr(d)]),
                                   () => s.moveExercise(ex, d),
                                 ),
                             MenuItem(
-                              'Remove from the list',
+                              tr('Remove from the list'),
                               destructive: true,
                               () async {
                                 final ok = await confirmPop(
                                   context,
-                                  'Remove $ex?',
-                                  'Its history stays. Add it back any time.',
-                                  'Remove',
+                                  tr('Remove {0}?', [ex]),
+                                  tr('Its history stays. Add it back any time.'),
+                                  tr('Remove'),
                                   destructive: true,
                                 );
                                 if (ok && context.mounted) {
@@ -166,7 +167,7 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
                               crossAxisAlignment: CrossAxisAlignment.baseline,
                               textBaseline: TextBaseline.alphabetic,
                               children: [
-                                if (!all) Text('Set ', style: t.x(22)),
+                                if (!all) Text(tr('Set '), style: t.x(22)),
                                 Odometer(
                                   text: all
                                       ? '${logged.length}'
@@ -175,7 +176,7 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
-                                  all ? 'sets done' : 'of ${p.sets}',
+                                  all ? tr('sets done') : tr('of {0}', [p.sets]),
                                   style: t.x(18, color: t.ink2),
                                 ),
                               ],
@@ -194,17 +195,17 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
                                 i < logged.length
                                     ? setText(logged[i])
                                     : !all && i == logged.length
-                                    ? 'Now'
+                                    ? tr('Now')
                                     : noKg
-                                    ? '${p.reps} reps'
+                                    ? tr('{0} reps', [p.reps])
                                     : setText(SetLog(p.reps, p.kg)),
                                 i < logged.length
-                                    ? 'done'
+                                    ? tr('done')
                                     : all
-                                    ? 'skipped'
+                                    ? tr('skipped')
                                     : i == logged.length
                                     ? ''
-                                    : 'planned',
+                                    : tr('planned'),
                                 now: !all && i == logged.length,
                                 done: i < logged.length,
                               ),
@@ -218,8 +219,8 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
                           child: Column(
                             children: [
                               NumberStepper(
-                                label: p.timed ? 'Seconds' : 'Reps',
-                                sub: 'planned ${p.reps}',
+                                label: p.timed ? tr('Seconds') : tr('Reps'),
+                                sub: tr('planned {0}', [p.reps]),
                                 value: '$reps',
                                 onMinus: () => setState(
                                   () => reps = (reps - (p.timed ? 5 : 1)).clamp(
@@ -233,10 +234,10 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
                               if (!p.timed && !noKg) ...[
                                 Divider(height: 1, color: t.rule),
                                 NumberStepper(
-                                  label: 'Weight',
-                                  sub: '2.5 kg steps',
+                                  label: tr('Weight'),
+                                  sub: tr('2.5 kg steps'),
                                   value: kgText(kg),
-                                  unit: 'kg',
+                                  unit: tr('kg'),
                                   onMinus: () => setState(
                                     () => kg = (kg - 2.5).clamp(0, 500),
                                   ),
@@ -252,15 +253,15 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
                         _fact(
                           t,
                           Icons.history_rounded,
-                          'Last time, ${niceDate(DateTime.parse(last.$1))}: ${last.$2.length} × '
-                          '${p.timed ? '${last.$2.last.reps} s' : '${last.$2.last.reps} at ${kgText(last.$2.last.kg)} kg'}',
+                          tr('Last time, {0}: {1} × '
+                          '{2}', [niceDate(DateTime.parse(last.$1)), last.$2.length, p.timed ? tr('{0} s', [last.$2.last.reps]) : tr('{0} at {1} kg', [last.$2.last.reps, kgText(last.$2.last.kg)])]),
                         ),
                       // since the first session ever (Progress → Strength has them all)
                       for (final r in s.strength.where((r) => r.ex == ex))
                         _fact(
                           t,
                           Icons.trending_up_rounded,
-                          'Since you started: ${ProgressScreen.amount(r.start, r.unit)} → ${ProgressScreen.amount(r.now, r.unit)}',
+                          tr('Since you started: {0} → {1}', [ProgressScreen.amount(r.start, r.unit), ProgressScreen.amount(r.now, r.unit)]),
                         ),
                       if (logged.isNotEmpty)
                         Align(
@@ -274,7 +275,7 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
                               color: t.accent,
                             ),
                             label: Text(
-                              stopped ? 'Undo stop' : 'Undo last set',
+                              stopped ? tr('Undo stop') : tr('Undo last set'),
                               style: t.sec(t.accent),
                             ),
                           ),
@@ -286,20 +287,20 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                   child: all
                       ? Cta(
-                          label: 'Back to the session',
+                          label: tr('Back to the session'),
                           muted: true,
                           onTap: () => Navigator.pop(context),
                         )
                       : noKg
-                      ? Cta(label: 'Set your weight', onTap: _askWeight)
+                      ? Cta(label: tr('Set your weight'), onTap: _askWeight)
                       : Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Cta(
-                              label: 'Log set ${logged.length + 1}',
+                              label: tr('Log set {0}', [logged.length + 1]),
                               trailing: p.timed
-                                  ? '$reps s'
-                                  : '$reps × ${kgText(kg)} kg',
+                                  ? tr('{0} s', [reps])
+                                  : tr('{0} × {1} kg', [reps, kgText(kg)]),
                               onTap: _log,
                             ),
                             // no strength left for the rest: end here, honestly
@@ -311,7 +312,7 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
                                   color: t.ink2,
                                 ),
                                 label: Text(
-                                  'Stop at ${logged.length} of ${p.sets} sets',
+                                  tr('Stop at {0} of {1} sets', [logged.length, p.sets]),
                                   style: t.body(),
                                 ),
                               ),
@@ -400,7 +401,7 @@ class NumberStepper extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Daur.of(context);
     Widget btn(IconData i, VoidCallback f) => RoundAction(
-      label: '${i == Icons.add ? 'More' : 'Less'} ${label.toLowerCase()}',
+      label: '${i == Icons.add ? tr('More') : tr('Less')} ${label.toLowerCase()}',
       onTap: () {
         f();
         HapticFeedback.selectionClick();
@@ -494,7 +495,7 @@ class _RestScreenState extends State<RestScreen> {
     _timer = Timer.periodic(const Duration(milliseconds: 250), (_) => _tick());
     _goLive();
     WidgetsBinding.instance.addPostFrameCallback(
-      (_) => Live.announce(context, 'The rest timer', _goLive),
+      (_) => Live.announce(context, tr('The rest timer'), _goLive),
     );
   }
 
@@ -522,7 +523,7 @@ class _RestScreenState extends State<RestScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-              child: PageHeader('Rest', sub: widget.ex, close: true),
+              child: PageHeader(tr('Rest'), sub: widget.ex, close: true),
             ),
             Expanded(
               child: LayoutBuilder(
@@ -575,8 +576,8 @@ class _RestScreenState extends State<RestScreen> {
                                       const SizedBox(height: 8),
                                       Text(
                                         done
-                                            ? 'rest done'
-                                            : 'of ${clock(total)} rest',
+                                            ? tr('rest done')
+                                            : tr('of {0} rest', [clock(total)]),
                                         style: t.meta(),
                                       ),
                                     ],
@@ -588,7 +589,7 @@ class _RestScreenState extends State<RestScreen> {
                         ),
                         const SizedBox(height: 28),
                         Text(
-                          'Next · set ${widget.nextSet} of ${widget.sets}',
+                          tr('Next · set {0} of {1}', [widget.nextSet, widget.sets]),
                           style: t.meta(),
                         ),
                         const SizedBox(height: 6),
@@ -598,8 +599,9 @@ class _RestScreenState extends State<RestScreen> {
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 24),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          runSpacing: 8,
                           children: [
                             for (final d in const [-15, 15])
                               Padding(
@@ -619,7 +621,7 @@ class _RestScreenState extends State<RestScreen> {
                                     shape: const StadiumBorder(),
                                   ),
                                   child: Text(
-                                    d < 0 ? '−15 s' : '+15 s',
+                                    d < 0 ? tr('−15 s') : tr('+15 s'),
                                     style: const TextStyle(
                                       fontSize: 17,
                                       fontWeight: FontWeight.w600,
@@ -638,7 +640,7 @@ class _RestScreenState extends State<RestScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
               child: Cta(
-                label: 'Start set ${widget.nextSet}',
+                label: tr('Start set {0}', [widget.nextSet]),
                 onTap: () => Navigator.pop(context),
               ),
             ),
@@ -705,7 +707,7 @@ class _TreadmillScreenState extends State<TreadmillScreen> {
       _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
     }
     _goLive();
-    if (_watch.isRunning) Live.announce(context, 'The treadmill', _goLive);
+    if (_watch.isRunning) Live.announce(context, tr('The treadmill'), _goLive);
     setState(() {});
   }
 
@@ -753,8 +755,8 @@ class _TreadmillScreenState extends State<TreadmillScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                 child: PageHeader(
-                  'Treadmill',
-                  sub: 'Cardio · optional, 20–30 min',
+                  tr('Treadmill'),
+                  sub: tr('Cardio · optional, 20–30 min'),
                   close: true,
                   onBack: started ? _end : () => Navigator.pop(context),
                 ),
@@ -777,7 +779,7 @@ class _TreadmillScreenState extends State<TreadmillScreen> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'of ${clock(cardioTargetMin * 60)}',
+                              tr('of {0}', [clock(cardioTargetMin * 60)]),
                               style: t.sec(),
                             ),
                           ],
@@ -789,9 +791,9 @@ class _TreadmillScreenState extends State<TreadmillScreen> {
                       child: Row(
                         children: [
                           for (final (v, l) in [
-                            ((_meters / 1000).toStringAsFixed(2), 'km'),
-                            ('${_kcal.round()}', 'kcal'),
-                            ('${_meters ~/ 400}', 'laps of 400 m'),
+                            ((_meters / 1000).toStringAsFixed(2), tr('km')),
+                            ('${_kcal.round()}', tr('kcal')),
+                            ('${_meters ~/ 400}', tr('laps of 400 m')),
                           ])
                             Expanded(
                               child: Column(
@@ -810,10 +812,10 @@ class _TreadmillScreenState extends State<TreadmillScreen> {
                       child: Column(
                         children: [
                           NumberStepper(
-                            label: 'Speed',
-                            sub: s.treadSpeed < 6.5 ? 'brisk walk' : 'jog',
+                            label: tr('Speed'),
+                            sub: s.treadSpeed < 6.5 ? tr('brisk walk') : 'jog',
                             value: s.treadSpeed.toStringAsFixed(1),
-                            unit: 'km/h',
+                            unit: tr('km/h'),
                             onMinus: () => setState(
                               () => s.setTreadmill(
                                 speed: (s.treadSpeed - .1).clamp(1, 16),
@@ -827,8 +829,8 @@ class _TreadmillScreenState extends State<TreadmillScreen> {
                           ),
                           Divider(height: 1, color: t.rule),
                           NumberStepper(
-                            label: 'Incline',
-                            sub: 'hills burn more',
+                            label: tr('Incline'),
+                            sub: tr('hills burn more'),
                             value: s.treadIncline
                                 .toStringAsFixed(1)
                                 .replaceFirst('.0', ''),
@@ -857,7 +859,7 @@ class _TreadmillScreenState extends State<TreadmillScreen> {
                     if (started) ...[
                       IconButton.filledTonal(
                         onPressed: _toggle,
-                        tooltip: _watch.isRunning ? 'Pause' : 'Start',
+                        tooltip: _watch.isRunning ? tr('Pause') : tr('Start'),
                         icon: Icon(
                           _watch.isRunning ? Icons.pause : Icons.play_arrow,
                           color: t.accent,
@@ -872,14 +874,14 @@ class _TreadmillScreenState extends State<TreadmillScreen> {
                     Expanded(
                       child: started
                           ? Cta(
-                              label: 'End cardio',
-                              trailing: '${(secs / 60).round()} min',
+                              label: tr('End cardio'),
+                              trailing: tr('{0} min', [(secs / 60).round()]),
                               onTap: _end,
                             )
                           : Cta(
-                              label: 'Start treadmill',
+                              label: tr('Start treadmill'),
                               trailing:
-                                  '${s.treadSpeed.toStringAsFixed(1)} km/h',
+                                  tr('{0} km/h', [s.treadSpeed.toStringAsFixed(1)]),
                               onTap: _toggle,
                             ),
                     ),

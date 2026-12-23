@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'l10n.dart';
 import 'dau.dart';
 import 'motion.dart';
 import 'theme.dart';
@@ -153,7 +154,7 @@ class _CardThrowState extends State<CardThrow>
                                                 ),
                                                 const SizedBox(width: 8),
                                                 Text(
-                                                  'Done',
+                                                  tr('Done'),
                                                   style: t.x(
                                                     28,
                                                     weight: FontWeight.w800,
@@ -339,14 +340,14 @@ class _SleepSheetState extends State<_SleepSheet> {
   late int _m = widget.initial.clamp(_min, _max);
 
   (DauMood, String) get _feel => _m < 6 * 60
-      ? (DauMood.tired, 'Short night')
+      ? (DauMood.tired, tr('Short night'))
       : _m < 7 * 60
-      ? (DauMood.waiting, 'Nearly there')
+      ? (DauMood.waiting, tr('Nearly there'))
       : _m <= 9 * 60
-      ? (DauMood.cheer, 'Well rested')
-      : (DauMood.waiting, 'A long one');
+      ? (DauMood.cheer, tr('Well rested'))
+      : (DauMood.waiting, tr('A long one'));
 
-  String get _text => '${_m ~/ 60} h ${(_m % 60).toString().padLeft(2, '0')}';
+  String get _text => tr('{0} h {1}', [_m ~/ 60, (_m % 60).toString().padLeft(2, '0')]);
 
   @override
   Widget build(BuildContext context) {
@@ -357,7 +358,7 @@ class _SleepSheetState extends State<_SleepSheet> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('How long did you sleep?', style: t.title()),
+          Text(tr('How long did you sleep?'), style: t.title()),
           const SizedBox(height: 16),
           AnimatedSwitcher(
             duration: Duration(milliseconds: reduceMotion(context) ? 0 : 320),
@@ -404,7 +405,7 @@ class _SleepSheetState extends State<_SleepSheet> {
               max: _max.toDouble(),
               divisions: (_max - _min) ~/ _step,
               semanticFormatterCallback: (v) =>
-                  '${v ~/ 60} hours ${(v % 60).round()} minutes',
+                  tr('{0} hours {1} minutes', [v ~/ 60, (v % 60).round()]),
               onChanged: (v) {
                 if (v.round() == _m) return;
                 HapticFeedback.selectionClick();
@@ -417,13 +418,13 @@ class _SleepSheetState extends State<_SleepSheet> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('3 h', style: t.meta()),
-                Text('12 h', style: t.meta()),
+                Text(tr('3 h'), style: t.meta()),
+                Text(tr('12 h'), style: t.meta()),
               ],
             ),
           ),
           const SizedBox(height: 18),
-          Cta(label: 'Save', onTap: () => Navigator.pop(context, _m)),
+          Cta(label: tr('Save'), onTap: () => Navigator.pop(context, _m)),
         ],
       ),
     );
@@ -496,7 +497,7 @@ class _RollDialState extends State<RollDial>
           children: [
             RoundAction(
               icon: Icons.remove_rounded,
-              label: 'Less, ${widget.label}',
+              label: tr('Less, {0}', [widget.label]),
               size: 56,
               onTap: () => _press(false),
             ),
@@ -520,7 +521,7 @@ class _RollDialState extends State<RollDial>
             ),
             RoundAction(
               icon: Icons.add_rounded,
-              label: 'More, ${widget.label}',
+              label: tr('More, {0}', [widget.label]),
               size: 56,
               onTap: () => _press(true),
             ),

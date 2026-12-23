@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'l10n.dart';
 import 'burn.dart' show logMove;
 import 'day.dart';
 import 'moments.dart';
@@ -67,51 +68,51 @@ class _AddSheet extends StatelessWidget {
     final tiles = <(IconData, String, String, VoidCallback)>[
       (
         Icons.water_drop_outlined,
-        'Glass of water',
-        '${litres(s.water)} of ${litres(s.waterGoal)} L',
+        tr('Glass of water'),
+        tr('{0} of {1} L', [litres(s.water), litres(s.waterGoal)]),
         () => go(() {
           final snap = s.snapshot();
           addGlass(page, s);
-          undoToast(page, '${litres(s.water)} L so far', () => s.restore(snap));
+          undoToast(page, tr('{0} L so far', [litres(s.water)]), () => s.restore(snap));
         }),
       ),
       (
         Icons.monitor_weight_outlined,
-        'Weight',
+        tr('Weight'),
         s.latestKg == null
-            ? 'First weigh-in'
-            : '${s.latestKg!.toStringAsFixed(1)} kg',
+            ? tr('First weigh-in')
+            : tr('{0} kg', [s.latestKg!.toStringAsFixed(1)]),
         () => go(() => ProgressScreen.logWeight(page, s)),
       ),
       (
         Icons.fitness_center_rounded,
-        'Gym session',
-        '${s.gymDay} day',
+        tr('Gym session'),
+        tr('{0} day', [tr(s.gymDay)]),
         () => go(() => openSession(page, s)),
       ),
       (
         Icons.directions_run_rounded,
-        'Treadmill',
+        tr('Treadmill'),
         s.cardio.isEmpty
-            ? 'Start the clock'
-            : '${s.cardio.fold(0, (a, c) => a + c.seconds) ~/ 60} min today',
+            ? tr('Start the clock')
+            : tr('{0} min today', [s.cardio.fold(0, (a, c) => a + c.seconds) ~/ 60]),
         () => open(TreadmillScreen(store: s)),
       ),
       // what no counter sees: cycling, stairs, badminton, swimming
       (
         Icons.sports_tennis_rounded,
-        'Sport',
+        tr('Sport'),
         s.moves.isEmpty
-            ? 'Cycling, badminton…'
-            : '${s.moves.fold(0, (a, m) => a + m.minutes)} min today',
+            ? tr('Cycling, badminton…')
+            : tr('{0} min today', [s.moves.fold<int>(0, (a, m) => a + m.minutes)]),
         () => go(() => logMove(page, s)),
       ),
       (
         Icons.bedtime_outlined,
-        'Sleep',
+        tr('Sleep'),
         min == null
-            ? 'Last night'
-            : '${min ~/ 60} h ${(min % 60).toString().padLeft(2, '0')}',
+            ? tr('Last night')
+            : tr('{0} h {1}', [min ~/ 60, (min % 60).toString().padLeft(2, '0')]),
         () => go(() async {
           final m = await askSleep(page, initial: min);
           if (m != null && page.mounted) logSleep(page, s, m);
@@ -121,14 +122,14 @@ class _AddSheet extends StatelessWidget {
       if (steps == null)
         (
           Icons.directions_walk_rounded,
-          'Steps',
+          tr('Steps'),
           thousands(s.stepsToday),
           () => go(() => enterSteps(page, s, onRefreshSteps)),
         ),
       (
         Icons.account_balance_wallet_outlined,
-        'Spending',
-        '৳${thousands(s.spentIn(s.today.substring(0, 7)))} this month',
+        tr('Spending'),
+        tr('৳{0} this month', [thousands(s.spentIn(s.today.substring(0, 7)))]),
         () => open(SpendingScreen(store: s)),
       ),
     ];
@@ -140,7 +141,7 @@ class _AddSheet extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-              child: Text('What did you eat?', style: t.title()),
+              child: Text(tr('What did you eat?'), style: t.title()),
             ),
             Wrap(
               spacing: 8,
@@ -149,7 +150,7 @@ class _AddSheet extends StatelessWidget {
                 for (final m in meals)
                   _MealPill(
                     icon: mealIcon(m.id),
-                    label: m.name,
+                    label: tr(m.name),
                     on: m == due,
                     done: s.done.containsKey(m.id),
                     onTap: () => go(
@@ -164,7 +165,7 @@ class _AddSheet extends StatelessWidget {
                   ),
                 _MealPill(
                   icon: Icons.cookie_outlined,
-                  label: 'Something extra',
+                  label: tr('Something extra'),
                   on: false,
                   done: false,
                   onTap: () => go(() => openMeal(page, s)),
@@ -173,7 +174,7 @@ class _AddSheet extends StatelessWidget {
             ),
             const SizedBox(height: 18),
             Row(
-              children: [Expanded(child: Text('Or log', style: t.head()))],
+              children: [Expanded(child: Text(tr('Or log'), style: t.head()))],
             ),
             const SizedBox(height: 10),
             for (var i = 0; i < tiles.length; i += 2) ...[

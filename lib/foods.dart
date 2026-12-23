@@ -1,3 +1,4 @@
+import 'l10n.dart';
 import 'food_search.dart';
 
 /// Foods Dhaka working people commonly eat, for logging "something else".
@@ -17,17 +18,17 @@ class Food {
 }
 
 /// Category chips in the "something else" list, in the order a Dhaka day runs.
-const foodCategories = [
-  ('office-lunch', 'Office lunch'),
-  ('street', 'Street & tea stall'),
-  ('staple', 'Rice & roti'),
-  ('protein', 'Fish, meat, egg'),
-  ('curry/veg', 'Dal, veg & bhorta'),
-  ('breakfast', 'Breakfast'),
-  ('fast-food', 'Fast food'),
-  ('sweet', 'Sweets'),
-  ('drink', 'Drinks'),
-  ('fruit', 'Fruit'),
+List<(String, String)> get foodCategories => [
+  ('office-lunch', tr('Office lunch')),
+  ('street', tr('Street & tea stall')),
+  ('staple', tr('Rice & roti')),
+  ('protein', tr('Fish, meat, egg')),
+  ('curry/veg', tr('Dal, veg & bhorta')),
+  ('breakfast', tr('Breakfast')),
+  ('fast-food', tr('Fast food')),
+  ('sweet', tr('Sweets')),
+  ('drink', tr('Drinks')),
+  ('fruit', tr('Fruit')),
 ];
 
 const foods = [

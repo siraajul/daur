@@ -4,6 +4,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'l10n.dart';
 import 'theme.dart';
 
 /// One look (one green, white cards, display numerals), two sets of controls: on iPhone the
@@ -32,7 +33,7 @@ class MoreButton extends StatelessWidget {
     final t = Daur.of(context);
     if (!isIOS(context)) {
       return PopupMenuButton<int>(
-        tooltip: tooltip,
+        tooltip: tr(tooltip),
         icon: Icon(Icons.more_vert, color: t.ink),
         onSelected: (i) => items[i].onTap?.call(),
         itemBuilder: (_) => [
@@ -46,7 +47,7 @@ class MoreButton extends StatelessWidget {
       );
     }
     return IconButton(
-      tooltip: tooltip,
+      tooltip: tr(tooltip),
       icon: Icon(CupertinoIcons.ellipsis_circle, color: t.ink),
       onPressed: () => showCupertinoModalPopup<void>(
         context: context,
@@ -66,7 +67,7 @@ class MoreButton extends StatelessWidget {
           cancelButton: CupertinoActionSheetAction(
             isDefaultAction: true,
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
         ),
       ),
@@ -268,7 +269,7 @@ Future<DateTime?> pickDate(
                   CupertinoButton(
                     onPressed: () => Navigator.pop(ctx, true),
                     child: Text(
-                      'Done',
+                      tr('Done'),
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
                         color: t.accent,
@@ -385,7 +386,7 @@ class Tabs extends StatelessWidget {
                   HapticFeedback.mediumImpact();
                   onAdd();
                 },
-                tooltip: 'Log something',
+                tooltip: tr('Log something'),
                 icon: const Icon(Icons.add_rounded, size: 30),
                 style: IconButton.styleFrom(
                   backgroundColor: t.ink,

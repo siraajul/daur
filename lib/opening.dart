@@ -4,6 +4,7 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'l10n.dart';
 import 'dau.dart';
 import 'day.dart';
 import 'motion.dart';
@@ -180,10 +181,10 @@ class DayOpeningState extends State<DayOpening>
     final step = nowStep(day, now), left = stepsLeft(day, now);
     final started = day.any((x) => x.state == DayState.done);
     final hello = now.hour >= 4 && now.hour < 12
-        ? 'Good morning,'
+        ? tr('Good morning,')
         : now.hour >= 12 && now.hour < 17
-        ? 'Good afternoon,'
-        : 'Good evening,';
+        ? tr('Good afternoon,')
+        : tr('Good evening,');
     final big = t.x(34, weight: FontWeight.w800).copyWith(height: 1.15);
     return Material(
       color: color,
@@ -219,20 +220,20 @@ class DayOpeningState extends State<DayOpening>
                           children: step == null
                               ? [
                                   TextSpan(
-                                    text: 'day ${widget.store.lap} is done.',
+                                    text: tr('day {0} is done.', [widget.store.lap]),
                                     style: TextStyle(color: t.accent),
                                   ),
                                 ]
                               : [
                                   TextSpan(
                                     text:
-                                        '$left ${left == 1 ? 'thing' : 'things'}',
+                                        '$left ${left == 1 ? tr('thing') : tr('things')}',
                                     style: TextStyle(color: t.accent),
                                   ),
                                   TextSpan(
                                     text: started
-                                        ? ' left today.'
-                                        : ' to do today.',
+                                        ? tr(' left today.')
+                                        : tr(' to do today.'),
                                   ),
                                 ],
                         ),
@@ -246,10 +247,10 @@ class DayOpeningState extends State<DayOpening>
                             Flexible(
                               child: Text(
                                 '${!started
-                                    ? 'First'
+                                    ? tr('First')
                                     : step.state == DayState.later
-                                    ? 'Next'
-                                    : 'Now'}: ${step.title}${step.state == DayState.later ? ' · ${step.time}' : ''}',
+                                    ? tr('Next')
+                                    : tr('Now')}: ${step.title}${step.state == DayState.later ? ' · ${step.time}' : ''}',
                                 style: t.body(color: t.ink2),
                               ),
                             ),

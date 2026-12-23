@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'l10n.dart';
 import 'motion.dart';
 import 'plan.dart' as plan;
 import 'plan.dart' show laps;
@@ -7,10 +8,13 @@ import 'store.dart';
 
 /// Milestones worth a medal. Each is earned once (remembered in the store's seen hints).
 class Milestone {
-  final String id, title, sub;
+  final String id, _title, _sub;
   final IconData icon;
   final bool Function(Store s) earned;
-  const Milestone(this.id, this.icon, this.title, this.sub, this.earned);
+  const Milestone(this.id, this.icon, this._title, this._sub, this.earned, [this._args = const []]);
+  final List<Object> _args; // what goes in {0} and {1}
+  String get title => _args.isEmpty ? tr(_title) : tr(_title, [tr('${_args.first}')]);
+  String get sub => _args.isEmpty ? tr(_sub) : tr(_sub, [tr('${_args.first}'), _args.last]);
 }
 
 /// Loss on the 7-day trend (3+ weigh-ins), so one light morning can't mint a medal. Only a Lose
@@ -102,9 +106,10 @@ final medals = <Milestone>[
     Milestone(
       'target-$name',
       Icons.flag_outlined,
-      '$name target hit',
-      'Your 7-day average reached the $name goal (day $day).',
+      '{0} target hit',
+      'Your 7-day average reached the {0} goal (day {1}).',
       (s) => _hit(s, name),
+      [name, day],
     ),
   Milestone(
     'perfect-1',

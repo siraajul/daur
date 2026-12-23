@@ -2,7 +2,7 @@
 // change to how a screen looks:
 //   flutter test tool/screens.dart
 // OUT=/some/folder writes them elsewhere, DARK=1 draws the night look, TALL=2400 shows more of the
-// page, --name picks a few.
+// page, BN=1 draws it in Bangla, --name picks a few.
 // ignore_for_file: invalid_use_of_visible_for_testing_member
 import 'dart:convert';
 import 'dart:io';
@@ -19,6 +19,7 @@ import 'package:daur/diet_chart.dart';
 import 'package:daur/fasting.dart';
 import 'package:daur/foods.dart';
 import 'package:daur/journey.dart';
+import 'package:daur/l10n.dart';
 import 'package:daur/ma_page.dart';
 import 'package:daur/meal_sheet.dart';
 import 'package:daur/onboarding.dart';
@@ -50,6 +51,13 @@ final _out = Platform.environment['OUT'] ?? 'design';
 final _look = Platform.environment['DARK'] == null ? Brightness.light : Brightness.dark;
 final _size = Size(390, double.parse(Platform.environment['TALL'] ?? '844'));
 
+/// A phone's saved data, in the language being drawn.
+Future<Store> _load() async {
+  final s = await Store.load();
+  if (Platform.environment['BN'] != null) s.setLanguage('bn');
+  return s;
+}
+
 final _now = DateTime.now();
 DateTime _at(int h, [int m = 0]) => DateTime(_now.year, _now.month, _now.day, h, m);
 String _day(int ago) => dayKey(DateTime(_now.year, _now.month, _now.day - ago));
@@ -57,7 +65,7 @@ String _day(int ago) => dayKey(DateTime(_now.year, _now.month, _now.day - ago));
 /// Day 38 of someone doing well, not perfectly: a miss in week 3, a run of 14 since.
 Future<Store> _someone({int lap = 38, double kg = 82, int goal = 0}) async {
   SharedPreferences.setMockInitialValues({});
-  final s = await Store.load();
+  final s = await _load();
   s.role = 'me';
   s.finishOnboarding(start: DateTime(_now.year, _now.month, _now.day - lap + 1), kg: kg);
   s.setProfile(Profile(male: true, age: 31, heightCm: 172, goal: goal));
@@ -128,11 +136,11 @@ Future<Store> _fullDay() async {
   return s;
 }
 
-const _tabs = [
-  (Icons.today_outlined, Icons.today_rounded, 'Today'),
-  (Icons.route_outlined, Icons.route_rounded, 'Plan'),
-  (Icons.group_outlined, Icons.group_rounded, 'Together'),
-  (Icons.person_outline_rounded, Icons.person_rounded, 'You'),
+List<(IconData, IconData, String)> get _tabs => [
+  (Icons.today_outlined, Icons.today_rounded, tr('Today')),
+  (Icons.route_outlined, Icons.route_rounded, tr('Plan')),
+  (Icons.group_outlined, Icons.group_rounded, tr('Together')),
+  (Icons.person_outline_rounded, Icons.person_rounded, tr('You')),
 ];
 
 /// The page as the app's shell shows it, with the tabs under it.
@@ -162,7 +170,14 @@ Future<void> _show(WidgetTester t, Widget page, int settle) async {
   await t.pumpWidget(
     RepaintBoundary(
       key: _key,
-      child: MaterialApp(debugShowCheckedModeBanner: false, theme: buildTheme(_look), home: page),
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: buildTheme(_look),
+        locale: Locale(lang),
+        supportedLocales: const [Locale('en'), Locale('bn')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: page,
+      ),
     ),
   );
   // pictures are read from disk, which the test clock doesn't wait for
@@ -267,28 +282,29 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    Cloud.instance = Cloud.forTesting(MockFirebaseAuth(), FakeFirebaseFirestore(), await Store.load());
+    lang = 'en';
+    Cloud.instance = Cloud.forTesting(MockFirebaseAuth(), FakeFirebaseFirestore(), await _load());
     DayOpening.showing.value = false;
   });
 
   // ---- first run ----
-  Future<Widget> welcome() async => WelcomeScreen(store: await Store.load());
-  Future<Widget> setup() async => OnboardingScreen(store: await Store.load());
+  Future<Widget> welcome() async => WelcomeScreen(store: await _load());
+  Future<Widget> setup() async => OnboardingScreen(store: await _load());
   Future<void> weigh(WidgetTester t) async {
-    await _tap(t, find.text('Enter your weight'));
+    await _tap(t, find.text(tr('Enter your weight')));
     await t.enterText(find.byType(TextField), '82');
-    await _tap(t, find.text('Save'));
+    await _tap(t, find.text(tr('Save')));
   }
 
   Future<void> next(WidgetTester t, int n) async {
     await weigh(t);
     for (var i = 0; i < n; i++) {
-      await _tap(t, find.text('Next'));
+      await _tap(t, find.text(tr('Next')));
     }
   }
 
   _shot('01-welcome', welcome, settle: 10); // its day card has stopped
-  _shot('02-role', welcome, then: (t) => _tap(t, find.textContaining('Not now')));
+  _shot('02-role', welcome, then: (t) => _tap(t, find.textContaining(tr('Not now · this phone only'))));
   _shot('03-start', setup, then: weigh);
   _shot('04-about', setup, then: (t) => next(t, 1));
   _shot('05-training-days', setup, then: (t) => next(t, 2));
@@ -400,6 +416,9 @@ void main() {
 
   // ---- outside the app ----
   _shot('31-widgets', () async => const _Widgets());
+
+  // ---- in Bangla ----
+  _shot('32-bangla', () async => _today((await _midDay())..setLanguage('bn'), _at(16, 10)));
 }
 
 /// The home-screen widgets, from the pictures the app offers them with.

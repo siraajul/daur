@@ -7,6 +7,7 @@ import 'adaptive.dart' show backIcon;
 import 'cloud.dart';
 import 'coaching.dart' show SoftButton;
 import 'dau.dart';
+import 'l10n.dart' show foodLine, textIn;
 import 'plan.dart' show Meal;
 import 'store.dart';
 import 'theme.dart';
@@ -37,6 +38,9 @@ const _mealBn = {
 /// A meal's Bangla name; in Ramadan the first two are Sehri and Iftar.
 String _bn(String id, String name) =>
     const {'Sehri': 'সেহরি', 'Iftar': 'ইফতার'}[name] ?? _mealBn[id]!;
+
+/// A dish or an amount off the chart, which is kept in English.
+String _said(String en, bool bn) => bnNum(textIn(en, bangla: bn), bn);
 
 /// One-tap replies a mother sends most: (Bangla, English).
 const _replies = [
@@ -130,9 +134,9 @@ class _MaPageState extends State<MaPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(o.name, style: t.big(20)),
+                              Text(_said(o.name, bn), style: t.big(20)),
                               const SizedBox(height: 2),
-                              Text(o.items.join(' · '), style: t.plain()),
+                              Text([for (final x in o.items) _said(x, bn)].join(' · '), style: t.plain()),
                             ],
                           ),
                         ),
@@ -155,7 +159,7 @@ class _MaPageState extends State<MaPage> {
         content: Text(
           msg ??
               (bn
-                  ? 'পাঠানো হয়েছে · ${m.options[i].name}'
+                  ? 'পাঠানো হয়েছে · ${_said(m.options[i].name, true)}'
                   : 'Sent · ${m.options[i].name}'),
         ),
       ),
@@ -242,10 +246,7 @@ class _MaPageState extends State<MaPage> {
                             minimumSize: const Size(88, 48),
                             padding: const EdgeInsets.symmetric(horizontal: 18),
                             shape: const StadiumBorder(),
-                            textStyle: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                            ),
+                            textStyle: t.plain().copyWith(fontSize: 16, fontWeight: FontWeight.w700),
                           ),
                           child: Text(bn ? 'English' : 'বাংলা'),
                         ),
@@ -394,7 +395,7 @@ class _MaPageState extends State<MaPage> {
                       head(
                         tr('আজ কী রান্না', 'What to cook today'),
                         tr(
-                          'ট্রেইনারের চার্ট থেকে · বদলাতে চাইলে চাপুন',
+                          'ট্রেনারের চার্ট থেকে · বদলাতে চাইলে চাপুন',
                           'From the trainer\'s chart · tap Change to swap',
                         ),
                       ),
@@ -700,7 +701,7 @@ class _CookCard extends StatelessWidget {
     final eaten = status == 'done', next = status == 'next';
     final when = eaten
         ? (bn ? 'খেয়েছে ${bnNum(time ?? '', true)}' : 'Eaten ${time ?? ''}')
-        : window;
+        : bnNum(window, bn);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Panel(
@@ -731,7 +732,7 @@ class _CookCard extends StatelessWidget {
                     children: [
                       Text(mealName, style: t.big(20)),
                       Text(when, style: t.plain()),
-                      if (eaten) Text(ate, style: t.plain(t.ink)),
+                      if (eaten) Text(bnNum(foodLine(ate, bangla: bn), bn), style: t.plain(t.ink)),
                     ],
                   ),
                 ),
@@ -751,12 +752,12 @@ class _CookCard extends StatelessWidget {
             ),
             if (!eaten) ...[
               const SizedBox(height: 14),
-              Text(o.name, style: t.big(20)),
+              Text(_said(o.name, bn), style: t.big(20)),
               for (final item in o.items)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
-                    '· $item',
+                    '· ${_said(item, bn)}',
                     style: t.plain(t.ink).copyWith(fontSize: 18),
                   ),
                 ),
@@ -793,14 +794,14 @@ class _WholeChart extends StatelessWidget {
     bn ? '$name-এর ডায়েট চার্ট' : '$name\'s diet chart',
     for (final m in chart) ...[
       '',
-      '${bn ? _bn(m.id, m.name) : m.name} (${m.window})',
+      '${bn ? _bn(m.id, m.name) : m.name} (${bnNum(m.window, bn)})',
       for (final (i, o) in m.options.indexed) ...[
         '${i == 0
             ? ''
             : bn
             ? 'অথবা: '
-            : 'or: '}${o.name}',
-        for (final item in o.items) '  · $item',
+            : 'or: '}${_said(o.name, bn)}',
+        for (final item in o.items) '  · ${_said(item, bn)}',
       ],
     ],
   ].join('\n');
@@ -842,7 +843,7 @@ class _WholeChart extends StatelessWidget {
                                           bn ? _bn(m.id, m.name) : m.name,
                                           style: t.big(20),
                                         ),
-                                        Text(m.window, style: t.plain()),
+                                        Text(bnNum(m.window, bn), style: t.plain()),
                                       ],
                                     ),
                                   ),
@@ -872,12 +873,12 @@ class _WholeChart extends StatelessWidget {
                                       ],
                                     ),
                                   ),
-                                Text(o.name, style: t.big(19)),
+                                Text(_said(o.name, bn), style: t.big(19)),
                                 for (final item in o.items)
                                   Padding(
                                     padding: const EdgeInsets.only(top: 3),
                                     child: Text(
-                                      '· $item',
+                                      '· ${_said(item, bn)}',
                                       style: t.plain(t.ink),
                                     ),
                                   ),

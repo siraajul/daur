@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'l10n.dart';
 import 'finds.dart';
 import 'food_search.dart';
 import 'foods.dart';
@@ -223,6 +224,7 @@ class Store extends ChangeNotifier {
   String chartAt = '', cookAt = ''; // ISO times of the last chart / cooking picks applied from the cloud
   String gymBy = '', gymAt = ''; // the trainer's workout: who wrote it, when it was applied
   List<String> gymChanges = []; // what the last workout changed, in words ("Push: Dips added")
+  String appLanguage = 'en'; // 'en' or 'bn', for the whole app (Preview build 121 saved it under the same name)
   String helperLang = 'bn'; // a diet helper's page: 'bn' Bangla or 'en' English
   Map<String, String> chartSeen = {}; // owner -> the chart time this helper has already looked at
   int studentsNeed = 0, studentsTotal = 0; // a trainer's dashboard, for the Sunday digest
@@ -235,6 +237,8 @@ class Store extends ChangeNotifier {
     final s = Store._(await SharedPreferences.getInstance());
     final raw = s._p.getString(_key);
     s._read(raw == null ? const {} : jsonDecode(raw) as Map<String, dynamic>);
+    // nothing saved yet on a phone set to Bangla: start in Bangla
+    if (raw == null && PlatformDispatcher.instance.locale.languageCode == 'bn') lang = s.appLanguage = 'bn';
     s.rollover();
     return s;
   }
@@ -373,6 +377,7 @@ class Store extends ChangeNotifier {
     gymBy = j['gymBy'] as String? ?? '';
     gymAt = j['gymAt'] as String? ?? '';
     gymChanges = [for (final x in (j['gymChanges'] as List? ?? const [])) x as String];
+    lang = appLanguage = j['appLanguage'] == 'bn' ? 'bn' : 'en';
     helperLang = j['helperLang'] as String? ?? 'bn';
     chartSeen = Map<String, String>.from(j['chartSeen'] ?? {});
     studentsNeed = j['studentsNeed'] as int? ?? 0;
@@ -532,6 +537,7 @@ class Store extends ChangeNotifier {
     'gymBy': gymBy,
     'gymAt': gymAt,
     'gymChanges': gymChanges,
+    'appLanguage': appLanguage,
     'helperLang': helperLang,
     'chartSeen': chartSeen,
     'studentsNeed': studentsNeed,
@@ -1390,10 +1396,10 @@ class Store extends ChangeNotifier {
       plans[ex] = next;
       final kgS = next.kg == next.kg.roundToDouble() ? '${next.kg.toInt()}' : '${next.kg}';
       msg = p.timed
-          ? 'All sets hit. Next time: ${next.reps} s'
+          ? tr('All sets hit. Next time: {0} s', [next.reps])
           : next.kg == 0
-          ? 'All sets hit. Next time: ${next.reps} reps'
-          : 'All sets hit. Next time: $kgS kg';
+          ? tr('All sets hit. Next time: {0} reps', [next.reps])
+          : tr('All sets hit. Next time: {0} kg', [kgS]);
     }
     _save();
     return msg;
@@ -1440,7 +1446,7 @@ class Store extends ChangeNotifier {
     _planBefore[ex] = p;
     plans[ex] = eased;
     final kgS = eased.kg == eased.kg.roundToDouble() ? '${eased.kg.toInt()}' : '${eased.kg}';
-    return p.timed ? 'Two short sessions · next time ${eased.reps} s' : 'Two short sessions · next time $kgS kg';
+    return p.timed ? tr('Two short sessions · next time {0} s', [eased.reps]) : tr('Two short sessions · next time {0} kg', [kgS]);
   }
 
   /// The best set of a session: longest hold, most reps at bodyweight, else the heaviest weight
@@ -1929,7 +1935,7 @@ class Store extends ChangeNotifier {
     for (final m in meals) {
       final i = picks[m.id];
       if (i == null || i < 0 || i >= m.options.length || done.containsKey(m.id)) continue;
-      if (option[m.id] != i) said.add('${m.name}: ${m.options[i].name}');
+      if (option[m.id] != i) said.add('${tr(m.name)}: ${tr(m.options[i].name)}');
       option[m.id] = i;
     }
     _save();
@@ -1989,6 +1995,11 @@ class Store extends ChangeNotifier {
 
   void setHelperLang(String lang) {
     helperLang = lang;
+    _save();
+  }
+
+  void setLanguage(String to) {
+    lang = appLanguage = to;
     _save();
   }
 
@@ -2187,7 +2198,7 @@ class Store extends ChangeNotifier {
 
   /// Erase everything on this phone (the caller signs out first, so the cloud copy stays).
   void eraseAll() {
-    _read(const {});
+    _read({'appLanguage': appLanguage});
     _save();
   }
 
@@ -2200,7 +2211,7 @@ class Store extends ChangeNotifier {
   /// A different person signed in and has nothing in the cloud: start them fresh, so one
   /// account's laps never land in another's. The previous owner's copy is already in the cloud.
   void startFresh(String uid) {
-    _read(const {});
+    _read({'appLanguage': appLanguage});
     ownerUid = uid;
     _save();
   }

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'l10n.dart';
 import 'activity_anim.dart' show SlideIn;
 import 'cloud.dart';
 import 'meal_ai.dart';
@@ -72,7 +73,7 @@ class _DietChartEditorState extends State<DietChartEditor> {
       isScrollControlled: true,
       useSafeArea: true,
       builder: (_) => _OptionSheet(
-        meal: m.name,
+        meal: tr(m.name),
         initial: index == null ? null : m.options[index],
         store: widget.store,
       ),
@@ -94,7 +95,7 @@ class _DietChartEditorState extends State<DietChartEditor> {
     }
     HapticFeedback.heavyImpact();
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('Sent to ${widget.ownerName}')));
+        .showSnackBar(SnackBar(content: Text(tr('Sent to {0}', [widget.ownerName]))));
     Navigator.pop(context);
   }
 
@@ -122,14 +123,14 @@ class _DietChartEditorState extends State<DietChartEditor> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    PageHeader('Diet chart', sub: widget.ownerName),
+                    PageHeader(tr('Diet chart'), sub: widget.ownerName),
                     const SizedBox(height: 12),
                     // a typical day (each meal's first option) against their target
                     Panel(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Typical day', style: t.sec()),
+                          Text(tr('Typical day'), style: t.sec()),
                           const SizedBox(height: 6),
                           Text.rich(
                             TextSpan(
@@ -144,7 +145,7 @@ class _DietChartEditorState extends State<DietChartEditor> {
                                 ),
                                 TextSpan(
                                   text:
-                                      ' of ${thousands(widget.kcalGoal)} kcal',
+                                      tr(' of {0} kcal', [thousands(widget.kcalGoal)]),
                                   style: t.x(16, color: t.ink2),
                                 ),
                               ],
@@ -158,7 +159,7 @@ class _DietChartEditorState extends State<DietChartEditor> {
                           ),
                           const SizedBox(height: 10),
                           Text(
-                            '$protein g protein · each meal\'s first option',
+                            tr('{0} g protein · each meal\'s first option', [protein]),
                             style: t.meta(),
                           ),
                         ],
@@ -174,7 +175,7 @@ class _DietChartEditorState extends State<DietChartEditor> {
                         ),
                       ),
                     if (changes.isNotEmpty) ...[
-                      const SectionHead('What they\'ll see changed'),
+                      SectionHead(tr('What they\'ll see changed')),
                       Panel(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 14,
@@ -183,7 +184,7 @@ class _DietChartEditorState extends State<DietChartEditor> {
                         child: Column(
                           children: [
                             for (final c in changes)
-                              Tip(Icons.edit_outlined, c),
+                              Tip(Icons.edit_outlined, changeLine(c)),
                           ],
                         ),
                       ),
@@ -196,11 +197,11 @@ class _DietChartEditorState extends State<DietChartEditor> {
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
               child: Cta(
                 label: changes.isEmpty
-                    ? 'No changes yet'
-                    : 'Send to ${widget.ownerName.split(' ').first}',
+                    ? tr('No changes yet')
+                    : tr('Send to {0}', [widget.ownerName.split(' ').first]),
                 trailing: changes.isEmpty
                     ? null
-                    : '${changes.length} ${changes.length == 1 ? 'change' : 'changes'}',
+                    : '${changes.length} ${changes.length == 1 ? tr('change') : tr('changes')}',
                 muted: changes.isEmpty,
                 onTap: changes.isEmpty || _saving ? null : _send,
               ),
@@ -226,7 +227,7 @@ class _DietChartEditorState extends State<DietChartEditor> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(m.name, style: t.head()),
+                    Text(tr(m.name), style: t.head()),
                     const SizedBox(height: 2),
                     Text(m.window, style: t.meta()),
                   ],
@@ -234,7 +235,7 @@ class _DietChartEditorState extends State<DietChartEditor> {
               ),
               RoundAction(
                 icon: Icons.add_rounded,
-                label: 'Add an option to ${m.name}',
+                label: tr('Add an option to {0}', [tr(m.name)]),
                 onTap: () => _edit(i),
               ),
             ],
@@ -253,21 +254,21 @@ class _DietChartEditorState extends State<DietChartEditor> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(o.name, style: t.body()),
+                        Text(tr(o.name), style: t.body()),
                         const SizedBox(height: 2),
                         for (final item in o.items)
-                          Text('· $item', style: t.meta()),
+                          Text('· ${tr(item)}', style: t.meta()),
                         const SizedBox(height: 8),
                         Wrap(
                           spacing: 14,
                           runSpacing: 4,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            Text('${o.kcal} kcal', style: t.x(15)),
-                            Text('${o.protein} g protein', style: t.meta()),
+                            Text(tr('{0} kcal', [o.kcal]), style: t.x(15)),
+                            Text(tr('{0} g protein', [o.protein]), style: t.meta()),
                             if (j == 0 && m.options.length > 1)
                               Text(
-                                'Typical day',
+                                tr('Typical day'),
                                 style: t
                                     .meta(t.accent)
                                     .copyWith(fontWeight: FontWeight.w700),
@@ -279,7 +280,7 @@ class _DietChartEditorState extends State<DietChartEditor> {
                   ),
                   if (m.options.length > 1)
                     IconButton(
-                      tooltip: 'Remove ${o.name}',
+                      tooltip: tr('Remove {0}', [tr(o.name)]),
                       icon: Icon(Icons.close_rounded, size: 20, color: t.ink2),
                       onPressed: () =>
                           _setOptions(i, [...m.options]..removeAt(j)),
@@ -347,8 +348,8 @@ class _OptionSheetState extends State<_OptionSheet> {
       _protein.text = '${foods.fold(0, (a, f) => a + f.totalProtein)}';
     } catch (e) {
       _error = e is AiQuotaGone
-          ? 'The free AI is used up for today: type kcal and protein'
-          : 'Couldn\'t estimate: $e';
+          ? tr('The free AI is used up for today: type kcal and protein')
+          : tr('Couldn\'t estimate: {0}', [e]);
     }
     if (mounted) setState(() => _estimating = false);
   }
@@ -361,7 +362,7 @@ class _OptionSheetState extends State<_OptionSheet> {
         kcal == null ||
         protein == null) {
       setState(
-        () => _error = 'Give it a name, what\'s in it, kcal and protein',
+        () => _error = tr('Give it a name, what\'s in it, kcal and protein'),
       );
       return;
     }
@@ -408,7 +409,7 @@ class _OptionSheetState extends State<_OptionSheet> {
           TextField(
             controller: _name,
             style: style,
-            decoration: deco('Name', 'e.g. Chicken + rice'),
+            decoration: deco(tr('Name'), tr('e.g. Chicken + rice')),
           ),
           const SizedBox(height: 10),
           TextField(
@@ -419,8 +420,8 @@ class _OptionSheetState extends State<_OptionSheet> {
             minLines: 3,
             maxLines: 8,
             decoration: deco(
-              'What\'s in it, one per line',
-              '1 cup cooked rice\n180 g chicken\nSalad',
+              tr('What\'s in it, one per line'),
+              tr('1 cup cooked rice\n180 g chicken\nSalad'),
             ),
           ),
           const SizedBox(height: 10),
@@ -442,7 +443,7 @@ class _OptionSheetState extends State<_OptionSheet> {
                       child: CircularProgressIndicator.adaptive(strokeWidth: 2),
                     )
                   : const Icon(Icons.auto_awesome_rounded, size: 20),
-              label: const Text('Estimate'),
+              label: Text(tr('Estimate')),
             ),
           ),
           const SizedBox(height: 10),
@@ -454,7 +455,7 @@ class _OptionSheetState extends State<_OptionSheet> {
                   style: style,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: deco('kcal'),
+                  decoration: deco(tr('kcal')),
                 ),
               ),
               const SizedBox(width: 10),
@@ -464,7 +465,7 @@ class _OptionSheetState extends State<_OptionSheet> {
                   style: style,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: deco('protein g'),
+                  decoration: deco(tr('protein g')),
                 ),
               ),
             ],
@@ -474,7 +475,7 @@ class _OptionSheetState extends State<_OptionSheet> {
             Text(_error!, style: t.sec(t.alert)),
           ],
           const SizedBox(height: 16),
-          Cta(label: 'Done', onDark: false, onTap: _save),
+          Cta(label: tr('Done'), onDark: false, onTap: _save),
         ],
       ),
     );

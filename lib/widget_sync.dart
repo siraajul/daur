@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:workmanager/workmanager.dart';
 
+import 'l10n.dart';
 import 'burn.dart' show burnWays, hoursMinutes;
 import 'plan.dart';
 import 'reminders.dart';
@@ -102,12 +103,12 @@ class WidgetSync {
   }
 
   /// The widgets you can add, for the "Add home-screen widget" picker.
-  static const catalog = [
-    ('DaurLargeWidget', 'Today, large', 'Calories left and all four meals'),
-    ('DaurWidgetProvider', 'Today', 'Calories left and your next meal'),
-    ('DaurMealWidget', 'Next meal', 'The next meal with a Log button'),
-    ('DaurWaterWidget', 'Water', 'Litres so far with a + button'),
-    ('DaurWalkWidget', 'Walk', 'Steps against today\'s target'),
+  static List<(String, String, String)> get catalog => [
+    ('DaurLargeWidget', tr('Today, large'), tr('Calories left and all four meals')),
+    ('DaurWidgetProvider', tr('Today'), tr('Calories left and your next meal')),
+    ('DaurMealWidget', tr('Next meal'), tr('The next meal with a Log button')),
+    ('DaurWaterWidget', tr('Water'), tr('Litres so far with a + button')),
+    ('DaurWalkWidget', tr('Walk'), tr('Steps against today\'s target')),
   ];
 
   static Future<void> push(Store s) async {
@@ -130,22 +131,22 @@ class WidgetSync {
         'lap_n': s.lap,
         'meters': s.legsDone * 100,
         'date': niceDate(DateTime.now()),
-        'next_name': allDone ? 'All meals logged' : next.name,
-        'next_when': allDone ? 'Tomorrow · ${meals.first.window.split('–').first}' : next.window,
+        'next_name': allDone ? tr('All meals logged') : tr(next.name),
+        'next_when': allDone ? tr('Tomorrow · {0}', [meals.first.window.split('–').first]) : next.window,
         // the ring's middle: what's left today or, over the target, what today asks to burn (clay)
         'kcal_big': thousands(burn > 0 ? burn : math.max(0, s.kcalGoal - s.kcal)),
-        'kcal_label': burn > 0 ? 'kcal to burn' : 'kcal left',
+        'kcal_label': burn > 0 ? tr('kcal to burn') : tr('kcal left'),
         'kcal_text': burn > 0
-            ? '${thousands(burn)} kcal to burn · ${hoursMinutes(s.minutesFor(burn, burnWays.first.$4))} walk'
-            : '${thousands(s.kcal)} / ${thousands(s.kcalGoal)} kcal',
+            ? tr('{0} kcal to burn · {1} walk', [thousands(burn), hoursMinutes(s.minutesFor(burn, burnWays.first.$4))])
+            : tr('{0} / {1} kcal', [thousands(s.kcal), thousands(s.kcalGoal)]),
         'burn_over': burn > 0 ? 1 : 0,
         'kcal_pct': math.min(100, s.kcal * 100 ~/ s.kcalGoal),
         'finish': s.lap >= laps && allDone ? 1 : 0,
         for (final (i, m) in meals.indexed) ...{
-          'leg${i + 1}_name': m.name,
+          'leg${i + 1}_name': tr(m.name),
           'leg${i + 1}_sub': switch (legState(m)) {
-            'done' => '${s.done[m.id]} · ${s.mealKcal(m)} kcal',
-            'skip' => 'Skipped',
+            'done' => tr('{0} · {1} kcal', [s.done[m.id], s.mealKcal(m)]),
+            'skip' => tr('Skipped'),
             _ => m.window,
           },
           'leg${i + 1}_state': legState(m),
@@ -153,28 +154,39 @@ class WidgetSync {
         // Dau: pleased once the meals are in and nothing is left to burn, until then he waits. The
         // widgets put him to sleep at night themselves.
         'dau': allDone && burn == 0 ? 'cheer' : 'waiting',
+        // the widgets' own words, so they speak the app's language
+        'w_day': tr('Day {0}', [s.lap]),
+        'w_streak': s.streak > 1 ? tr('{0}-day streak', [s.streak]) : '',
+        'w_meals': s.lap >= laps && allDone ? tr('84 days done') : tr('{0} of {1} meals', [s.legsDone, 4]),
+        'w_next': tr('Next · {0}', [allDone ? '' : next.window]),
+        'w_water': tr('Water'),
+        'w_litre': tr('L'),
+        'w_full': tr('Done for today'),
+        'w_glass': tr('Add a glass'),
+        'w_steps': tr('steps'),
+        'w_walk': tr('Walk'),
         // Water
         'streak': s.streak,
         'water_glasses': s.water,
         'water_goal': s.waterGoal,
-                'water_goal_text': 'of ${litres(s.waterGoal)} L',
+                'water_goal_text': tr('of {0} L', [litres(s.waterGoal)]),
         // Next meal
         'meal_num': allDone ? 400 : (meals.indexOf(next) + 1) * 100,
-        'meal_title': allDone ? 'All meals logged' : next.name,
+        'meal_title': allDone ? tr('All meals logged') : tr(next.name),
         'meal_sub': allDone
-            ? '${thousands(s.kcal)} kcal · ${s.protein} g protein'
-            : '${s.chosen(next).name} · ${s.mealKcal(next)} kcal',
+            ? tr('{0} kcal · {1} g protein', [thousands(s.kcal), s.protein])
+            : tr('{0} · {1} kcal', [tr(s.chosen(next).name), s.mealKcal(next)]),
         'meal_when': allDone ? (s.done[meals.last.id] ?? '') : next.window,
-        'meal_btn': allDone ? 'Open' : 'Log',
+        'meal_btn': allDone ? tr('Open') : tr('Log'),
         'meal_done': allDone ? 1 : 0,
-        'meal_cap': 'Tomorrow · ${meals.first.window.split('–').first}',
+        'meal_cap': tr('Tomorrow · {0}', [meals.first.window.split('–').first]),
         // Walk: only when steps are known (a background tap mustn't reset them to 0)
         if (walked != null) ...{
           'walk_steps': walked,
           'walk_target': target,
           'walk_sub': walked >= target
-              ? 'Target done'
-              : '${thousands(target - walked)} to go',
+              ? tr('Target done')
+              : tr('{0} to go', [thousands(target - walked)]),
         },
       };
       await Future.wait([for (final e in data.entries) HomeWidget.saveWidgetData(e.key, e.value)]);

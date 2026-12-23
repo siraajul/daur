@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
+import 'l10n.dart';
 import 'activity_anim.dart';
 import 'adaptive.dart';
 import 'motion.dart';
@@ -16,7 +17,7 @@ import 'visuals.dart';
 
 String litres(int glasses) =>
     glasses % 4 == 0 ? '${glasses ~/ 4}' : '${glasses / 4}'; // 0, 0.25, 1.75, 2
-const _dayLetters = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+List<String> get _dayLetters => [tr('Mon'), tr('Tue'), tr('Wed'), tr('Thu'), tr('Fri'), tr('Sat'), tr('Sun')];
 
 /// Water: a ring to today's goal, the glasses to tap, how far behind the day's pace you are.
 class WaterScreen extends StatelessWidget {
@@ -55,15 +56,15 @@ class WaterScreen extends StatelessWidget {
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                     children: [
                       _Header(
-                        title: 'Water',
-                        sub: '${niceDate(now)} · each glass is 250 ml',
+                        title: tr('Water'),
+                        sub: tr('{0} · each glass is 250 ml', [niceDate(now)]),
                         menu: [
                           MenuItem(
-                            'Undo last glass',
+                            tr('Undo last glass'),
                             g > 0 ? () => s.setWater(g - 1) : null,
                           ),
                           MenuItem(
-                            'Reset today',
+                            tr('Reset today'),
                             g > 0 ? () => s.setWater(0) : null,
                             destructive: true,
                           ),
@@ -74,28 +75,28 @@ class WaterScreen extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(vertical: 20),
                         child: RingHero(
                           frac: g / goal,
-                          big: '${litres(g)} L',
-                          small: 'of ${litres(goal)} L',
+                          big: tr('{0} L', [litres(g)]),
+                          small: tr('of {0} L', [litres(goal)]),
                           pill: full
-                              ? 'Goal done'
-                              : '${goal - g} ${goal - g == 1 ? 'glass' : 'glasses'} to go',
+                              ? tr('Goal done')
+                              : tr('{0} {1} to go', [goal - g, goal - g == 1 ? tr('glass') : tr('glasses')]),
                           done: full,
-                          label: '${litres(g)} of ${litres(goal)} litres',
+                          label: tr('{0} of {1} litres', [litres(g), litres(goal)]),
                           kind: RingKind.water,
                         ),
                       ),
                       const SizedBox(height: 10),
                       Tiles([
-                        (Icons.local_drink_outlined, '$g', 'of $goal glasses'),
+                        (Icons.local_drink_outlined, '$g', tr('of {0} glasses', [goal])),
                         (
                           Icons.schedule_rounded,
-                          behind == 0 ? 'Yes' : '$behind',
-                          behind == 0 ? 'on pace' : 'behind pace',
+                          behind == 0 ? tr('Yes') : '$behind',
+                          behind == 0 ? tr('on pace') : tr('behind pace'),
                         ),
                         (
                           Icons.event_available_rounded,
-                          '$hit of 7',
-                          'days on goal',
+                          tr('{0} of 7', [hit]),
+                          tr('days on goal'),
                         ),
                       ]),
                       const SizedBox(height: 10),
@@ -104,7 +105,7 @@ class WaterScreen extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _Head('Tap a glass', '${g * 250} ml'),
+                            _Head(tr('Tap a glass'), tr('{0} ml', [g * 250])),
                             const SizedBox(height: 10),
                             GridView.count(
                               clipBehavior:
@@ -120,7 +121,7 @@ class WaterScreen extends StatelessWidget {
                                   Semantics(
                                     button: true,
                                     label:
-                                        'Glass ${i + 1}, ${i < g ? 'drunk' : 'not yet'}',
+                                        tr('Glass {0}, {1}', [i + 1, i < g ? tr('drunk') : tr('not yet')]),
                                     child: GestureDetector(
                                       // tap glass n to set the count to n; tap the last full glass to empty it
                                       onTap: () {
@@ -147,8 +148,8 @@ class WaterScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             _Head(
-                              'This week',
-                              'avg ${litres((avg).round())} L a day',
+                              tr('This week'),
+                              tr('avg {0} L a day', [litres((avg).round())]),
                             ),
                             const SizedBox(height: 10),
                             WeekBars(
@@ -161,13 +162,13 @@ class WaterScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 18),
-                      const _TipChips([
-                        (Icons.fitness_center_rounded, 'Gym day: drink more'),
-                        (Icons.wb_sunny_outlined, 'Hot day: drink more'),
-                        (Icons.local_cafe_outlined, 'Plain tea counts'),
+                      _TipChips([
+                        (Icons.fitness_center_rounded, tr('Gym day: drink more')),
+                        (Icons.wb_sunny_outlined, tr('Hot day: drink more')),
+                        (Icons.local_cafe_outlined, tr('Plain tea counts')),
                         (
                           Icons.medical_services_outlined,
-                          'Doctor limits fluids? Follow that',
+                          tr('Doctor limits fluids? Follow that'),
                         ),
                       ]),
                     ],
@@ -176,10 +177,10 @@ class WaterScreen extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                   child: full
-                      ? Cta(label: '${litres(goal)} L done today', muted: true)
+                      ? Cta(label: tr('{0} L done today', [litres(goal)]), muted: true)
                       : Cta(
-                          label: 'Drink a glass',
-                          trailing: 'glass ${g + 1} of $goal',
+                          label: tr('Drink a glass'),
+                          trailing: tr('glass {0} of {1}', [g + 1, goal]),
                           onTap: () {
                             s.setWater(g + 1);
                             g + 1 == goal
@@ -211,10 +212,10 @@ class SleepScreen extends StatelessWidget {
       store.setSleep(min);
     } else if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           behavior: SnackBarBehavior.floating,
           content: Text(
-            'No sleep in Health yet · a watch or sleep app adds it',
+            tr('No sleep in Health yet · a watch or sleep app adds it'),
           ),
         ),
       );
@@ -253,11 +254,11 @@ class SleepScreen extends StatelessWidget {
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                     children: [
                       _Header(
-                        title: 'Sleep',
-                        sub: 'Last night · aim for 7–8 hours',
+                        title: tr('Sleep'),
+                        sub: tr('Last night · aim for 7–8 hours'),
                         menu: [
                           MenuItem(
-                            'Clear last night',
+                            tr('Clear last night'),
                             m != null ? () => s.setSleep(null) : null,
                             destructive: true,
                           ),
@@ -268,17 +269,17 @@ class SleepScreen extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(vertical: 20),
                         child: RingHero(
                           frac: (m ?? 0) / goal,
-                          big: m == null ? '–' : '${hours(m)} h',
-                          small: 'of 7–8 hours',
+                          big: m == null ? '–' : tr('{0} h', [hours(m)]),
+                          small: tr('of 7–8 hours'),
                           pill: m == null
-                              ? 'Not added yet'
+                              ? tr('Not added yet')
                               : m >= goal
-                              ? 'Enough sleep'
-                              : '${hours(goal - m)} h short',
+                              ? tr('Enough sleep')
+                              : tr('{0} h short', [hours(goal - m)]),
                           done: m != null && m >= goal,
                           label: m == null
-                              ? 'Sleep not added'
-                              : '${hours(m)} hours slept',
+                              ? tr('Sleep not added')
+                              : tr('{0} hours slept', [hours(m)]),
                           kind: RingKind.sleep,
                         ),
                       ),
@@ -289,13 +290,13 @@ class SleepScreen extends StatelessWidget {
                           children: [
                             Expanded(
                               child: Text(
-                                'Hours slept',
+                                tr('Hours slept'),
                                 style: t.body(weight: FontWeight.w400),
                               ),
                             ),
                             round(
                               Icons.remove,
-                              'Half an hour less',
+                              tr('Half an hour less'),
                               () => nudge(-30),
                             ),
                             SizedBox(
@@ -308,7 +309,7 @@ class SleepScreen extends StatelessWidget {
                             ),
                             round(
                               Icons.add,
-                              'Half an hour more',
+                              tr('Half an hour more'),
                               () => nudge(30),
                             ),
                           ],
@@ -321,10 +322,10 @@ class SleepScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             _Head(
-                              'This week',
+                              tr('This week'),
                               slept.isEmpty
-                                  ? 'nothing yet'
-                                  : 'avg ${hours(avg)} h · $hit of 7 enough',
+                                  ? tr('nothing yet')
+                                  : tr('avg {0} h · {1} of 7 enough', [hours(avg), hit]),
                             ),
                             const SizedBox(height: 10),
                             WeekBars(
@@ -337,11 +338,11 @@ class SleepScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 18),
-                      const _TipChips([
-                        (Icons.restaurant_rounded, 'Short sleep = more hunger'),
-                        (Icons.schedule_rounded, 'Same bedtime every night'),
-                        (Icons.local_cafe_outlined, 'No tea after 17:00'),
-                        (Icons.phone_android_rounded, 'Phone away in bed'),
+                      _TipChips([
+                        (Icons.restaurant_rounded, tr('Short sleep = more hunger')),
+                        (Icons.schedule_rounded, tr('Same bedtime every night')),
+                        (Icons.local_cafe_outlined, tr('No tea after 17:00')),
+                        (Icons.phone_android_rounded, tr('Phone away in bed')),
                       ]),
                     ],
                   ),
@@ -350,7 +351,7 @@ class SleepScreen extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                     child: Cta(
-                      label: 'Get from Health',
+                      label: tr('Get from Health'),
                       muted: m != null,
                       onTap: () => _fromHealth(context),
                     ),
@@ -410,9 +411,9 @@ class _WalkScreenState extends State<WalkScreen> {
   Future<void> _enter() async {
     final v = await askNumber(
       context,
-      'Steps today',
+      tr('Steps today'),
       initial: s.manualSteps?.toString(),
-      hint: 'From your phone\'s step counter',
+      hint: tr('From your phone\'s step counter'),
       max: 100000,
     );
     if (v != null) s.setManualSteps(v.round());
@@ -461,9 +462,9 @@ class _WalkScreenState extends State<WalkScreen> {
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                       children: [
                         _Header(
-                          title: 'Walk',
+                          title: tr('Walk'),
                           sub:
-                              'Week $week · target ${thousands(target)} steps${s.push == 'steps' ? ' until ${niceDate(DateTime.parse(s.pushUntil!))}' : ''}',
+                              tr('Week {0} · target {1} steps{2}', [week, thousands(target), s.push == 'steps' ? tr(' until {0}', [niceDate(DateTime.parse(s.pushUntil!))]) : '']),
                         ),
                         const SizedBox(height: 16),
                         Panel(
@@ -471,13 +472,13 @@ class _WalkScreenState extends State<WalkScreen> {
                           child: RingHero(
                             frac: walked / target,
                             big: thousands(walked),
-                            small: 'of ${thousands(target)} steps',
+                            small: tr('of {0} steps', [thousands(target)]),
                             pill: togo == 0
-                                ? 'Target done'
-                                : '${thousands(togo)} to go',
+                                ? tr('Target done')
+                                : tr('{0} to go', [thousands(togo)]),
                             done: togo == 0,
                             label:
-                                '${thousands(walked)} of ${thousands(target)} steps',
+                                tr('{0} of {1} steps', [thousands(walked), thousands(target)]),
                             kind: RingKind.walk,
                           ),
                         ),
@@ -486,17 +487,17 @@ class _WalkScreenState extends State<WalkScreen> {
                           (
                             Icons.straighten_rounded,
                             km.toStringAsFixed(1),
-                            'km',
+                            tr('km'),
                           ),
                           (
                             Icons.local_fire_department_rounded,
                             '${kcal.round()}',
-                            'kcal',
+                            tr('kcal'),
                           ),
                           (
                             Icons.timer_outlined,
                             togo == 0 ? '0' : '${(togo / 105).ceil()}',
-                            'min to go',
+                            tr('min to go'),
                           ),
                         ]),
                         if (_hours != null && _hours!.any((h) => h > 0)) ...[
@@ -507,8 +508,8 @@ class _WalkScreenState extends State<WalkScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 _Head(
-                                  'Today by the hour',
-                                  'most at ${_peak(_hours!)}:00',
+                                  tr('Today by the hour'),
+                                  tr('most at {0}:00', [_peak(_hours!)]),
                                 ),
                                 const SizedBox(height: 10),
                                 SizedBox(
@@ -535,8 +536,8 @@ class _WalkScreenState extends State<WalkScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               _Head(
-                                'This week',
-                                'avg ${thousands(avg)} · $hit of 7 on target',
+                                tr('This week'),
+                                tr('avg {0} · {1} of 7 on target', [thousands(avg), hit]),
                               ),
                               const SizedBox(height: 10),
                               WeekBars(
@@ -554,15 +555,15 @@ class _WalkScreenState extends State<WalkScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('The build-up', style: t.head()),
+                              Text(tr('The build-up'), style: t.head()),
                               const SizedBox(height: 10),
                               // three steps of the plan; filled up to where you are
                               Row(
                                 children: [
-                                  for (final (i, (weeks, steps)) in const [
-                                    ('Weeks 1–2', '7k'),
-                                    ('Weeks 3–4', '8k'),
-                                    ('Weeks 5–12', '10k'),
+                                  for (final (i, (weeks, steps)) in [
+                                    (tr('Weeks 1–2'), '7k'),
+                                    (tr('Weeks 3–4'), '8k'),
+                                    (tr('Weeks 5–12'), '10k'),
                                   ].indexed) ...[
                                     if (i > 0) const SizedBox(width: 6),
                                     Expanded(
@@ -591,7 +592,7 @@ class _WalkScreenState extends State<WalkScreen> {
                                             ),
                                           ),
                                           Text(
-                                            i == stage ? '$weeks · now' : weeks,
+                                            i == stage ? tr('{0} · now', [weeks]) : weeks,
                                             style: t.meta(
                                               i == stage ? t.ink : null,
                                             ),
@@ -606,18 +607,18 @@ class _WalkScreenState extends State<WalkScreen> {
                           ),
                         ),
                         const SizedBox(height: 18),
-                        const _TipChips([
-                          (Icons.wb_sunny_outlined, '15–20 min after lunch'),
-                          (Icons.bedtime_outlined, '15–20 min after dinner'),
-                          (Icons.directions_run_rounded, 'Treadmill counts'),
-                          (Icons.healing_outlined, 'Sore? Hold a week'),
+                        _TipChips([
+                          (Icons.wb_sunny_outlined, tr('15–20 min after lunch')),
+                          (Icons.bedtime_outlined, tr('15–20 min after dinner')),
+                          (Icons.directions_run_rounded, tr('Treadmill counts')),
+                          (Icons.healing_outlined, tr('Sore? Hold a week')),
                         ]),
                         const SizedBox(height: 16),
                         Text(
                           fromHealth
-                              ? 'From ${Theme.of(context).platform == TargetPlatform.iOS ? 'Apple Health' : 'Health Connect'}'
-                                    ' · pull down to refresh'
-                              : 'Typed in by hand',
+                              ? tr('From {0}'
+                                    ' · pull down to refresh', [Theme.of(context).platform == TargetPlatform.iOS ? 'Apple Health' : 'Health Connect'])
+                              : tr('Typed in by hand'),
                           style: t.meta(),
                         ),
                       ],
@@ -628,12 +629,12 @@ class _WalkScreenState extends State<WalkScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                   child: fromHealth
                       ? Cta(
-                          label: _loading ? 'Refreshing…' : 'Refresh steps',
+                          label: _loading ? tr('Refreshing…') : tr('Refresh steps'),
                           muted: true,
                           onTap: _loading ? null : _load,
                         )
                       : Cta(
-                          label: 'Enter today\'s steps',
+                          label: tr('Enter today\'s steps'),
                           trailing: thousands(walked),
                           onTap: _enter,
                         ),
@@ -1180,7 +1181,7 @@ class WeekBars extends StatelessWidget {
                             fit: BoxFit.scaleDown,
                             child: Text(
                               i == days.length - 1
-                                  ? 'Today'
+                                  ? tr('Today')
                                   : _dayLetters[DateTime.parse(d).weekday - 1],
                               style: t.meta(
                                 i == days.length - 1 ? t.ink : null,

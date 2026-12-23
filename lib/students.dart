@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'l10n.dart';
 import 'activity_anim.dart';
 import 'dau.dart';
 import 'cloud.dart';
@@ -28,11 +29,11 @@ List<String> studentFlags(Map<String, dynamic> d, DateTime? at, DateTime now) {
           now.day,
         ).difference(DateTime(at.year, at.month, at.day)).inDays;
   if (idle >= 2)
-    out.add(idle >= 99 ? 'Never opened Daur' : 'Not opened in $idle days');
+    out.add(idle >= 99 ? tr('Never opened Daur') : tr('Not opened in {0} days', [idle]));
   final sessions = (d['sessions'] as List? ?? const []).cast<List>();
   if (lap >= 4) {
     if (sessions.isEmpty) {
-      out.add('No gym yet');
+      out.add(tr('No gym yet'));
     } else {
       final last = DateTime.parse(sessions.first[0] as String);
       final days = DateTime(
@@ -40,26 +41,29 @@ List<String> studentFlags(Map<String, dynamic> d, DateTime? at, DateTime now) {
         now.month,
         now.day,
       ).difference(last).inDays;
-      if (days >= 4) out.add('No gym in $days days');
+      if (days >= 4) out.add(tr('No gym in {0} days', [days]));
     }
   }
   final kg = (d['kgWeek'] as num?)?.toDouble();
   if (kg != null) {
-    if (goal == 0 && kg >= 0) out.add('Weight not moving this week');
-    if (goal == 2 && kg <= 0) out.add('Not gaining this week');
+    if (goal == 0 && kg >= 0) out.add(tr('Weight not moving this week'));
+    if (goal == 2 && kg <= 0) out.add(tr('Not gaining this week'));
     if (goal == 1 && kg.abs() > .5)
-      out.add(kg > 0 ? 'Weight creeping up' : 'Losing when keeping');
+      out.add(kg > 0 ? tr('Weight creeping up') : tr('Losing when keeping'));
   }
   if (lap >= 7 && d['fullDays'] != null && n('fullDays') < 4)
-    out.add('Logged ${n('fullDays')} of 7 days');
+    out.add(tr('Logged {0} of 7 days', [n('fullDays')]));
   if (d['day'] == dayKey(now)) {
     if (n('burnLeft') > 0)
-      out.add('${thousands(n('burnLeft'))} kcal over today');
+      out.add(tr('{0} kcal over today', [thousands(n('burnLeft'))]));
     if (goal == 2 && n('eatLeft') > 0 && now.hour >= 20)
-      out.add('${thousands(n('eatLeft'))} kcal short today');
+      out.add(tr('{0} kcal short today', [thousands(n('eatLeft'))]));
   }
   return out;
 }
+
+/// The one reason shown in clay: eating past the target.
+bool isOver(String reason) => reason.endsWith(tr('kcal over today'));
 
 typedef Progress = ({
   String name,
@@ -169,33 +173,33 @@ class _StudentsScreenState extends State<StudentsScreen> {
                 Row(
                   children: [
                     if (!widget.standalone) const BackArrow(),
-                    Expanded(child: Text('Students', style: t.title())),
+                    Expanded(child: Text(tr('Students'), style: t.title())),
                   ],
                 ),
                 Text(
                   rows.isEmpty
-                      ? 'Add your first student with their code'
+                      ? tr('Add your first student with their code')
                       : need == 0
-                      ? 'All ${rows.length} on track'
-                      : '$need of ${rows.length} need you',
+                      ? tr('All {0} on track', [rows.length])
+                      : tr('{0} of {1} need you', [need, rows.length]),
                   style: t.sec(),
                 ),
                 const SizedBox(height: 14),
                 if (!c.signedIn)
                   Intro(
                     icon: Icons.sports_outlined,
-                    title: 'All your students on one page',
-                    sub: 'Sign in, then enter the code each student sends you',
-                    points: const [
+                    title: tr('All your students on one page'),
+                    sub: tr('Sign in, then enter the code each student sends you'),
+                    points: [
                       (
                         Icons.priority_high_rounded,
-                        'Who needs you comes first, with why',
+                        tr('Who needs you comes first, with why'),
                       ),
                       (
                         Icons.edit_outlined,
-                        'Write their workout and diet chart',
+                        tr('Write their workout and diet chart'),
                       ),
-                      (Icons.forum_outlined, 'Notes and one-tap feedback'),
+                      (Icons.forum_outlined, tr('Notes and one-tap feedback')),
                     ],
                     actions: [
                       GoogleButton(
@@ -212,12 +216,12 @@ class _StudentsScreenState extends State<StudentsScreen> {
                       clipBehavior: Clip.none,
                       child: Row(
                         children: [
-                          for (final (k, label) in const [
-                            ('all', 'All'),
-                            ('need', 'Needs me'),
-                            ('lose', 'Losing'),
-                            ('keep', 'Keeping'),
-                            ('gain', 'Gaining'),
+                          for (final (k, label) in [
+                            ('all', tr('All')),
+                            ('need', tr('Needs me')),
+                            ('lose', tr('Losing')),
+                            ('keep', tr('Keeping')),
+                            ('gain', tr('Gaining')),
                           ])
                             Padding(
                               padding: const EdgeInsets.only(right: 8),
@@ -232,7 +236,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
                       ),
                     ),
                   if (needing.isNotEmpty) ...[
-                    SectionHead('Needs you', side: '${needing.length}'),
+                    SectionHead(tr('Needs you'), side: '${needing.length}'),
                     for (final (i, r) in needing.indexed)
                       SlideIn(
                         key: ValueKey(r.h['owner']),
@@ -247,7 +251,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
                       ),
                   ],
                   if (fine.isNotEmpty) ...[
-                    SectionHead('On track', side: '${fine.length}'),
+                    SectionHead(tr('On track'), side: '${fine.length}'),
                     SlideIn(
                       i: needing.length,
                       after: Duration.zero,
@@ -264,30 +268,30 @@ class _StudentsScreenState extends State<StudentsScreen> {
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 28),
                       child: Text(
-                        'No one here',
+                        tr('No one here'),
                         style: t.sec(),
                         textAlign: TextAlign.center,
                       ),
                     ),
                   if (rows.isEmpty)
-                    const Panel(
+                    Panel(
                       child: Column(
                         children: [
                           Dau(mood: DauMood.waiting, size: 130),
                           Tip(
                             Icons.forum_outlined,
-                            'They make the code in their Daur: Together → Coaches → Trainer',
+                            tr('They make the code in their Daur: Together → Coaches → Trainer'),
                           ),
                         ],
                       ),
                     ),
-                  const SectionHead('Add a student'),
+                  SectionHead(tr('Add a student')),
                   JoinByCode(store: s),
                 ],
                 if (widget.standalone) ...[
                   const SizedBox(height: 28),
                   Cta(
-                    label: 'Start my own plan too',
+                    label: tr('Start my own plan too'),
                     muted: true,
                     onTap: () => s.setHelperOnly(false),
                   ),
@@ -323,7 +327,7 @@ String? _pace(Map<String, dynamic> d) {
   final kg = (d['kgWeek'] as num?)?.toDouble();
   return kg == null
       ? null
-      : '${kg <= 0 ? '−' : '+'}${kg.abs().toStringAsFixed(1)} kg';
+      : tr('{0}{1} kg', [kg <= 0 ? '−' : '+', kg.abs().toStringAsFixed(1)]);
 }
 
 /// A student who needs the trainer: every reason in words, then the week in three figures.
@@ -390,7 +394,7 @@ class _StudentCard extends StatelessWidget {
               runSpacing: 6,
               children: [
                 for (final f in flags)
-                  ReasonTag(f, over: f.endsWith('over today')),
+                  ReasonTag(f, over: isOver(f)),
               ],
             ),
             const SizedBox(height: 16),
@@ -399,18 +403,18 @@ class _StudentCard extends StatelessWidget {
                 Expanded(
                   child: Figure(
                     '${(d['gymThisWeek'] as num?)?.toInt() ?? 0}',
-                    'gym / week',
+                    tr('gym / week'),
                     size: 18,
                   ),
                 ),
                 const SizedBox(width: 10),
-                Expanded(child: Figure(pace ?? '–', 'this week', size: 18)),
+                Expanded(child: Figure(pace ?? '–', tr('this week'), size: 18)),
                 if (d['fullDays'] != null) ...[
                   const SizedBox(width: 10),
                   Expanded(
                     child: Figure(
-                      '${(d['fullDays'] as num).toInt()} of 7',
-                      'days logged',
+                      tr('{0} of 7', [(d['fullDays'] as num).toInt()]),
+                      tr('days logged'),
                       size: 18,
                     ),
                   ),
@@ -443,11 +447,11 @@ class _StudentRow extends StatelessWidget {
       ),
       title: h['name'] ?? '',
       sub: p == null
-          ? 'Waiting for their first update'
+          ? tr('Waiting for their first update')
           : [
               goalWords[(d['goal'] as num?)?.toInt() ?? 0],
-              'gym ${(d['gymThisWeek'] as num?)?.toInt() ?? 0}/wk',
-              if (pace != null) '$pace/wk',
+              tr('gym {0}/wk', [(d['gymThisWeek'] as num?)?.toInt() ?? 0]),
+              if (pace != null) tr('{0}/wk', [pace]),
               ago(p!.at),
             ].where((x) => x.isNotEmpty).join(' · '),
       onTap: () => _open(context, h, store),

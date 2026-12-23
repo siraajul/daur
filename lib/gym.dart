@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'l10n.dart';
 import 'activity_anim.dart';
 import 'adaptive.dart';
 import 'live.dart';
@@ -17,14 +18,14 @@ import 'workout.dart';
 import 'visuals.dart';
 
 String planText(ExPlan p) => p.timed
-    ? '${p.sets} × ${p.reps} s'
-    : '${p.sets} × ${p.reps}${p.kg > 0 ? ' · ${kgText(p.kg)} kg' : ''}';
+    ? tr('{0} × {1} s', [p.sets, p.reps])
+    : '${p.sets} × ${p.reps}${p.kg > 0 ? tr(' · {0} kg', [kgText(p.kg)]) : ''}';
 
 /// The plan as shown: without a number until the person has given their own.
 String planTextFor(Store s, String ex) {
   final p = s.plan(ex);
   return s.needsWeight(ex)
-      ? '${p.sets} × ${p.reps} · set your weight'
+      ? tr('{0} × {1} · set your weight', [p.sets, p.reps])
       : planText(p);
 }
 
@@ -35,8 +36,8 @@ Future<bool> askStartWeight(BuildContext context, Store s, String ex) async {
   final kg = await askNumber(
     context,
     ex,
-    hint: 'Weight for ${s.plan(ex).reps} good reps',
-    suffix: 'kg',
+    hint: tr('Weight for {0} good reps', [s.plan(ex).reps]),
+    suffix: tr('kg'),
     decimal: true,
     min: 1,
     max: 500,
@@ -109,7 +110,7 @@ class _GymScreenState extends State<GymScreen> {
         ..showSnackBar(
           SnackBar(
             behavior: SnackBarBehavior.floating,
-            content: Text(msg ?? '$ex done'),
+            content: Text(msg ?? tr('{0} done', [ex])),
           ),
         );
       return;
@@ -117,7 +118,7 @@ class _GymScreenState extends State<GymScreen> {
     HapticFeedback.mediumImpact();
     _startRest(
       ex,
-      'Set ${n + 1} · ${p.timed ? '$reps s' : '$reps × ${kgText(kg)} kg'}',
+      tr('Set {0} · {1}', [n + 1, p.timed ? tr('{0} s', [reps]) : tr('{0} × {1} kg', [reps, kgText(kg)])]),
     );
   }
 
@@ -208,7 +209,7 @@ class _GymScreenState extends State<GymScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      go ? 'Go' : 'Rest ${clock(_left)}',
+                      go ? tr('Go') : tr('Rest {0}', [clock(_left)]),
                       style: t.x(20, color: fg),
                     ),
                     Text(
@@ -233,11 +234,11 @@ class _GymScreenState extends State<GymScreen> {
                       next: _restSet,
                     );
                   },
-                  child: Text('+15 s', style: t.body(color: t.accent)),
+                  child: Text(tr('+15 s'), style: t.body(color: t.accent)),
                 ),
               IconButton(
                 onPressed: _stopRest,
-                tooltip: go ? 'Close' : 'Skip rest',
+                tooltip: go ? tr('Close') : tr('Skip rest'),
                 icon: Icon(
                   go ? Icons.close_rounded : Icons.skip_next_rounded,
                   color: fg,
@@ -251,17 +252,17 @@ class _GymScreenState extends State<GymScreen> {
                 const SizedBox(width: 4),
                 Icon(Icons.lock_clock_outlined, size: 20, color: t.ink2),
                 const SizedBox(width: 10),
-                Expanded(child: Text('Lock-screen countdown?', style: t.sec())),
+                Expanded(child: Text(tr('Lock-screen countdown?'), style: t.sec())),
                 TextButton(
                   onPressed: _allowLock,
-                  child: Text('Turn on', style: t.body(color: t.accent)),
+                  child: Text(tr('Turn on'), style: t.body(color: t.accent)),
                 ),
                 IconButton(
                   onPressed: () {
                     widget.store.dismissHint(_lockHint);
                     setState(() => _offerLock = false);
                   },
-                  tooltip: 'No thanks',
+                  tooltip: tr('No thanks'),
                   icon: Icon(Icons.close_rounded, size: 20, color: t.ink2),
                 ),
               ],
@@ -316,14 +317,14 @@ class _GymScreenState extends State<GymScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Workout', style: t.title()),
+                            Text(tr('Workout'), style: t.title()),
                             // the rule is 3–5 sessions a week, not every day: say where the week stands
                             Text(
                               s.gymToday
-                                  ? 'Session ${s.gymThisWeek} this week'
+                                  ? tr('Session {0} this week', [s.gymThisWeek])
                                   : s.gymThisWeek >= 5
-                                  ? '${s.gymThisWeek} sessions this week · rest day'
-                                  : '${s.gymThisWeek} of 3–5 sessions this week',
+                                  ? tr('{0} sessions this week · rest day', [s.gymThisWeek])
+                                  : tr('{0} of 3–5 sessions this week', [s.gymThisWeek]),
                               style: t.meta(),
                             ),
                           ],
@@ -331,11 +332,11 @@ class _GymScreenState extends State<GymScreen> {
                       ),
                       MoreButton([
                         MenuItem(
-                          'Clear today',
+                          tr('Clear today'),
                           s.clearGymTicks,
                           destructive: true,
                         ),
-                        MenuItem('Restore default list', s.restoreGym),
+                        MenuItem(tr('Restore default list'), s.restoreGym),
                       ]),
                     ],
                   ),
@@ -343,7 +344,7 @@ class _GymScreenState extends State<GymScreen> {
                   // the split: today's day is picked from the rotation; tap another to switch
                   Segments<String>(
                     items: [
-                      for (final d in Store.splitDays) (d, d, dayIcon(d)),
+                      for (final d in Store.splitDays) (d, tr(d), dayIcon(d)),
                     ],
                     value: day,
                     onChanged: s.pickGymDay,
@@ -354,12 +355,12 @@ class _GymScreenState extends State<GymScreen> {
                     const SizedBox(height: 10),
                     Cta(
                       label: s.setsDoneOn(list) == 0
-                          ? 'Start session'
-                          : 'Continue session',
+                          ? tr('Start session')
+                          : tr('Continue session'),
                       onTap: () => openSession(context, s),
                     ),
                   ],
-                  const SectionHead('Exercises'),
+                  SectionHead(tr('Exercises')),
                   for (final (i, ex) in list.indexed)
                     Padding(
                       key: ValueKey(
@@ -378,7 +379,7 @@ class _GymScreenState extends State<GymScreen> {
                       ),
                     ),
                   _AddExercise(store: s),
-                  const SectionHead('Cardio'),
+                  SectionHead(tr('Cardio')),
                   Panel(
                     onTap: () => Navigator.push(
                       context,
@@ -396,11 +397,11 @@ class _GymScreenState extends State<GymScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Treadmill', style: t.body()),
+                              Text(tr('Treadmill'), style: t.body()),
                               Text(
                                 s.cardio.isEmpty
-                                    ? 'Optional · 20–30 min'
-                                    : '$cardioMin min · ${cardioKm.toStringAsFixed(2)} km today',
+                                    ? tr('Optional · 20–30 min')
+                                    : tr('{0} min · {1} km today', [cardioMin, cardioKm.toStringAsFixed(2)]),
                                 style: t.sec(),
                               ),
                             ],
@@ -411,9 +412,9 @@ class _GymScreenState extends State<GymScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const Tip(
+                  Tip(
                     Icons.fitness_center_rounded,
-                    'Keep the muscle, lose the fat',
+                    tr('Keep the muscle, lose the fat'),
                   ),
                 ],
               ),
@@ -504,7 +505,7 @@ class _SessionCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Expanded(child: Text('$day day', style: t.head())),
+                Expanded(child: Text(tr('{0} day', [tr(day)]), style: t.head())),
                 if (all)
                   Pop(
                     trigger: done,
@@ -518,7 +519,7 @@ class _SessionCard extends StatelessWidget {
                         children: [
                           Icon(Icons.check_rounded, size: 18, color: t.accent),
                           const SizedBox(width: 4),
-                          Text('Done', style: t.sec(t.accent)),
+                          Text(tr('Done'), style: t.sec(t.accent)),
                         ],
                       ),
                     ),
@@ -526,15 +527,15 @@ class _SessionCard extends StatelessWidget {
               ],
             ),
             if (s.gymBy.isNotEmpty)
-              Text('Workout from ${s.gymBy}', style: t.meta()),
+              Text(tr('Workout from {0}', [s.gymBy]), style: t.meta()),
             const SizedBox(height: 12),
             Row(
               children: [
-                stat('$done', ' / ${list.length}', 'Exercises'),
+                stat('$done', ' / ${list.length}', tr('Exercises')),
                 const SizedBox(width: 12),
-                stat('$sets', ' / $planned', 'Sets'),
+                stat('$sets', ' / $planned', tr('Sets')),
                 const SizedBox(width: 12),
-                stat(thousands(volume.round()), ' kg', 'Volume'),
+                stat(thousands(volume.round()), tr(' kg'), tr('Volume')),
               ],
             ),
             const SizedBox(height: 14),
@@ -631,8 +632,8 @@ class _ExerciseCard extends StatelessWidget {
                           ? const SizedBox.shrink()
                           : _SetButton(
                               label: k < logged.length
-                                  ? '${logged[k].reps}${p.timed ? ' s' : ''}'
-                                  : 'Set ${k + 1}',
+                                  ? '${logged[k].reps}${p.timed ? tr(' s') : ''}'
+                                  : tr('Set {0}', [k + 1]),
                               state: k < logged.length
                                   ? _SetState.done
                                   : done
@@ -646,8 +647,8 @@ class _ExerciseCard extends StatelessWidget {
                                   ? onLogNext
                                   : null,
                               semantics: k < logged.length
-                                  ? 'Set ${k + 1} done'
-                                  : 'Log set ${logged.length + 1} of $ex',
+                                  ? tr('Set {0} done', [k + 1])
+                                  : tr('Log set {0} of {1}', [logged.length + 1, ex]),
                             ),
                     ),
                   ],
@@ -756,13 +757,13 @@ class _AddExerciseState extends State<_AddExercise> {
       style: t.body(weight: FontWeight.w400),
       onSubmitted: (_) => _add(),
       decoration: InputDecoration(
-        hintText: 'Add an exercise, e.g. Leg curl',
+        hintText: tr('Add an exercise, e.g. Leg curl'),
         hintStyle: t.sec(),
         counterText: '',
         prefixIcon: Icon(Icons.add_rounded, color: t.accent),
         suffixIcon: IconButton(
           onPressed: _add,
-          tooltip: 'Add exercise',
+          tooltip: tr('Add exercise'),
           icon: Icon(Icons.check_rounded, color: t.accent),
         ),
         enabledBorder: OutlineInputBorder(

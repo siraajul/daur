@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'l10n.dart';
 import 'activity_anim.dart';
 import 'adaptive.dart';
 import 'cloud.dart';
@@ -79,7 +80,7 @@ class _CoupleScreenState extends State<CoupleScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
-                const PageHeader('Couple', sub: 'You see each other\'s day'),
+                PageHeader(tr('Couple'), sub: tr('You see each other\'s day')),
                 const SizedBox(height: 16),
                 if (!c.signedIn)
                   SlideIn(
@@ -87,19 +88,19 @@ class _CoupleScreenState extends State<CoupleScreen> {
                     after: Duration.zero,
                     child: Intro(
                       icon: Icons.favorite_outline_rounded,
-                      title: 'Do it together',
-                      points: const [
+                      title: tr('Do it together'),
+                      points: [
                         (
                           Icons.restaurant_outlined,
-                          'Meals, water, steps, gym and weight, side by side',
+                          tr('Meals, water, steps, gym and weight, side by side'),
                         ),
                         (
                           Icons.local_fire_department_outlined,
-                          'A streak you keep together',
+                          tr('A streak you keep together'),
                         ),
                         (
                           Icons.emoji_events_outlined,
-                          'A race every week, with a stake for the loser',
+                          tr('A race every week, with a stake for the loser'),
                         ),
                       ],
                       actions: [
@@ -114,21 +115,21 @@ class _CoupleScreenState extends State<CoupleScreen> {
                   ..._invitation(context, s, c)
                 else ...[
                   _Together(store: s, partner: partner),
-                  SectionHead('What ${partner['name']!.split(' ').first} sees'),
+                  SectionHead(tr('What {0} sees', [partner['name']!.split(' ').first])),
                   RowGroup(
                     children: [
-                      for (final (what, icon, label, sub) in const [
+                      for (final (what, icon, label, sub) in [
                         (
                           'weight',
                           Icons.monitor_weight_outlined,
-                          'My weight',
-                          'kg and the change since day 1',
+                          tr('My weight'),
+                          tr('kg and the change since day 1'),
                         ),
                         (
                           'meals',
                           Icons.restaurant_outlined,
-                          'What I eat',
-                          'the food itself; meals done and kcal still show',
+                          tr('What I eat'),
+                          tr('the food itself; meals done and kcal still show'),
                         ),
                       ])
                         MergeSemantics(
@@ -170,28 +171,28 @@ class _CoupleScreenState extends State<CoupleScreen> {
       ),
       const SizedBox(height: 10),
       if (code == null)
-        Cta(label: 'Invite your partner', onTap: _busy ? null : _invite)
+        Cta(label: tr('Invite your partner'), onTap: _busy ? null : _invite)
       else
         CodeBlock(
-          label: 'Share it with your partner',
+          label: tr('Share it with your partner'),
           code: code,
           share:
-              'Let\'s see each other\'s progress on Daur: install it, open Together → Partner and enter $code',
-          note: 'Linked once they enter it in their Daur',
+              tr('Let\'s see each other\'s progress on Daur: install it, open Together → Partner and enter {0}', [code]),
+          note: tr('Linked once they enter it in their Daur'),
           more: MoreButton([
             MenuItem(
-              'Stop this code',
+              tr('Stop this code'),
               () => c.revokeInvite('partner'),
               destructive: true,
             ),
           ]),
         ),
-      const SectionHead('Got their code?'),
+      SectionHead(tr('Got their code?')),
       CodeEntry(
         controller: _code,
         busy: _busy,
         onJoin: _join,
-        hint: 'THEIR CODE',
+        hint: tr('THEIR CODE'),
       ),
     ];
   }
@@ -234,14 +235,14 @@ class _Together extends StatelessWidget {
               if (context.mounted) {
                 ScaffoldMessenger.of(
                   context,
-                ).showSnackBar(SnackBar(content: Text(msg ?? 'Sent to $name')));
+                ).showSnackBar(SnackBar(content: Text(msg ?? tr('Sent to {0}', [name]))));
               }
             },
           ),
           const SizedBox(height: 16),
           Cta(
-            label: '$name\'s day',
-            trailing: 'meals, gym, notes',
+            label: tr('{0}\'s day', [name]),
+            trailing: tr('meals, gym, notes'),
             onTap: () => _open(context),
           ),
         ],
@@ -305,27 +306,26 @@ class SideBySide extends StatelessWidget {
   }
 
   static String _kg(Map d) {
-    if ((d['hidden'] as List? ?? const []).contains('weight')) return 'Private';
+    if ((d['hidden'] as List? ?? const []).contains('weight')) return tr('Private');
     final now = (d['nowKg'] as num?)?.toDouble(),
         start = (d['startKg'] as num?)?.toDouble();
     if (now == null || start == null) return '–';
-    return '${now <= start ? '−' : '+'}${(now - start).abs().toStringAsFixed(1)} kg';
+    return tr('{0}{1} kg', [now <= start ? '−' : '+', (now - start).abs().toStringAsFixed(1)]);
   }
 
   /// (icon, label, value, bar 0..1 given the other person's map). Targets are each person's own;
   /// weight lost is measured against whoever has lost more.
-  static final rows =
-      <(IconData, String, String Function(Map), double Function(Map, Map))>[
+  static List<(IconData, String, String Function(Map), double Function(Map, Map))> get rows => [
         (
           Icons.restaurant_outlined,
-          'Food',
+          tr('Food'),
           (d) => thousands(_n(d, 'kcal')),
           (d, _) => _of(d, 'kcal', 'kcalGoal'),
         ),
         // kcal over their own target, added up this week: the longer bar ate more extra
         (
           Icons.local_fire_department_outlined,
-          'Extra kcal',
+          tr('Extra kcal'),
           (d) =>
               '${_n(d, 'weekExtra') > 0 ? '+' : ''}${thousands(_n(d, 'weekExtra'))}',
           (d, o) =>
@@ -334,25 +334,25 @@ class SideBySide extends StatelessWidget {
         ),
         (
           Icons.water_drop_outlined,
-          'Water',
-          (d) => '${litres(_n(d, 'water'))} L',
+          tr('Water'),
+          (d) => tr('{0} L', [litres(_n(d, 'water'))]),
           (d, _) => _of(d, 'water', 'waterGoal'),
         ),
         (
           Icons.directions_walk_rounded,
-          'Steps',
+          tr('Steps'),
           (d) => thousands(_n(d, 'steps')),
           (d, _) => _of(d, 'steps', 'stepTarget'),
         ),
         (
           Icons.fitness_center_rounded,
-          'Gym',
-          (d) => '${_n(d, 'gymThisWeek')} of 3',
+          tr('Gym'),
+          (d) => tr('{0} of 3', [_n(d, 'gymThisWeek')]),
           (d, _) => _n(d, 'gymThisWeek') / 3,
         ),
         (
           Icons.monitor_weight_outlined,
-          'Since day 1',
+          tr('Since day 1'),
           _kg,
           (d, o) =>
               math.max(0, _lost(d)) /
@@ -360,11 +360,11 @@ class SideBySide extends StatelessWidget {
         ),
       ];
 
-  static const nudges = [
-    'Proud of you',
-    'Gym together tonight?',
-    'Drink some water',
-    'Walk after dinner?',
+  static List<String> get nudges => [
+    tr('Proud of you'),
+    tr('Gym together tonight?'),
+    tr('Drink some water'),
+    tr('Walk after dinner?'),
   ];
 
   /// A summary from an earlier day: today's counts start again at 0, the week's stay.
@@ -383,21 +383,21 @@ class SideBySide extends StatelessWidget {
         ? 0
         : math.min(_n(me, 'streak'), _n(them, 'streak'));
     final gap = (mine - theirs).abs();
-    final meals = gap == 1 ? 'meal' : 'meals';
+    final meals = gap == 1 ? tr('meal') : tr('meals');
     final both = mine == 4 && theirs == 4;
     final line = !linked
-        ? 'Invite your partner to start a streak'
+        ? tr('Invite your partner to start a streak')
         : them == null
-        ? (loading ? ' ' : 'Shows up once they open Daur')
+        ? (loading ? ' ' : tr('Shows up once they open Daur'))
         : stale
-        ? '$name hasn\'t opened Daur today'
+        ? tr('{0} hasn\'t opened Daur today', [name])
         : both
-        ? 'You both closed today'
+        ? tr('You both closed today')
         : gap == 0
-        ? 'Level · keep pace'
+        ? tr('Level · keep pace')
         : mine > theirs
-        ? 'You\'re $gap $meals ahead · nudge $name'
-        : '$name is $gap $meals ahead · catch up';
+        ? tr('You\'re {0} {1} ahead · nudge {2}', [gap, meals, name])
+        : tr('{0} is {1} {2} ahead · catch up', [name, gap, meals]);
     final other = them;
 
     return Column(
@@ -416,7 +416,7 @@ class SideBySide extends StatelessWidget {
                   children: [
                     Expanded(
                       child: _Side(
-                        name: 'You',
+                        name: tr('You'),
                         photo: myPhoto,
                         meals: mine,
                         color: t.accent,
@@ -455,7 +455,7 @@ class SideBySide extends StatelessWidget {
                 ),
                 if (linked && them != null)
                   Text(
-                    'One logged meal each keeps the streak',
+                    tr('One logged meal each keeps the streak'),
                     style: t.meta(),
                     textAlign: TextAlign.center,
                   ),
@@ -468,7 +468,7 @@ class SideBySide extends StatelessWidget {
           ),
         ),
         if (linked) ...[
-          const SectionHead('Today'),
+          SectionHead(tr('Today')),
           SlideIn(
             i: 0,
             child: Panel(
@@ -478,7 +478,7 @@ class SideBySide extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Flexible(child: _who(t, 'You', t.accent)),
+                      Flexible(child: _who(t, tr('You'), t.accent)),
                       const SizedBox(width: 12),
                       Flexible(child: _who(t, name, t.ink)),
                     ],
@@ -497,7 +497,7 @@ class SideBySide extends StatelessWidget {
             ),
           ),
         ],
-        const SectionHead('This week'),
+        SectionHead(tr('This week')),
         SlideIn(
           i: 1,
           child: _Week(
@@ -590,7 +590,7 @@ class _Side extends StatelessWidget {
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
-            meals == null ? '–' : '$meals of 4 meals',
+            meals == null ? '–' : tr('{0} of 4 meals', [meals]),
             style: t.meta(),
           ),
         ),
@@ -599,7 +599,7 @@ class _Side extends StatelessWidget {
     if (onTap == null) return body;
     return Semantics(
       button: true,
-      hint: 'Opens their day',
+      hint: tr('Opens their day'),
       child: Press(
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -628,7 +628,7 @@ class _EmptySide extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        Text('Your partner', style: t.body(color: t.ink2), maxLines: 1),
+        Text(tr('Your partner'), style: t.body(color: t.ink2), maxLines: 1),
       ],
     );
   }
@@ -675,7 +675,7 @@ class _Between extends StatelessWidget {
         fit: BoxFit.scaleDown,
         child: linked
             ? Semantics(
-                label: '$together days together',
+                label: tr('{0} days together', [together]),
                 excludeSemantics: true,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -688,7 +688,7 @@ class _Between extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      together == 1 ? 'day together' : 'days together',
+                      together == 1 ? tr('day together') : tr('days together'),
                       style: t.meta(),
                     ),
                   ],
@@ -711,7 +711,7 @@ class _Nudges extends StatelessWidget {
     final t = Daur.of(context);
     return Semantics(
       container: true,
-      label: 'Nudge $name',
+      label: tr('Nudge {0}', [name]),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
@@ -845,14 +845,14 @@ class _Week extends StatelessWidget {
               runSpacing: 6,
               alignment: WrapAlignment.center,
               children: [
-                _who(t, 'You', t.accent),
+                _who(t, tr('You'), t.accent),
                 _who(t, name, t.ink),
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(Icons.favorite_rounded, size: 14, color: t.accent),
                     const SizedBox(width: 5),
-                    Text('both closed', style: t.meta(t.ink)),
+                    Text(tr('both closed'), style: t.meta(t.ink)),
                   ],
                 ),
               ],
@@ -879,16 +879,16 @@ class _Week extends StatelessWidget {
     );
     return Semantics(
       label:
-          '${today ? 'Today' : 'MTWTFSS'[DateTime.parse(d).weekday - 1]}: ${both
-              ? 'both closed'
+          '${today ? tr('Today') : dayLetter(DateTime.parse(d).weekday)}: ${both
+              ? tr('both closed')
               : linked
-              ? 'you $a, $name $b of 4 meals'
-              : '$a of 4 meals'}',
+              ? tr('you {0}, {1} {2} of 4 meals', [a, name, b])
+              : tr('{0} of 4 meals', [a])}',
       excludeSemantics: true,
       child: Column(
         children: [
           Text(
-            'MTWTFSS'[DateTime.parse(d).weekday - 1],
+            dayLetter(DateTime.parse(d).weekday),
             style: today
                 ? t.meta(t.ink).copyWith(fontWeight: FontWeight.w800)
                 : t.meta(),
@@ -966,7 +966,7 @@ class _Race extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('The loser…', style: t.x(22, color: t.sheetInk)),
+            Text(tr('The loser…'), style: t.x(22, color: t.sheetInk)),
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
@@ -975,7 +975,7 @@ class _Race extends StatelessWidget {
                 for (final x in stakes)
                   ChoiceChip(
                     label: Text(
-                      x,
+                      tr(x),
                       style: t
                           .sec(x == now ? t.onAccent : t.ink)
                           .copyWith(fontWeight: FontWeight.w600),
@@ -1001,7 +1001,7 @@ class _Race extends StatelessWidget {
               textCapitalization: TextCapitalization.sentences,
               cursorColor: t.accent,
               decoration: InputDecoration(
-                hintText: 'Or your own, e.g. Buys fuchka',
+                hintText: tr('Or your own, e.g. Buys fuchka'),
                 hintStyle: t.sec(),
                 filled: true,
                 fillColor: t.ground,
@@ -1015,7 +1015,7 @@ class _Race extends StatelessWidget {
             if (now != null)
               TextButton(
                 onPressed: () => Navigator.pop(context, ''),
-                child: const Text('No stake'),
+                child: Text(tr('No stake')),
               ),
           ],
         ),
@@ -1109,30 +1109,30 @@ class _Race extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text('Race this week', style: t.body())),
+              Expanded(child: Text(tr('Race this week'), style: t.body())),
               const SizedBox(width: 8),
               RowEnd(
                 share: .42,
                 child: Text(
-                  day >= 7 ? 'last day' : 'day $day of 7 · ends Friday',
+                  day >= 7 ? tr('last day') : tr('day {0} of 7 · ends Friday', [day]),
                   style: t.meta(),
                 ),
               ),
             ],
           ),
-          lane('You', myPhoto, a, t.accent, a > b),
+          lane(tr('You'), myPhoto, a, t.accent, a > b),
           lane(name, photo, b, t.ink, b > a),
           const SizedBox(height: 14),
           Text(
             a == b
-                ? 'Tied'
+                ? tr('Tied')
                 : a > b
-                ? 'You lead by ${thousands(a - b)}'
-                : '$name leads by ${thousands(b - a)}',
+                ? tr('You lead by {0}', [thousands(a - b)])
+                : tr('{0} leads by {1}', [name, thousands(b - a)]),
             style: t.body(),
           ),
           Text(
-            'Up to 300 a day: 100 each for meals, water and steps',
+            tr('Up to 300 a day: 100 each for meals, water and steps'),
             style: t.meta(),
           ),
           const SizedBox(height: 14),
@@ -1154,8 +1154,8 @@ class _Race extends StatelessWidget {
                     Expanded(
                       child: Text(
                         stake == null || stake.isEmpty
-                            ? 'Add a fun stake for the loser'
-                            : 'Loser ${stake[0].toLowerCase()}${stake.substring(1)}',
+                            ? tr('Add a fun stake for the loser')
+                            : bn ? tr('Loser {0}{1}', [tr(stake), '']) : tr('Loser {0}{1}', [stake[0].toLowerCase(), stake.substring(1)]),
                         style: t
                             .sec(t.ink)
                             .copyWith(fontWeight: FontWeight.w600),
@@ -1206,7 +1206,7 @@ class _TeamSteps extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text('Team goal · steps this week', style: t.body()),
+                child: Text(tr('Team goal · steps this week'), style: t.body()),
               ),
               const SizedBox(width: 8),
               Text(
@@ -1223,7 +1223,7 @@ class _TeamSteps extends StatelessWidget {
                   text: thousands(a + b),
                   style: t.x(28, weight: FontWeight.w800),
                 ),
-                TextSpan(text: '  of ${thousands(goal)}', style: t.sec()),
+                TextSpan(text: tr('  of {0}', [thousands(goal)]), style: t.sec()),
               ],
             ),
           ),
@@ -1255,7 +1255,7 @@ class _TeamSteps extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Flexible(child: _who(t, 'You  ${thousands(a)}', t.accent)),
+              Flexible(child: _who(t, tr('You  {0}', [thousands(a)]), t.accent)),
               const SizedBox(width: 12),
               Flexible(child: _who(t, '$name  ${thousands(b)}', t.ink)),
             ],

@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'l10n.dart';
 import 'activity_anim.dart' show SlideIn;
 import 'dau.dart';
 import 'motion.dart';
@@ -31,19 +32,19 @@ const burnWays = <(IconData, String, String, double)>[
 ];
 
 /// Easy ways to add calories for a Gain goal: everyday foods, kcal each.
-const fuelFoods = <(IconData, String, int)>[
-  (Icons.local_drink_outlined, 'Banana + a glass of milk', 250),
-  (Icons.breakfast_dining_outlined, 'Peanut butter on 2 bread slices', 300),
-  (Icons.egg_alt_outlined, '2 boiled eggs', 155),
-  (Icons.rice_bowl_outlined, 'One more cup of rice', 200),
-  (Icons.spa_outlined, '6 dates (khejur)', 140),
-  (Icons.icecream_outlined, 'Mishti doi, a cup', 150),
-  (Icons.grain_outlined, 'A handful of nuts (badam)', 170),
+List<(IconData, String, int)> get fuelFoods => [
+  (Icons.local_drink_outlined, tr('Banana + a glass of milk'), 250),
+  (Icons.breakfast_dining_outlined, tr('Peanut butter on 2 bread slices'), 300),
+  (Icons.egg_alt_outlined, tr('2 boiled eggs'), 155),
+  (Icons.rice_bowl_outlined, tr('One more cup of rice'), 200),
+  (Icons.spa_outlined, tr('6 dates (khejur)'), 140),
+  (Icons.icecream_outlined, tr('Mishti doi, a cup'), 150),
+  (Icons.grain_outlined, tr('A handful of nuts (badam)'), 170),
 ];
 
 String hoursMinutes(int min) => min < 60
-    ? '${min}m'
-    : '${min ~/ 60}h ${(min % 60).toString().padLeft(2, '0')}m';
+    ? tr('{0}m', [min])
+    : tr('{0}h {1}m', [min ~/ 60, (min % 60).toString().padLeft(2, '0')]);
 
 /// Steps a brisk walk of [min] minutes takes.
 int walkSteps(int min) => (min / 60 * 5.6 * 1350).round();
@@ -82,7 +83,7 @@ Future<void> logMove(BuildContext context, Store s, {BurnWay? way}) async {
   HapticFeedback.mediumImpact();
   undoToast(
     context,
-    '${m.name}, ${m.minutes} min: ${thousands(m.kcal)} kcal burned',
+    tr('{0}, {1} min: {2} kcal burned', [tr(m.name), m.minutes, thousands(m.kcal)]),
     () => s.restore(snap),
   );
 }
@@ -120,7 +121,7 @@ class _MoveSheetState extends State<_MoveSheet> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('How long did you go?', style: t.title()),
+          Text(tr('How long did you go?'), style: t.title()),
           const SizedBox(height: 12),
           AnimatedSwitcher(
             duration: Duration(milliseconds: reduceMotion(context) ? 0 : 260),
@@ -171,16 +172,16 @@ class _MoveSheetState extends State<_MoveSheet> {
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Odometer(
-              text: '$_m min',
+              text: tr('{0} min', [_m]),
               style: t.x(52, weight: FontWeight.w800),
             ),
           ),
           Text(
             !covers
-                ? '≈ $kcal kcal'
+                ? tr('≈ {0} kcal', [kcal])
                 : s.burnLeft > ask
-                ? '≈ $kcal kcal · enough for today'
-                : '≈ $kcal kcal · back on plan',
+                ? tr('≈ {0} kcal · enough for today', [kcal])
+                : tr('≈ {0} kcal · back on plan', [kcal]),
             style: t.body(color: covers ? t.accent : t.ink2),
           ),
           const SizedBox(height: 12),
@@ -203,7 +204,7 @@ class _MoveSheetState extends State<_MoveSheet> {
               min: _min.toDouble(),
               max: _max.toDouble(),
               divisions: (_max - _min) ~/ _step,
-              semanticFormatterCallback: (v) => '${v.round()} minutes',
+              semanticFormatterCallback: (v) => tr('{0} minutes', [v.round()]),
               onChanged: (v) {
                 if (v.round() == _m) return;
                 HapticFeedback.selectionClick();
@@ -216,14 +217,14 @@ class _MoveSheetState extends State<_MoveSheet> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('5 min', style: t.meta()),
-                Text('2 h', style: t.meta()),
+                Text(tr('5 min'), style: t.meta()),
+                Text(tr('2 h'), style: t.meta()),
               ],
             ),
           ),
           const SizedBox(height: 18),
           Cta(
-            label: 'Save',
+            label: tr('Save'),
             onTap: () => Navigator.pop(context, Move(_way.$2, _m, kcal)),
           ),
         ],
@@ -265,7 +266,7 @@ class BurnScreen extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
-                const PageHeader('Burn', sub: 'Today · eaten against burned'),
+                PageHeader(tr('Burn'), sub: tr('Today · eaten against burned')),
                 const SizedBox(height: 16),
                 // over: what's left to burn. On plan: today's plan left, and the deficit it's heading for
                 // (counting the whole day's burn against breakfast alone would flatter the morning)
@@ -273,31 +274,31 @@ class BurnScreen extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 20),
                   child: RingHero(
                     frac: over ? moved / (moved + left) : s.kcal / s.kcalGoal,
-                    big: over ? thousands(left) : 'On plan',
+                    big: over ? thousands(left) : tr('On plan'),
                     small: over
-                        ? 'kcal left to burn'
-                        : '${thousands((s.kcalGoal - s.kcal).clamp(0, 1 << 30))} kcal of the plan left',
+                        ? tr('kcal left to burn')
+                        : tr('{0} kcal of the plan left', [thousands((s.kcalGoal - s.kcal).clamp(0, 1 << 30))]),
                     pill: over
-                        ? '${thousands(moved)} burned so far'
-                        : '≈ ${thousands(tonight)} kcal deficit by tonight',
+                        ? tr('{0} burned so far', [thousands(moved)])
+                        : tr('≈ {0} kcal deficit by tonight', [thousands(tonight)]),
                     done: false,
                     label: over
-                        ? '$left kilocalories left to burn'
-                        : 'On plan, heading for a $tonight kilocalorie deficit',
+                        ? tr('{0} kilocalories left to burn', [left])
+                        : tr('On plan, heading for a {0} kilocalorie deficit', [tonight]),
                   ),
                 ),
                 const SizedBox(height: 10),
                 Tiles([
-                  (Icons.restaurant_rounded, thousands(s.kcal), 'eaten'),
+                  (Icons.restaurant_rounded, thousands(s.kcal), tr('eaten')),
                   (
                     Icons.accessibility_new_rounded,
                     thousands(s.bodyBurn),
-                    'body burns',
+                    tr('body burns'),
                   ),
                   (
                     Icons.local_fire_department_rounded,
                     thousands(moved),
-                    'moved',
+                    tr('moved'),
                   ),
                 ]),
                 const SizedBox(height: 10),
@@ -308,15 +309,15 @@ class BurnScreen extends StatelessWidget {
                     child: Column(
                       children: [
                         for (final (i, (icon, name, kcal)) in [
-                          (Icons.directions_walk_rounded, 'Steps', m.walk),
+                          (Icons.directions_walk_rounded, tr('Steps'), m.walk),
                           (
                             Icons.directions_run_rounded,
-                            'Treadmill',
+                            tr('Treadmill'),
                             m.treadmill,
                           ),
-                          (Icons.fitness_center_rounded, 'Gym', m.gym),
+                          (Icons.fitness_center_rounded, tr('Gym'), m.gym),
                           if (m.other > 0)
-                            (Icons.sports_tennis_rounded, 'Other', m.other),
+                            (Icons.sports_tennis_rounded, tr('Other'), m.other),
                         ].indexed) ...[
                           if (i > 0) const SizedBox(height: 14),
                           Row(
@@ -361,13 +362,13 @@ class BurnScreen extends StatelessWidget {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    '${x.name} · ${x.minutes} min',
+                                    tr('{0} · {1} min', [tr(x.name), x.minutes]),
                                     style: t.sec(),
                                   ),
                                 ),
                                 Text('${x.kcal}', style: t.sec()),
                                 IconButton(
-                                  tooltip: 'Remove ${x.name}',
+                                  tooltip: tr('Remove {0}', [tr(x.name)]),
                                   icon: Icon(
                                     Icons.close_rounded,
                                     size: 20,
@@ -378,7 +379,7 @@ class BurnScreen extends StatelessWidget {
                                     s.removeMove(i);
                                     undoToast(
                                       context,
-                                      '${x.name} removed',
+                                      tr('{0} removed', [tr(x.name)]),
                                       () => s.restore(snap),
                                     );
                                   },
@@ -399,7 +400,7 @@ class BurnScreen extends StatelessWidget {
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
-                                  'Still to come: ${ahead.map((m) => m.name.toLowerCase()).join(', ')}',
+                                  tr('Still to come: {0}', [ahead.map((m) => tr(m.name).toLowerCase()).join(', ')]),
                                   style: t.sec(),
                                 ),
                               ),
@@ -414,11 +415,11 @@ class BurnScreen extends StatelessWidget {
                 ),
                 SectionHead(
                   !over
-                      ? 'Get a head start'
+                      ? tr('Get a head start')
                       : left > goal!
-                      ? 'Burn ${thousands(goal)} today with'
-                      : 'Burn it with',
-                  side: over ? 'any one of these' : '30 more minutes',
+                      ? tr('Burn {0} today with', [thousands(goal)])
+                      : tr('Burn it with'),
+                  side: over ? tr('any one of these') : tr('30 more minutes'),
                 ),
                 SlideIn(
                   i: 1,
@@ -435,35 +436,35 @@ class BurnScreen extends StatelessWidget {
                             onTap: () =>
                                 startWay(context, s, way, onWalk: onWalk),
                             icon: icon,
-                            title: name,
+                            title: tr(name),
                             // a walk is easiest to picture in steps
                             sub: name == 'Brisk walk' && goal != null
-                                ? '≈ ${thousands(walkSteps(s.minutesFor(goal, met)))} steps · $how'
-                                : how,
+                                ? tr('≈ {0} steps · {1}', [thousands(walkSteps(s.minutesFor(goal, met))), tr(how)])
+                                : tr(how),
                             value: goal != null
                                 ? hoursMinutes(s.minutesFor(goal, met))
-                                : '${((met - 1) * s.bodyKg / 2).round()} kcal',
+                                : tr('{0} kcal', [((met - 1) * s.bodyKg / 2).round()]),
                           ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 16),
                 if (over && left > goal!)
-                  const Tip(
+                  Tip(
                     Icons.calendar_view_week_rounded,
-                    'Don\'t chase all of it today: one big day fades over a week',
+                    tr('Don\'t chase all of it today: one big day fades over a week'),
                   ),
-                const Tip(
+                Tip(
                   Icons.restaurant_menu_rounded,
-                  'Still eat your planned meals tomorrow',
+                  tr('Still eat your planned meals tomorrow'),
                 ),
-                const Tip(
+                Tip(
                   Icons.directions_walk_rounded,
-                  'Your first 3,000 steps are already in “body burns”',
+                  tr('Your first 3,000 steps are already in “body burns”'),
                 ),
-                const Tip(
+                Tip(
                   Icons.info_outline_rounded,
-                  'Estimates at your weight · give or take 20%',
+                  tr('Estimates at your weight · give or take 20%'),
                 ),
               ],
             ),
@@ -490,32 +491,32 @@ class _Fuel extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
-            const PageHeader('Fuel', sub: 'Gaining · eat enough to grow'),
+            PageHeader(tr('Fuel'), sub: tr('Gaining · eat enough to grow')),
             const SizedBox(height: 16),
             Panel(
               padding: const EdgeInsets.symmetric(vertical: 20),
               child: RingHero(
                 frac: s.kcal / need,
-                big: left > 0 ? thousands(left) : 'Done',
-                small: left > 0 ? 'kcal still to eat' : 'today\'s target eaten',
+                big: left > 0 ? thousands(left) : tr('Done'),
+                small: left > 0 ? tr('kcal still to eat') : tr('today\'s target eaten'),
                 pill: moved > 0
-                    ? '+${thousands(moved)} for what you moved'
-                    : '${s.protein} g protein so far',
+                    ? tr('+{0} for what you moved', [thousands(moved)])
+                    : tr('{0} g protein so far', [s.protein]),
                 done: left == 0,
                 label: left > 0
-                    ? '$left kilocalories still to eat'
-                    : 'Target eaten',
+                    ? tr('{0} kilocalories still to eat', [left])
+                    : tr('Target eaten'),
               ),
             ),
             const SizedBox(height: 10),
             Tiles([
-              (Icons.restaurant_rounded, thousands(s.kcal), 'eaten'),
-              (Icons.flag_outlined, thousands(s.kcalGoal), 'target'),
-              (Icons.local_fire_department_rounded, thousands(moved), 'moved'),
+              (Icons.restaurant_rounded, thousands(s.kcal), tr('eaten')),
+              (Icons.flag_outlined, thousands(s.kcalGoal), tr('target')),
+              (Icons.local_fire_department_rounded, thousands(moved), tr('moved')),
             ]),
             SectionHead(
-              left > 0 ? 'Add it with' : 'For tomorrow',
-              side: 'easy, between meals',
+              left > 0 ? tr('Add it with') : tr('For tomorrow'),
+              side: tr('easy, between meals'),
             ),
             SlideIn(
               i: 1,
@@ -527,11 +528,11 @@ class _Fuel extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            const Tip(
+            Tip(
               Icons.fitness_center_rounded,
-              'Train 3–5 times a week so the gain is muscle',
+              tr('Train 3–5 times a week so the gain is muscle'),
             ),
-            const Tip(Icons.egg_alt_outlined, 'Protein at every meal'),
+            Tip(Icons.egg_alt_outlined, tr('Protein at every meal')),
           ],
         ),
       ),

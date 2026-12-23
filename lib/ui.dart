@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/physics.dart';
 
+import 'l10n.dart';
 import 'dau.dart';
 import 'motion.dart';
 import 'theme.dart';
@@ -733,14 +734,14 @@ class Trouble extends StatelessWidget {
         minimumSize: const Size(0, 44),
         shape: const StadiumBorder(),
       ),
-      child: const Text('Try again', style: TextStyle(fontWeight: FontWeight.w700)),
+      child: Text(tr('Try again'), style: TextStyle(fontWeight: FontWeight.w700)),
     );
     if (small) {
       return Panel(
         padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
         child: Row(
           children: [
-            Expanded(child: Text('Couldn\'t get $what', style: t.sec(t.ink))),
+            Expanded(child: Text(tr('Couldn\'t get {0}', [what]), style: t.sec(t.ink))),
             const SizedBox(width: 8),
             again,
           ],
@@ -755,10 +756,10 @@ class Trouble extends StatelessWidget {
           children: [
             const Dau(mood: DauMood.waiting, size: 104),
             const SizedBox(height: 8),
-            Text('Couldn\'t get $what', style: t.x(22), textAlign: TextAlign.center),
+            Text(tr('Couldn\'t get {0}', [what]), style: t.x(22), textAlign: TextAlign.center),
             const SizedBox(height: 6),
             Text(
-              'Usually it\'s the internet. Your own day is safe on this phone.',
+              tr('Usually it\'s the internet. Your own day is safe on this phone.'),
               style: t.sec(),
               textAlign: TextAlign.center,
             ),

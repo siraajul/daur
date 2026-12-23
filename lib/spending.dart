@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'l10n.dart';
 import 'activity_anim.dart' show SlideIn;
 import 'adaptive.dart' show Segments;
 import 'dau.dart';
@@ -11,32 +12,32 @@ import 'ui.dart';
 import 'visuals.dart';
 
 /// What the diet and gym cost, by category. Taka, whole numbers.
-const spendCats = <(String, String, IconData)>[
-  ('food', 'Groceries', Icons.shopping_basket_outlined),
-  ('out', 'Eating out', Icons.restaurant_outlined),
-  ('gym', 'Gym', Icons.fitness_center_rounded),
-  ('supp', 'Supplements', Icons.science_outlined),
-  ('gear', 'Gear', Icons.directions_run_rounded),
-  ('health', 'Health', Icons.medical_services_outlined),
-  ('other', 'Other', Icons.more_horiz_rounded),
+List<(String, String, IconData)> get spendCats => [
+  ('food', tr('Groceries'), Icons.shopping_basket_outlined),
+  ('out', tr('Eating out'), Icons.restaurant_outlined),
+  ('gym', tr('Gym'), Icons.fitness_center_rounded),
+  ('supp', tr('Supplements'), Icons.science_outlined),
+  ('gear', tr('Gear'), Icons.directions_run_rounded),
+  ('health', tr('Health'), Icons.medical_services_outlined),
+  ('other', tr('Other'), Icons.more_horiz_rounded),
 ];
 (String, String, IconData) spendCat(String id) =>
     spendCats.firstWhere((c) => c.$1 == id, orElse: () => spendCats.last);
 String taka(int n) => '৳${thousands(n)}';
 
-const _months = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
+List<String> get _months => [
+  tr('January'),
+  tr('February'),
+  tr('March'),
+  tr('April'),
+  tr('May'),
+  tr('June'),
+  tr('July'),
+  tr('August'),
+  tr('September'),
+  tr('October'),
+  tr('November'),
+  tr('December'),
 ];
 
 /// You → Spending: the month's total and its weeks against a budget, where it went, and every
@@ -71,7 +72,7 @@ class _SpendingScreenState extends State<SpendingScreen> {
     if (prev.isEmpty || total == 0) return null;
     final name = _months[before.month - 1];
     if (!_thisMonth) {
-      return (total - prev.fold(0, (a, e) => a + e.taka), 'in $name');
+      return (total - prev.fold(0, (a, e) => a + e.taka), tr('in {0}', [name]));
     }
     final day = DateTime.now().day;
     return (
@@ -79,7 +80,7 @@ class _SpendingScreenState extends State<SpendingScreen> {
           prev
               .where((e) => DateTime.parse(e.day).day <= day)
               .fold(0, (a, e) => a + e.taka),
-      'this time in $name',
+      tr('this time in {0}', [name]),
     );
   }
 
@@ -109,7 +110,7 @@ class _SpendingScreenState extends State<SpendingScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const PageHeader('Spending'),
+                        PageHeader(tr('Spending')),
                         const SizedBox(height: 12),
                         _hero(t, s, list, total),
                         const SizedBox(height: 10),
@@ -122,7 +123,7 @@ class _SpendingScreenState extends State<SpendingScreen> {
                             ),
                           ),
                         if (cats.isNotEmpty) ...[
-                          const SectionHead('Where it went'),
+                          SectionHead(tr('Where it went')),
                           Panel(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 16,
@@ -143,7 +144,7 @@ class _SpendingScreenState extends State<SpendingScreen> {
                           ),
                         ],
                         if (list.isNotEmpty) ...[
-                          SectionHead('Entries', side: '${list.length} in all'),
+                          SectionHead(tr('Entries'), side: tr('{0} in all', [list.length])),
                           for (final (i, d) in byDay.entries.indexed)
                             SlideIn(
                               key: ValueKey(d.key),
@@ -162,7 +163,7 @@ class _SpendingScreenState extends State<SpendingScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                   child: Cta(
-                    label: 'Add an expense',
+                    label: tr('Add an expense'),
                     onTap: () => addExpense(context, s),
                   ),
                 ),
@@ -187,7 +188,7 @@ class _SpendingScreenState extends State<SpendingScreen> {
           Row(
             children: [
               IconButton(
-                tooltip: 'Previous month',
+                tooltip: tr('Previous month'),
                 onPressed: () => _go(-1),
                 icon: Icon(Icons.chevron_left_rounded, color: t.ink),
               ),
@@ -199,7 +200,7 @@ class _SpendingScreenState extends State<SpendingScreen> {
                 ),
               ),
               IconButton(
-                tooltip: 'Next month',
+                tooltip: tr('Next month'),
                 onPressed: _thisMonth ? null : () => _go(1),
                 icon: Icon(
                   Icons.chevron_right_rounded,
@@ -226,7 +227,7 @@ class _SpendingScreenState extends State<SpendingScreen> {
           ),
           const SizedBox(height: 4),
           Text(
-            total == 0 ? 'Nothing logged yet' : '${taka(total ~/ days)} a day',
+            total == 0 ? tr('Nothing logged yet') : tr('{0} a day', [taka(total ~/ days)]),
             style: t.sec(),
             textAlign: TextAlign.center,
           ),
@@ -254,8 +255,8 @@ class _SpendingScreenState extends State<SpendingScreen> {
                   Flexible(
                     child: Text(
                       by == 0
-                          ? 'The same as $since'
-                          : '${taka(by.abs())} ${by < 0 ? 'less' : 'more'} than $since',
+                          ? tr('The same as {0}', [since])
+                          : tr('{0} {1} than {2}', [taka(by.abs()), by < 0 ? tr('less') : tr('more'), since]),
                       style: t.meta(t.ink),
                     ),
                   ),
@@ -285,7 +286,7 @@ class _SpendingScreenState extends State<SpendingScreen> {
         children: [
           RowLine(
             icon: Icons.savings_outlined,
-            title: 'Set a monthly budget',
+            title: tr('Set a monthly budget'),
             onTap: () => _editBudget(context, s),
           ),
         ],
@@ -314,15 +315,15 @@ class _SpendingScreenState extends State<SpendingScreen> {
                   children: [
                     Text(
                       over
-                          ? '${taka(total - budget)} over ${taka(budget)}'
-                          : '${taka(budget - total)} left of ${taka(budget)}',
+                          ? tr('{0} over {1}', [taka(total - budget), taka(budget)])
+                          : tr('{0} left of {1}', [taka(budget - total), taka(budget)]),
                       style: t.body(color: over ? t.alert : null),
                     ),
                     if (_thisMonth && !over)
                       Text(
                         left == 1
-                            ? 'for the last day'
-                            : '${taka((budget - total) ~/ left)} a day for $left days',
+                            ? tr('for the last day')
+                            : tr('{0} a day for {1} days', [taka((budget - total) ~/ left), left]),
                         style: t.meta(),
                       ),
                   ],
@@ -385,14 +386,14 @@ class _SpendingScreenState extends State<SpendingScreen> {
                 const SizedBox(width: 8),
                 RowEnd(share: .22, child: Text(taka(e.taka), style: t.x(16))),
                 IconButton(
-                  tooltip: 'Delete',
+                  tooltip: tr('Delete'),
                   icon: Icon(Icons.close_rounded, size: 20, color: t.ink2),
                   onPressed: () {
                     final snap = s.snapshot();
                     s.removeExpense(e);
                     undoToast(
                       context,
-                      '${taka(e.taka)} deleted',
+                      tr('{0} deleted', [taka(e.taka)]),
                       () => s.restore(snap),
                     );
                   },
@@ -407,12 +408,12 @@ class _SpendingScreenState extends State<SpendingScreen> {
   Future<void> _editBudget(BuildContext context, Store s) async {
     final v = await askNumber(
       context,
-      'Monthly budget',
+      tr('Monthly budget'),
       initial: s.monthBudget?.toString(),
       prefix: '৳ ',
       hint: 'e.g. 15000',
       side: s.monthBudget != null
-          ? ('Remove budget', () => s.setBudget(0))
+          ? (tr('Remove budget'), () => s.setBudget(0))
           : null,
     );
     if (v != null) s.setBudget(v.round());
@@ -469,7 +470,7 @@ class _WeekChart extends StatelessWidget {
             for (final (i, w) in weeks.indexed)
               Expanded(
                 child: Semantics(
-                  label: '${w.from} to ${w.to}: ${taka(spent[i])}',
+                  label: tr('{0} to {1}: {2}', [w.from, w.to, taka(spent[i])]),
                   excludeSemantics: true,
                   child: Column(
                     children: [
@@ -537,7 +538,7 @@ class _WeekChart extends StatelessWidget {
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  'the week\'s share of your budget',
+                  tr('the week\'s share of your budget'),
                   style: t.meta(),
                 ),
               ),
@@ -691,7 +692,7 @@ Future<void> addExpense(BuildContext context, Store s) async {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Add an expense', style: t.title(t.sheetInk)),
+              Text(tr('Add an expense'), style: t.title(t.sheetInk)),
               const SizedBox(height: 8),
               TextField(
                 controller: amount,
@@ -737,7 +738,7 @@ Future<void> addExpense(BuildContext context, Store s) async {
                 style: t.body(color: t.sheetInk, weight: FontWeight.w500),
                 cursorColor: t.accent,
                 decoration: InputDecoration(
-                  hintText: 'Note (optional), e.g. whey 2 lb',
+                  hintText: tr('Note (optional), e.g. whey 2 lb'),
                   hintStyle: t.sec(t.sheetInk2),
                   filled: true,
                   fillColor: t.ground,
@@ -753,14 +754,14 @@ Future<void> addExpense(BuildContext context, Store s) async {
               ),
               const SizedBox(height: 12),
               Segments<int>(
-                items: const [(0, 'Today', null), (1, 'Yesterday', null)],
+                items: [(0, tr('Today'), null), (1, tr('Yesterday'), null)],
                 value: daysAgo,
                 onSheet: true,
                 onChanged: (d) => set(() => daysAgo = d),
               ),
               const SizedBox(height: 16),
               Cta(
-                label: 'Save',
+                label: tr('Save'),
                 trailing: v > 0 ? taka(v) : null,
                 muted: v <= 0,
                 onTap: v <= 0

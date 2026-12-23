@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'l10n.dart';
 import 'motion.dart' show reduceMotion;
 import 'reminders.dart';
 import 'store.dart';
@@ -14,48 +15,48 @@ class RemindersScreen extends StatelessWidget {
   const RemindersScreen({super.key, required this.store});
   final Store store;
 
-  static const _types = [
+  static List<(IconData, String, String, String)> get _types => [
     (
       Icons.restaurant_outlined,
       'meals',
-      'Meals',
-      '08:00 · 13:00 · 16:30 · 20:00, quiet once logged',
+      tr('Meals'),
+      tr('08:00 · 13:00 · 16:30 · 20:00, quiet once logged'),
     ),
     (
       Icons.water_drop_outlined,
       'water',
-      'Water',
-      '11:00 · 14:30 · 18:00, with + glass',
+      tr('Water'),
+      tr('11:00 · 14:30 · 18:00, with + glass'),
     ),
     (
       Icons.monitor_weight_outlined,
       'weigh',
-      'Weigh-in',
-      '07:30, quiet once you have weighed',
+      tr('Weigh-in'),
+      tr('07:30, quiet once you have weighed'),
     ),
     (
       Icons.directions_walk_rounded,
       'walk',
-      'Evening walk',
-      '21:15, only if you are short of steps',
+      tr('Evening walk'),
+      tr('21:15, only if you are short of steps'),
     ),
     (
       Icons.local_fire_department_outlined,
       'streak',
-      'Streak',
-      '21:30, only if today isn\'t complete',
+      tr('Streak'),
+      tr('21:30, only if today isn\'t complete'),
     ),
     (
       Icons.hourglass_bottom_rounded,
       'fasting',
-      'Fasting',
-      'Window opens, and 30 min before it closes',
+      tr('Fasting'),
+      tr('Window opens, and 30 min before it closes'),
     ),
     (
       Icons.event_available_outlined,
       'checkins',
-      'Check-ins',
-      'Sunday recap, day 28 pace, day 84, a nudge after 2 days away',
+      tr('Check-ins'),
+      tr('Sunday recap, day 28 pace, day 84, a nudge after 2 days away'),
     ),
   ];
 
@@ -66,9 +67,9 @@ class RemindersScreen extends StatelessWidget {
     if (!ok) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             behavior: SnackBarBehavior.floating,
-            content: Text('Notifications are off · allow them in Settings'),
+            content: Text(tr('Notifications are off · allow them in Settings')),
           ),
         );
       }
@@ -119,7 +120,7 @@ class RemindersScreen extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
-                const PageHeader('Reminders'),
+                PageHeader(tr('Reminders')),
                 const SizedBox(height: 16),
                 // the main switch, and what it will say next
                 Panel(
@@ -130,10 +131,10 @@ class RemindersScreen extends StatelessWidget {
                         s.remindersOn
                             ? Icons.notifications_active_outlined
                             : Icons.notifications_off_outlined,
-                        'Reminders',
+                        tr('Reminders'),
                         s.remindersOn
-                            ? 'On · quiet 22:00–07:00'
-                            : 'Off: Daur stays quiet',
+                            ? tr('On · quiet 22:00–07:00')
+                            : tr('Off: Daur stays quiet'),
                         s.remindersOn,
                         (v) async {
                           v ? await turnOn(context, s) : s.setReminders(false);
@@ -176,8 +177,8 @@ class RemindersScreen extends StatelessWidget {
                                           const SizedBox(height: 2),
                                           Text(
                                             _dayWord(first.when).isEmpty
-                                                ? 'today'
-                                                : 'tomorrow',
+                                                ? tr('today')
+                                                : tr('tomorrow'),
                                             style: t.meta(),
                                           ),
                                         ],
@@ -189,7 +190,7 @@ class RemindersScreen extends StatelessWidget {
                                               CrossAxisAlignment.start,
                                           children: [
                                             Text(
-                                              'Next: ${first.title}',
+                                              tr('Next: {0}', [first.title]),
                                               style: t.body(),
                                             ),
                                             Text(
@@ -209,7 +210,7 @@ class RemindersScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SectionHead('What to remind you about'),
+                SectionHead(tr('What to remind you about')),
                 RowGroup(
                   children: [
                     for (final (icon, key, title, sub) in _types)
@@ -228,8 +229,8 @@ class RemindersScreen extends StatelessWidget {
                   children: [
                     toggle(
                       Icons.pause_rounded,
-                      'Pause for today',
-                      'Back tomorrow at 07:30',
+                      tr('Pause for today'),
+                      tr('Back tomorrow at 07:30'),
                       s.pausedToday,
                       (v) => s.setPausedToday(v),
                       enabled: s.remindersOn,
@@ -238,7 +239,7 @@ class RemindersScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'Scheduled on this phone · no server',
+                  tr('Scheduled on this phone · no server'),
                   style: t.meta(),
                   textAlign: TextAlign.center,
                 ),
@@ -254,6 +255,6 @@ class RemindersScreen extends StatelessWidget {
       '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
   static String _dayWord(DateTime d) {
     final n = DateTime.now();
-    return d.day == n.day ? '' : ' tomorrow';
+    return d.day == n.day ? '' : tr(' tomorrow');
   }
 }

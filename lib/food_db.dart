@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'l10n.dart';
 import 'activity_anim.dart' show SlideIn;
 import 'adaptive.dart' show Segments;
 import 'food_search.dart';
@@ -114,7 +115,7 @@ class _FoodDbScreenState extends State<FoodDbScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           PageHeader(
-                            browsing ? 'Food database' : _title(q),
+                            browsing ? tr('Food database') : _title(q),
                             onBack: browsing
                                 ? () => Navigator.pop(context)
                                 : _leave,
@@ -122,7 +123,7 @@ class _FoodDbScreenState extends State<FoodDbScreen> {
                               RoundAction(
                                 onTap: () => editFood(context, s),
                                 icon: Icons.add_rounded,
-                                label: 'Add your own food',
+                                label: tr('Add your own food'),
                               ),
                             ],
                           ),
@@ -148,10 +149,10 @@ class _FoodDbScreenState extends State<FoodDbScreen> {
   }
 
   String _title(String q) => q.isNotEmpty
-      ? 'Results'
+      ? tr('Results')
       : _cat == 'mine'
-      ? 'Your foods'
-      : foodCategories.where((c) => c.$1 == _cat).firstOrNull?.$2 ?? 'Foods';
+      ? tr('Your foods')
+      : foodCategories.where((c) => c.$1 == _cat).firstOrNull?.$2 ?? tr('Foods');
 
   Widget _searchBox(Daur t) => DecoratedBox(
     decoration: BoxDecoration(
@@ -165,7 +166,7 @@ class _FoodDbScreenState extends State<FoodDbScreen> {
       cursorColor: t.accent,
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
-        hintText: 'Search in English or বাংলা',
+        hintText: tr('Search in English or বাংলা'),
         hintStyle: t.body(color: t.ink2, weight: FontWeight.w400),
         prefixIcon: Padding(
           padding: const EdgeInsets.only(left: 6),
@@ -175,7 +176,7 @@ class _FoodDbScreenState extends State<FoodDbScreen> {
             ? null
             : IconButton(
                 icon: Icon(Icons.close_rounded, color: t.ink2),
-                tooltip: 'Clear',
+                tooltip: tr('Clear'),
                 onPressed: () => setState(_search.clear),
               ),
         filled: true,
@@ -217,16 +218,16 @@ class _FoodDbScreenState extends State<FoodDbScreen> {
   List<Widget> _browse(Daur t, Store s) {
     final tiles = <(String, String, int, int, int)>[
       if (s.customFoods.isNotEmpty)
-        ('mine', 'Yours', s.customFoods.length, 0, 0),
+        ('mine', tr('Yours'), s.customFoods.length, 0, 0),
       for (final (k, label) in foodCategories)
         (k, label, foods.where((f) => f.cat == k).length, _min(k), _max(k)),
     ];
     final recent = _recent(s);
     return [
       if (recent.isNotEmpty) ...[
-        const SliverPadding(
+        SliverPadding(
           padding: EdgeInsets.symmetric(horizontal: 16),
-          sliver: SliverToBoxAdapter(child: SectionHead('Added lately')),
+          sliver: SliverToBoxAdapter(child: SectionHead(tr('Added lately'))),
         ),
         _rows(s, recent),
       ],
@@ -234,8 +235,8 @@ class _FoodDbScreenState extends State<FoodDbScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         sliver: SliverToBoxAdapter(
           child: SectionHead(
-            'Categories',
-            side: '${foods.length + s.customFoods.length} foods',
+            tr('Categories'),
+            side: tr('{0} foods', [foods.length + s.customFoods.length]),
           ),
         ),
       ),
@@ -268,7 +269,7 @@ class _FoodDbScreenState extends State<FoodDbScreen> {
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
-                      k == 'mine' ? '$n added' : '$n foods · $lo–$hi kcal',
+                      k == 'mine' ? tr('{0} added', [n]) : tr('{0} foods · {1}–{2} kcal', [n, lo, hi]),
                       style: t.meta(),
                     ),
                   ),
@@ -288,7 +289,7 @@ class _FoodDbScreenState extends State<FoodDbScreen> {
     child: Row(
       children: [
         for (final (k, label) in [
-          if (s.customFoods.isNotEmpty) ('mine', 'Yours'),
+          if (s.customFoods.isNotEmpty) ('mine', tr('Yours')),
           ...foodCategories,
         ])
           Padding(
@@ -331,7 +332,7 @@ class _FoodDbScreenState extends State<FoodDbScreen> {
     items.sort(switch (_sort) {
       _Sort.light => (a, b) => a.kcal.compareTo(b.kcal),
       _Sort.protein => (a, b) => b.protein.compareTo(a.protein),
-      _Sort.az => (a, b) => a.name.compareTo(b.name),
+      _Sort.az => (a, b) => tr(a.name).compareTo(tr(b.name)),
     });
 
     return [
@@ -351,10 +352,10 @@ class _FoodDbScreenState extends State<FoodDbScreen> {
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
           sliver: SliverToBoxAdapter(
             child: Segments<_Sort>(
-              items: const [
-                (_Sort.light, 'Lightest', null),
-                (_Sort.protein, 'Most protein', null),
-                (_Sort.az, 'A to Z', null),
+              items: [
+                (_Sort.light, tr('Lightest'), null),
+                (_Sort.protein, tr('Most protein'), null),
+                (_Sort.az, tr('A to Z'), null),
               ],
               value: _sort,
               onChanged: (v) => setState(() => _sort = v),
@@ -365,7 +366,7 @@ class _FoodDbScreenState extends State<FoodDbScreen> {
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
           sliver: SliverToBoxAdapter(
             child: Text(
-              items.length == 1 ? '1 food' : '${items.length} foods',
+              items.length == 1 ? tr('1 food') : tr('{0} foods', [items.length]),
               style: t.meta(),
             ),
           ),
@@ -416,17 +417,17 @@ class _FoodDbScreenState extends State<FoodDbScreen> {
     ]);
     undoToast(
       context,
-      '${f.name} added to today · ${f.kcal} kcal',
+      tr('{0} added to today · {1} kcal', [tr(f.name), f.kcal]),
       () => s.restore(snap),
     );
   }
 
   Widget _empty(Daur t, Store s, String q) => Intro(
     icon: Icons.no_food_outlined,
-    title: q.isEmpty ? 'Nothing here yet' : 'No "${_search.text.trim()}" yet',
+    title: q.isEmpty ? tr('Nothing here yet') : tr('No "{0}" yet', [_search.text.trim()]),
     actions: [
       Cta(
-        label: 'Add it with its kcal',
+        label: tr('Add it with its kcal'),
         onTap: () => editFood(context, s, name: _search.text.trim()),
       ),
     ],
@@ -462,10 +463,10 @@ class _FoodDbScreenState extends State<FoodDbScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(f.name, style: t.x(20, color: t.sheetInk)),
+                            Text(tr(f.name), style: t.x(20, color: t.sheetInk)),
                             if (f.sub.isNotEmpty) ...[
                               const SizedBox(height: 4),
-                              Text(f.sub, style: t.sec(t.sheetInk2)),
+                              Text(portionText(f.sub), style: t.sec(t.sheetInk2)),
                             ],
                           ],
                         ),
@@ -514,12 +515,12 @@ class _FoodDbScreenState extends State<FoodDbScreen> {
                           children: [
                             Figure(
                               '${(share * 100).round()}%',
-                              'of your day',
+                              tr('of your day'),
                               color: heavy ? t.alert : null,
                               size: 26,
                             ),
                             const SizedBox(height: 16),
-                            Figure('${f.protein} g', 'protein', size: 26),
+                            Figure(tr('{0} g', [f.protein]), tr('protein'), size: 26),
                           ],
                         ),
                       ),
@@ -535,17 +536,17 @@ class _FoodDbScreenState extends State<FoodDbScreen> {
                           _chip(
                             t,
                             Icons.thumb_up_alt_outlined,
-                            'High protein for the kcal',
+                            tr('High protein for the kcal'),
                           ),
                         if (f.rare)
                           _chip(
                             t,
                             Icons.local_fire_department_rounded,
-                            'Junk food · counts to the junk rule',
+                            tr('Junk food · counts to the junk rule'),
                             clay: true,
                           ),
                         if (f.mine != null)
-                          _chip(t, Icons.edit_note_rounded, 'Your food'),
+                          _chip(t, Icons.edit_note_rounded, tr('Your food')),
                       ],
                     ),
                   ],
@@ -555,7 +556,7 @@ class _FoodDbScreenState extends State<FoodDbScreen> {
                       if (f.mine != null) ...[
                         RoundAction(
                           size: 52,
-                          label: 'Delete',
+                          label: tr('Delete'),
                           icon: Icons.delete_outline_rounded,
                           onTap: () {
                             Navigator.pop(ctx);
@@ -563,7 +564,7 @@ class _FoodDbScreenState extends State<FoodDbScreen> {
                             s.removeCustomFood(f.name);
                             undoToast(
                               context,
-                              '${f.name} deleted',
+                              tr('{0} deleted', [tr(f.name)]),
                               () => s.restore(snap),
                             );
                           },
@@ -571,7 +572,7 @@ class _FoodDbScreenState extends State<FoodDbScreen> {
                         const SizedBox(width: 8),
                         RoundAction(
                           size: 52,
-                          label: 'Edit',
+                          label: tr('Edit'),
                           icon: Icons.edit_outlined,
                           onTap: () {
                             Navigator.pop(ctx);
@@ -582,7 +583,7 @@ class _FoodDbScreenState extends State<FoodDbScreen> {
                       ],
                       Expanded(
                         child: Cta(
-                          label: 'Add to today',
+                          label: tr('Add to today'),
                           onTap: () {
                             Navigator.pop(ctx);
                             _add(s, f);
@@ -658,7 +659,7 @@ class _FoodRowState extends State<_FoodRow> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  f.name,
+                  tr(f.name),
                   style: t.body(),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -668,19 +669,19 @@ class _FoodRowState extends State<_FoodRow> {
                   TextSpan(
                     children: [
                       TextSpan(
-                        text: '${thousands(f.kcal)} kcal',
+                        text: tr('{0} kcal', [thousands(f.kcal)]),
                         style: t
                             .meta(t.ink)
                             .copyWith(fontWeight: FontWeight.w700),
                       ),
-                      TextSpan(text: ' · ${f.protein} g protein'),
+                      TextSpan(text: tr(' · {0} g protein', [f.protein])),
                     ],
                   ),
                   style: t.meta(),
                 ),
                 if (f.sub.isNotEmpty)
                   Text(
-                    f.sub,
+                    portionText(f.sub),
                     style: t.meta(),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -692,7 +693,7 @@ class _FoodRowState extends State<_FoodRow> {
           RoundAction(
             icon: _ticks > 0 ? Icons.check_rounded : Icons.add_rounded,
             primary: _ticks > 0,
-            label: 'Add ${f.name} to today',
+            label: tr('Add {0} to today', [tr(f.name)]),
             onTap: _tap,
           ),
         ],
@@ -754,9 +755,9 @@ class _FoodFormState extends State<_FoodForm> {
   void _save() {
     final name = _name.text.trim();
     final kcal = int.tryParse(_kcal.text.trim());
-    if (name.isEmpty) return setState(() => _error = 'Give it a name');
+    if (name.isEmpty) return setState(() => _error = tr('Give it a name'));
     if (kcal == null || kcal <= 0 || kcal > 3000)
-      return setState(() => _error = 'kcal per serving, 1–3000');
+      return setState(() => _error = tr('kcal per serving, 1–3000'));
     final clash =
         foods.any((f) => f.name.toLowerCase() == name.toLowerCase()) ||
         widget.store.customFoods.any(
@@ -765,7 +766,7 @@ class _FoodFormState extends State<_FoodForm> {
               c.name != widget.existing?.name,
         );
     if (clash)
-      return setState(() => _error = 'A food called "$name" exists already');
+      return setState(() => _error = tr('A food called "{0}" exists already', [name]));
     final e = Eaten(
       name,
       kcal,
@@ -811,12 +812,12 @@ class _FoodFormState extends State<_FoodForm> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              widget.existing == null ? 'Add a food' : 'Edit food',
+              widget.existing == null ? tr('Add a food') : tr('Edit food'),
               style: t.title(t.sheetInk),
             ),
             const SizedBox(height: 4),
             Text(
-              'Per serving, the way you usually eat it.',
+              tr('Per serving, the way you usually eat it.'),
               style: t.sec(t.sheetInk2),
             ),
             const SizedBox(height: 16),
@@ -825,13 +826,13 @@ class _FoodFormState extends State<_FoodForm> {
               autofocus: widget.existing == null && widget.name.isEmpty,
               style: style,
               textCapitalization: TextCapitalization.sentences,
-              decoration: dec('Name', hint: 'e.g. Beef khichuri'),
+              decoration: dec(tr('Name'), hint: tr('e.g. Beef khichuri')),
             ),
             gap,
             TextField(
               controller: _portion,
               style: style,
-              decoration: dec('Serving', hint: 'e.g. 1 plate, 1 piece, 1 cup'),
+              decoration: dec(tr('Serving'), hint: tr('e.g. 1 plate, 1 piece, 1 cup')),
             ),
             gap,
             Row(
@@ -852,13 +853,13 @@ class _FoodFormState extends State<_FoodForm> {
                     style: style,
                     keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    decoration: dec('Protein (optional)', suffix: 'g'),
+                    decoration: dec(tr('Protein (optional)'), suffix: 'g'),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 18),
-            Text('Category', style: t.meta(t.sheetInk2)),
+            Text(tr('Category'), style: t.meta(t.sheetInk2)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -878,9 +879,9 @@ class _FoodFormState extends State<_FoodForm> {
               contentPadding: EdgeInsets.zero,
               value: _rare,
               onChanged: (v) => setState(() => _rare = v),
-              title: Text('Junk food', style: t.body(color: t.sheetInk)),
+              title: Text(tr('Junk food'), style: t.body(color: t.sheetInk)),
               subtitle: Text(
-                'Fried, fast food, sweets, sugary drinks: counts toward the junk rule',
+                tr('Fried, fast food, sweets, sugary drinks: counts toward the junk rule'),
                 style: t.meta(t.sheetInk2),
               ),
             ),
@@ -891,7 +892,7 @@ class _FoodFormState extends State<_FoodForm> {
               ),
             const SizedBox(height: 8),
             Cta(
-              label: widget.existing == null ? 'Add food' : 'Save',
+              label: widget.existing == null ? tr('Add food') : tr('Save'),
               onTap: _save,
             ),
           ],

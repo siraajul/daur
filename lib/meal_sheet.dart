@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'l10n.dart';
 import 'activity_anim.dart' show Stamp;
 import 'adaptive.dart';
 import 'food_db.dart' show editFood;
@@ -144,14 +145,14 @@ class _MealSheetState extends State<MealSheet> {
       });
       HapticFeedback.mediumImpact();
       if (items.isEmpty)
-        _say('Couldn\'t find food in that. Try "2 parathas and an egg".');
+        _say(tr('Couldn\'t find food in that. Try "2 parathas and an egg".'));
     } on AiQuotaGone {
       _say(
-        'Today\'s free AI estimates are used up. Back at ${MealAi.resetsAt()}.',
+        tr('Today\'s free AI estimates are used up. Back at {0}.', [MealAi.resetsAt()]),
       );
     } catch (e) {
       debugPrint('MealAi: $e');
-      _say('AI estimate unavailable right now. Search the list instead.');
+      _say(tr('AI estimate unavailable right now. Search the list instead.'));
     } finally {
       if (mounted) setState(() => _aiBusy = false);
       _loadAiLeft();
@@ -201,22 +202,22 @@ class _MealSheetState extends State<MealSheet> {
                 children: [
                   Text(
                     _aiBusy
-                        ? 'Estimating…'
+                        ? tr('Estimating…')
                         : saved
-                        ? 'Use saved estimate for “$text”'
-                        : 'Estimate “$text”',
+                        ? tr('Use saved estimate for “{0}”', [text])
+                        : tr('Estimate “{0}”', [text]),
                     style: t.body(color: t.sheetInk),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                   Text(
                     saved
-                        ? 'Saved earlier · no AI used'
+                        ? tr('Saved earlier · no AI used')
                         : switch (_aiLeft) {
-                            null => 'AI · check the numbers before logging',
+                            null => tr('AI · check the numbers before logging'),
                             0 =>
-                              'Free AI used up today · back at ${MealAi.resetsAt()}',
-                            final n => 'AI · $n left today · check the numbers',
+                              tr('Free AI used up today · back at {0}', [MealAi.resetsAt()]),
+                            final n => tr('AI · {0} left today · check the numbers', [n]),
                           },
                     style: t.meta(t.sheetInk2),
                   ),
@@ -244,7 +245,7 @@ class _MealSheetState extends State<MealSheet> {
     HapticFeedback.mediumImpact();
     if (isExtra) {
       s.addExtras(List.of(plate));
-      Navigator.pop(context, 'Extra added · $selKcal kcal');
+      Navigator.pop(context, tr('Extra added · {0} kcal', [selKcal]));
       return;
     }
     final wasLogged = logged;
@@ -256,7 +257,7 @@ class _MealSheetState extends State<MealSheet> {
     }
     Navigator.pop(
       context,
-      '${m!.name} ${wasLogged ? 'updated' : 'logged'} · $selKcal kcal',
+      tr('{0} {1} · {2} kcal', [tr(m!.name), wasLogged ? tr('updated') : tr('logged'), selKcal]),
     );
   }
 
@@ -266,7 +267,7 @@ class _MealSheetState extends State<MealSheet> {
     final (aK, aP) = after;
     final over = aK - s.kcalGoal;
     final canLog = mode == _Mode.plan || plate.isNotEmpty;
-    final name = isExtra ? 'extra' : m!.name.toLowerCase();
+    final name = isExtra ? tr('extra') : tr(m!.name).toLowerCase();
     final keys = MediaQuery.viewInsetsOf(context).bottom > 0;
     // while searching, the room above the keyboard belongs to the results
     final searching = mode == _Mode.other && (keys || query.isNotEmpty);
@@ -306,13 +307,13 @@ class _MealSheetState extends State<MealSheet> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  isExtra ? 'Extra' : m!.name,
+                                  isExtra ? tr('Extra') : tr(m!.name),
                                   style: t.title(),
                                 ),
                                 Text(
                                   isExtra
-                                      ? 'Between meals · counts to the day'
-                                      : 'Meal ${widget.n ~/ 100} of 4 · ${m!.window}',
+                                      ? tr('Between meals · counts to the day')
+                                      : tr('Meal {0} of 4 · {1}', [widget.n ~/ 100, m!.window]),
                                   style: t.sec(),
                                 ),
                               ],
@@ -326,7 +327,7 @@ class _MealSheetState extends State<MealSheet> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Today after this', style: t.sec()),
+                            Text(tr('Today after this'), style: t.sec()),
                             const SizedBox(height: 4),
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -348,7 +349,7 @@ class _MealSheetState extends State<MealSheet> {
                                     fit: BoxFit.scaleDown,
                                     alignment: Alignment.centerLeft,
                                     child: Text(
-                                      'of ${thousands(s.kcalGoal)} kcal',
+                                      tr('of {0} kcal', [thousands(s.kcalGoal)]),
                                       style: t.sec(),
                                     ),
                                   ),
@@ -359,7 +360,7 @@ class _MealSheetState extends State<MealSheet> {
                                     fit: BoxFit.scaleDown,
                                     alignment: Alignment.centerRight,
                                     child: Text(
-                                      '$aP g protein',
+                                      tr('{0} g protein', [aP]),
                                       style: t.sec(t.ink),
                                     ),
                                   ),
@@ -374,7 +375,7 @@ class _MealSheetState extends State<MealSheet> {
                             if (over > 0) ...[
                               const SizedBox(height: 8),
                               Text(
-                                'Over by ${thousands(over)} kcal',
+                                tr('Over by {0} kcal', [thousands(over)]),
                                 style: t.sec(s.gaining ? null : t.alert),
                               ),
                             ],
@@ -404,9 +405,9 @@ class _MealSheetState extends State<MealSheet> {
                       if (!isExtra)
                         Segments<_Mode>(
                           onSheet: true,
-                          items: const [
-                            (_Mode.plan, 'Planned', Icons.check_circle_outline),
-                            (_Mode.other, 'Something else', Icons.swap_horiz),
+                          items: [
+                            (_Mode.plan, tr('Planned'), Icons.check_circle_outline),
+                            (_Mode.other, tr('Something else'), Icons.swap_horiz),
                           ],
                           value: mode,
                           onChanged: (v) => setState(() => mode = v),
@@ -437,13 +438,13 @@ class _MealSheetState extends State<MealSheet> {
                         _plate(t, keys ? 96 : 168),
                       Cta(
                         label: !canLog
-                            ? 'Pick what you ate'
+                            ? tr('Pick what you ate')
                             : isExtra
-                            ? 'Add extra'
+                            ? tr('Add extra')
                             : logged
-                            ? 'Update $name'
-                            : 'Log $name',
-                        trailing: canLog ? '$selKcal kcal' : null,
+                            ? tr('Update {0}', [name])
+                            : tr('Log {0}', [name]),
+                        trailing: canLog ? tr('{0} kcal', [selKcal]) : null,
                         muted: !canLog,
                         onDark: false,
                         onTap: canLog ? _log : null,
@@ -453,13 +454,13 @@ class _MealSheetState extends State<MealSheet> {
                           onPressed: () {
                             HapticFeedback.selectionClick();
                             final msg = logged
-                                ? '${m!.name} cleared'
-                                : '${m!.name} skipped';
+                                ? tr('{0} cleared', [tr(m!.name)])
+                                : tr('{0} skipped', [tr(m!.name)]);
                             logged ? s.unlogMeal(m!) : s.skipMeal(m!);
                             Navigator.pop(context, msg);
                           },
                           child: Text(
-                            logged ? 'Clear $name' : 'Skip $name',
+                            logged ? tr('Clear {0}', [name]) : tr('Skip {0}', [name]),
                             style: t.sec(t.sheetInk2),
                           ),
                         ),
@@ -521,19 +522,19 @@ class _MealSheetState extends State<MealSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(o.name, style: t.body()),
+                        Text(tr(o.name), style: t.body()),
                         Text(
-                          '${(s.optKcal(m!, o) * (i == opt ? portion : 1)).round()} kcal · ${(s.optProtein(m!, o) * (i == opt ? portion : 1)).round()} g protein',
+                          tr('{0} kcal · {1} g protein', [(s.optKcal(m!, o) * (i == opt ? portion : 1)).round(), (s.optProtein(m!, o) * (i == opt ? portion : 1)).round()]),
                           style: t.sec(),
                         ),
                         if (i == opt) ...[
                           const SizedBox(height: 6),
-                          Text(o.items.join(' · '), style: t.sec(t.ink)),
+                          Text(o.items.map(tr).join(' · '), style: t.sec(t.ink)),
                         ],
                         // the menu is written for 1,800 kcal; a personal plan eats more or less of it
                         if (i == opt && (s.mealScale(m!) - 1).abs() >= .05)
                           Text(
-                            'Your portion: ${(s.mealScale(m!) * 100).round()}% of this',
+                            tr('Your portion: {0}% of this', [(s.mealScale(m!) * 100).round()]),
                             style: t.meta(t.accent),
                           ),
                       ],
@@ -546,13 +547,13 @@ class _MealSheetState extends State<MealSheet> {
         ),
       ),
     const SizedBox(height: 6),
-    Text('How much?', style: t.sec(t.ink)),
+    Text(tr('How much?'), style: t.sec(t.ink)),
     const SizedBox(height: 8),
     Segments<double>(
       onSheet: true,
       items: [
         for (final p in _portions)
-          (p, p == 1 ? 'As planned' : '${qtyText(p)}×', null),
+          (p, p == 1 ? tr('As planned') : '${qtyText(p)}×', null),
       ],
       value: portion,
       onChanged: (p) => setState(() => portion = p),
@@ -560,7 +561,7 @@ class _MealSheetState extends State<MealSheet> {
     if (s.foodNotes.isNotEmpty) ...[
       const SizedBox(height: 16),
       Text(
-        'Your food notes: ${s.foodNotes}. Check the ingredients.',
+        tr('Your food notes: {0}. Check the ingredients.', [s.foodNotes]),
         style: t.sec(t.sheetInk2),
       ),
     ],
@@ -571,7 +572,7 @@ class _MealSheetState extends State<MealSheet> {
         children: [
           Icon(Icons.info_outline_rounded, size: 18, color: t.ink2),
           const SizedBox(width: 8),
-          Expanded(child: Text(m!.note, style: t.sec(t.sheetInk2))),
+          Expanded(child: Text(tr(m!.note), style: t.sec(t.sheetInk2))),
         ],
       ),
     ],
@@ -621,13 +622,13 @@ class _MealSheetState extends State<MealSheet> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      e.name,
+                      tr(e.name),
                       style: t.body(color: t.sheetInk, weight: FontWeight.w500),
                     ),
                     const SizedBox(height: 2),
                     Text(portionText ?? 'portion', style: t.meta()),
                     Text(
-                      '${e.kcal} kcal · ${e.protein} g protein',
+                      tr('{0} kcal · {1} g protein', [e.kcal, e.protein]),
                       style: t.sec(t.ink),
                     ),
                   ],
@@ -658,10 +659,10 @@ class _MealSheetState extends State<MealSheet> {
       );
     }
 
-    String portionOf(Eaten e) => e.portion.isNotEmpty
+    String portionOf(Eaten e) => portionText(e.portion.isNotEmpty
         ? e.portion
         : foods.where((f) => f.name == e.name).firstOrNull?.portion ??
-              'your portion';
+              tr('your portion'));
 
     return [
       TextField(
@@ -670,13 +671,13 @@ class _MealSheetState extends State<MealSheet> {
         onChanged: (_) => setState(() {}),
         style: t.body(color: t.sheetInk, weight: FontWeight.w400),
         decoration: InputDecoration(
-          hintText: 'Search, e.g. biryani, beef, singara',
+          hintText: tr('Search, e.g. biryani, beef, singara'),
           hintStyle: t.sec(t.sheetInk2),
           prefixIcon: Icon(Icons.search, color: t.sheetInk2),
           suffixIcon: query.isEmpty
               ? null
               : IconButton(
-                  tooltip: 'Clear search',
+                  tooltip: tr('Clear search'),
                   icon: Icon(Icons.close_rounded, color: t.sheetInk2),
                   onPressed: () => setState(_search.clear),
                 ),
@@ -695,7 +696,7 @@ class _MealSheetState extends State<MealSheet> {
           child: ListView(
             scrollDirection: Axis.horizontal,
             children: [
-              for (final (key, label) in [(null, 'All'), ...foodCategories])
+              for (final (key, label) in [(null, tr('All')), ...foodCategories])
                 if (key == null || foods.any((f) => f.cat == key))
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
@@ -730,7 +731,7 @@ class _MealSheetState extends State<MealSheet> {
       ],
       const SizedBox(height: 12),
       if (mineFiltered.isNotEmpty) ...[
-        Text('Yours and recent', style: t.sec(t.ink)),
+        Text(tr('Yours and recent'), style: t.sec(t.ink)),
         const SizedBox(height: 8),
         Panel(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
@@ -761,12 +762,12 @@ class _MealSheetState extends State<MealSheet> {
         leading: Icon(Icons.edit_note, color: t.accent),
         title: Text(
           q.isEmpty
-              ? 'Add a custom food'
-              : 'Add “${query.trim()}” as a custom food',
+              ? tr('Add a custom food')
+              : tr('Add “{0}” as a custom food', [query.trim()]),
           style: t.body(color: t.accent),
         ),
         subtitle: Text(
-          'Name and kcal; it stays in "Yours" next time',
+          tr('Name and kcal; it stays in "Yours" next time'),
           style: t.meta(t.sheetInk2),
         ),
         onTap: _custom,
@@ -791,11 +792,11 @@ extension on _MealSheetState {
                   TextSpan(
                     children: [
                       TextSpan(
-                        text: e.name,
+                        text: tr(e.name),
                         style: t.body(color: t.sheetInk),
                       ),
                       TextSpan(
-                        text: '  ${e.totalKcal} kcal',
+                        text: tr('  {0} kcal', [e.totalKcal]),
                         style: t.meta(t.sheetInk2),
                       ),
                     ],
@@ -807,7 +808,7 @@ extension on _MealSheetState {
               IconButton(
                 onPressed: () => _setQty(i, e.qty - .5),
                 icon: Icon(Icons.remove_circle_outline, color: t.sheetInk),
-                tooltip: 'Less',
+                tooltip: tr('Less'),
               ),
               SizedBox(
                 width: 32,
@@ -820,7 +821,7 @@ extension on _MealSheetState {
               IconButton(
                 onPressed: () => _setQty(i, e.qty + .5),
                 icon: Icon(Icons.add_circle_outline, color: t.sheetInk),
-                tooltip: 'More',
+                tooltip: tr('More'),
               ),
             ],
           ),

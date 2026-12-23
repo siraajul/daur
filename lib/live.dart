@@ -12,6 +12,7 @@ import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:live_activities/live_activities.dart';
 
+import 'l10n.dart';
 import 'fasting.dart' show fastStages;
 import 'reminders.dart';
 import 'store.dart';
@@ -85,8 +86,8 @@ class Live {
     bool ticking = true,
   }) => AndroidNotificationDetails(
     'workout',
-    'Workout',
-    channelDescription: 'Rest timer and treadmill while they run',
+    tr('Workout'),
+    channelDescription: tr('Rest timer and treadmill while they run'),
     importance: Importance.low, // silent; it's a status, not an alert
     priority: Priority.low,
     ongoing: true,
@@ -114,8 +115,8 @@ class Live {
       if (_android) {
         await _notes.show(
           id: _noteId,
-          title: 'Rest · $exercise',
-          body: 'Next: $next',
+          title: tr('Rest · {0}', [exercise]),
+          body: tr('Next: {0}', [next]),
           notificationDetails: NotificationDetails(
             android: _details(
               when: end.millisecondsSinceEpoch,
@@ -126,8 +127,9 @@ class Live {
       } else if (_ios) {
         await _upsertIos({
           'kind': 'rest',
-          'title': 'Rest · $exercise',
-          'sub': 'Next: $next',
+          'label': tr('Rest'),
+          'title': tr('Rest · {0}', [exercise]),
+          'sub': tr('Next: {0}', [next]),
           'end': end.millisecondsSinceEpoch / 1000,
           'total': end
               .difference(DateTime.now())
@@ -150,14 +152,14 @@ class Live {
   }) async {
     await _init();
     final sub =
-        '${km.toStringAsFixed(2)} km · ≈ $kcal kcal${paused ? ' · paused' : ''}';
+        tr('{0} km · ≈ {1} kcal{2}', [km.toStringAsFixed(2), kcal, paused ? tr(' · paused') : '']);
     try {
       if (_android) {
         await _notes.show(
           id: _noteId,
           title: paused
-              ? 'Treadmill · paused at ${_clock(elapsedSeconds)}'
-              : 'Treadmill',
+              ? tr('Treadmill · paused at {0}', [_clock(elapsedSeconds)])
+              : tr('Treadmill'),
           body: sub,
           notificationDetails: NotificationDetails(
             android: _details(
@@ -170,7 +172,8 @@ class Live {
       } else if (_ios) {
         await _upsertIos({
           'kind': 'treadmill',
-          'title': paused ? 'Treadmill · paused' : 'Treadmill',
+          'label': tr('Treadmill'),
+          'title': paused ? tr('Treadmill · paused') : tr('Treadmill'),
           'sub': sub,
           'start': startedAt.millisecondsSinceEpoch / 1000,
           'paused': paused ? 1 : 0,
@@ -197,10 +200,10 @@ class Live {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           behavior: SnackBarBehavior.floating,
-          content: Text('$what can show on your lock screen'),
+          content: Text(tr('{0} can show on your lock screen', [what])),
           persist: false,
           action: SnackBarAction(
-            label: 'Turn on',
+            label: tr('Turn on'),
             onPressed: () async {
               if (await allow() && context.mounted) show();
             },
@@ -212,12 +215,12 @@ class Live {
     if (!context.mounted) return;
     s.dismissHint('live');
     final where = defaultTargetPlatform == TargetPlatform.iOS
-        ? 'Lock Screen and Dynamic Island'
-        : 'lock screen and status bar';
+        ? tr('Lock Screen and Dynamic Island')
+        : tr('lock screen and status bar');
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
-        content: Text('$what is on your $where now. Pocket the phone.'),
+        content: Text(tr('{0} is on your {1} now. Pocket the phone.', [what, where])),
       ),
     );
   }
@@ -268,7 +271,7 @@ class Live {
     final from = s.fastFrom;
     final key = from == null
         ? null
-        : '${from.millisecondsSinceEpoch}/${s.fastGoal}';
+        : '${from.millisecondsSinceEpoch}/${s.fastGoal}/$lang';
     if (key == _fastKey) return;
     _fastKey = key;
     try {
@@ -282,6 +285,15 @@ class Live {
             'goal': s.fastGoal,
             'hours': [for (final st in fastStages) st.$1],
             'names': [for (final st in fastStages) st.$2],
+            // Kotlin fills in the {0}s as the hours go by
+            'words': [
+              tr('Fasting timer'),
+              tr('The fast you are on, live, while it runs'),
+              tr('Fasting · {0}'),
+              tr('Goal done · {0}h · end it in Daur'),
+              tr('{0}h {1}m to go · goal at {2}'),
+              tr('{0}h'),
+            ],
           });
         }
       } else if (_ios) {
@@ -292,9 +304,10 @@ class Live {
           final end = from.add(Duration(hours: s.fastGoal));
           await _activities.createOrUpdateActivity(_fastActivityId, {
             'kind': 'fast',
-            'title': 'Fasting',
+            'label': tr('Fasting'),
+            'title': tr('Fasting'),
             'sub':
-                'Goal ${s.fastGoal}h · done at ${end.hour.toString().padLeft(2, '0')}:${end.minute.toString().padLeft(2, '0')}',
+                tr('Goal {0}h · done at {1}:{2}', [s.fastGoal, end.hour.toString().padLeft(2, '0'), end.minute.toString().padLeft(2, '0')]),
             'start': from.millisecondsSinceEpoch / 1000,
             'end': end.millisecondsSinceEpoch / 1000,
             'total': s.fastGoal * 3600,

@@ -30,6 +30,7 @@ private func x(_ size: CGFloat, _ weight: Font.Weight = .heavy) -> Font { .syste
 struct Day {
   let lap, meters, kcalPct, water, steps, target, mealNum, waterGoal, streak: Int
   let date, waterGoalText, nextName, nextWhen, kcalText, kcalBig, kcalLabel, walkSub, mealTitle, mealSub, mealWhen, mealBtn, mealCap, dau: String
+  let words: [String: String] // the app's own words in its language (lib/widget_sync.dart, "w_…")
   let finish, mealDone, hasSteps, burnOver: Bool
   let legs: [(name: String, sub: String, state: String)]
 
@@ -45,6 +46,9 @@ struct Day {
       kcalBig: s("kcal_big", "–"), kcalLabel: s("kcal_label", "kcal left"),
       walkSub: s("walk_sub", "steps"), mealTitle: s("meal_title", "Open Daur"), mealSub: s("meal_sub"),
       mealWhen: s("meal_when"), mealBtn: s("meal_btn", "Log"), mealCap: s("meal_cap"), dau: s("dau", "waiting"),
+      words: Dictionary(uniqueKeysWithValues: ["day", "streak", "meals", "next", "water", "litre", "full", "glass", "steps"].compactMap { k in
+        d?.string(forKey: "w_\(k)").map { (k, $0) }
+      }),
       finish: i("finish") == 1, mealDone: i("meal_done") == 1, hasSteps: d?.object(forKey: "walk_steps") != nil,
       burnOver: i("burn_over") == 1,
       legs: (1...4).map { (s("leg\($0)_name"), s("leg\($0)_sub"), s("leg\($0)_state", "todo")) })
@@ -56,14 +60,17 @@ struct Day {
     date: "Thu 9 Oct", waterGoalText: "of 3.5 L", nextName: "Snack", nextWhen: "16:30–18:00", kcalText: "1,002 / 1,800 kcal",
     kcalBig: "798", kcalLabel: "kcal left",
     walkSub: "2,590 to go", mealTitle: "Snack", mealSub: "Banana and whey · 212 kcal",
-    mealWhen: "16:30–18:00", mealBtn: "Log", mealCap: "Tomorrow · 08:00", dau: "waiting", finish: false, mealDone: false, hasSteps: true,
+    mealWhen: "16:30–18:00", mealBtn: "Log", mealCap: "Tomorrow · 08:00", dau: "waiting", words: [:], finish: false, mealDone: false, hasSteps: true,
     burnOver: false,
     legs: [("Breakfast", "8:41 · 384 kcal", "done"), ("Lunch", "13:52 · 618 kcal", "done"),
            ("Snack", "16:30–18:00", "next"), ("Dinner", "20:00–21:00", "todo")])
 
   var meals: Int { meters / 100 }
-  var streakLine: String { streak > 1 ? "\(streak)-day streak" : "" }
-  var dayLine: String { "Day \(lap)\(streak > 1 ? " · \(streak)-day streak" : "")" }
+  func word(_ k: String, _ english: String) -> String { words[k] ?? english }
+  var dayName: String { word("day", "Day \(lap)") }
+  var mealsLine: String { word("meals", finish ? "84 days done" : "\(meals) of 4 meals") }
+  var streakLine: String { word("streak", streak > 1 ? "\(streak)-day streak" : "") }
+  var dayLine: String { streakLine.isEmpty ? dayName : "\(dayName) · \(streakLine)" }
 }
 
 struct DayEntry: TimelineEntry {
@@ -185,13 +192,13 @@ struct TodayView: View {
   var body: some View {
     switch family {
     case .accessoryCircular:
-      Gauge(value: Double(day.meals), in: 0...4) { Text("Meals") } currentValueLabel: { Text("\(day.meals)/4").font(x(14)) }
+      Gauge(value: Double(day.meals), in: 0...4) { Image(systemName: "fork.knife") } currentValueLabel: { Text("\(day.meals)/4").font(x(14)) }
         .gaugeStyle(.accessoryCircularCapacity)
     case .accessoryRectangular:
       VStack(alignment: .leading, spacing: 1) {
         Text("\(day.kcalBig) \(day.kcalLabel)").font(x(15, .bold)).widgetAccentable()
         Text("\(day.nextName) \(day.nextWhen)").font(.system(size: 13, weight: .semibold)).lineLimit(1)
-        Text("\(day.meals) of 4 meals").font(.system(size: 12)).opacity(0.75)
+        Text(day.mealsLine).font(.system(size: 12)).opacity(0.75)
       }
     case .systemSmall:
       VStack(spacing: 10) {
@@ -205,7 +212,7 @@ struct TodayView: View {
           VStack(alignment: .leading, spacing: 3) {
             Bird(day: day, at: at, size: 48).padding(.bottom, -4)
             Text(day.date).font(x(13, .medium)).foregroundStyle(ink2)
-            Text(day.finish ? "84 days done" : "\(day.meals) of 4 meals").font(x(21)).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.7)
+            Text(day.mealsLine).font(x(21)).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.7)
             MealSteps(day: day).padding(.vertical, 7)
             Text(day.dayLine).font(x(13, .medium)).foregroundStyle(ink2).lineLimit(1).minimumScaleFactor(0.8)
           }
@@ -218,7 +225,7 @@ struct TodayView: View {
         VStack(alignment: .leading, spacing: 2) {
           HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-              Text("Day \(day.lap)").font(x(14, .bold)).foregroundStyle(ink)
+              Text(day.dayName).font(x(14, .bold)).foregroundStyle(ink)
               Text(day.streakLine).font(x(12, .medium)).foregroundStyle(ink2)
             }
             .lineLimit(1).minimumScaleFactor(0.8)
@@ -271,13 +278,13 @@ struct WaterView: View {
   var body: some View {
     let g = day.water, full = g >= day.waterGoal
     VStack(alignment: .leading, spacing: 1) {
-      Text("Water").font(x(14, .bold)).foregroundStyle(ink)
+      Text(day.word("water", "Water")).font(x(14, .bold)).foregroundStyle(ink)
       HStack(alignment: .firstTextBaseline, spacing: 3) {
         Text(g % 4 == 0 ? "\(g / 4)" : String(format: "%g", Double(g) / 4)).font(x(36)).monospacedDigit()
-        Text("L").font(x(17, .bold))
+        Text(day.word("litre", "L")).font(x(17, .bold))
       }
       .foregroundStyle(ink)
-      Text(full ? "Done for today" : day.waterGoalText).font(x(13, .medium)).foregroundStyle(ink2)
+      Text(full ? day.word("full", "Done for today") : day.waterGoalText).font(x(13, .medium)).foregroundStyle(ink2)
       Spacer(minLength: 0)
       if !full {
         HStack {
@@ -286,7 +293,7 @@ struct WaterView: View {
             Image(systemName: "plus").font(.system(size: 18, weight: .bold)).foregroundStyle(onAccent)
               .frame(width: 44, height: 44).background(accent, in: Circle()).widgetAccentable()
           }
-          .accessibilityLabel("Add a glass")
+          .accessibilityLabel(day.word("glass", "Add a glass"))
         }
       }
     }
@@ -333,7 +340,7 @@ struct MealView: View {
     } else {
       VStack(alignment: .leading, spacing: 2) {
         HStack {
-          Text(day.mealDone ? day.mealCap : "Next · \(day.mealWhen)")
+          Text(day.mealDone ? day.mealCap : day.word("next", "Next · \(day.mealWhen)"))
           Spacer()
           Text(day.dayLine)
         }
@@ -373,7 +380,7 @@ struct WalkView: View {
         RingView(frac: day.hasSteps ? Double(day.steps) / Double(day.target) : 0, width: size * 0.095, gap: true)
         VStack(spacing: 0) {
           Text(day.hasSteps ? day.steps.formatted() : "–").font(x(size * 0.225)).monospacedDigit().foregroundStyle(ink)
-          Text("steps").font(x(13, .medium)).foregroundStyle(ink2)
+          Text(day.word("steps", "steps")).font(x(13, .medium)).foregroundStyle(ink2)
         }
         .lineLimit(1).minimumScaleFactor(0.6).frame(width: size * 0.68)
         Text(day.walkSub).font(x(12.5, .bold)).foregroundStyle(accent).lineLimit(1).minimumScaleFactor(0.7)
@@ -408,7 +415,7 @@ extension LiveActivitiesAppAttributes {
 }
 
 private struct WorkoutLive {
-  let kind, title, sub: String
+  let kind, title, sub, label: String
   let end, start: Date
   let paused: Bool
   let elapsed: Int
@@ -419,6 +426,7 @@ private struct WorkoutLive {
     kind = d?.string(forKey: a.prefixedKey("kind")) ?? "rest"
     title = d?.string(forKey: a.prefixedKey("title")) ?? "Daur"
     sub = d?.string(forKey: a.prefixedKey("sub")) ?? ""
+    label = d?.string(forKey: a.prefixedKey("label")) ?? (kind == "rest" ? "Rest" : kind == "fast" ? "Fasting" : "Treadmill")
     end = Date(timeIntervalSince1970: d?.double(forKey: a.prefixedKey("end")) ?? 0)
     start = Date(timeIntervalSince1970: d?.double(forKey: a.prefixedKey("start")) ?? 0)
     paused = (d?.integer(forKey: a.prefixedKey("paused")) ?? 0) == 1
@@ -432,8 +440,6 @@ private struct WorkoutLive {
       ? min(1, max(0, 1 - end.timeIntervalSinceNow / total))
       : kind == "fast" ? min(1, max(0, -start.timeIntervalSinceNow / total)) : 0.25
   }
-
-  var label: String { kind == "rest" ? "Rest" : kind == "fast" ? "Fasting" : "Treadmill" }
 
   /// The ring, or for a fast a bar that fills to the goal on its own (no updates needed).
   @ViewBuilder var gauge: some View {

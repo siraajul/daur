@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'l10n.dart';
 import 'activity_anim.dart' show Play;
 import 'cloud.dart';
 import 'dau.dart';
@@ -33,8 +34,8 @@ class CoachCard extends StatelessWidget {
     undoToast(
       context,
       kind == 'steps'
-          ? '${thousands(s.stepTargetOn(s.today))} steps a day until $until'
-          : '${thousands(s.baseKcal - s.kcalCut)} kcal a day${s.pushFrom == s.today ? '' : ' from tomorrow'} until $until',
+          ? tr('{0} steps a day until {1}', [thousands(s.stepTargetOn(s.today)), until])
+          : tr('{0} kcal a day{1} until {2}', [thousands(s.baseKcal - s.kcalCut), s.pushFrom == s.today ? '' : tr(' from tomorrow'), until]),
       () => s.restore(snap),
     );
   }
@@ -48,14 +49,14 @@ class CoachCard extends StatelessWidget {
     if (s.stalled && s.push == null && !s.seenHints.contains(stall)) {
       return _Card(
         icon: Icons.trending_flat_rounded,
-        title: 'Two weeks flat',
+        title: tr('Two weeks flat'),
         body:
-            '−${(s.twoWeekDrop ?? 0).toStringAsFixed(1)} kg in 2 weeks. ${s.kcalCut > 0 ? 'Pick one' : 'Walk more'} for 2 weeks, every day:',
+            tr('−{0} kg in 2 weeks. {1} for 2 weeks, every day:', [(s.twoWeekDrop ?? 0).toStringAsFixed(1), s.kcalCut > 0 ? tr('Pick one') : tr('Walk more')]),
         secondary: s.kcalCut > 0
-            ? ('−${s.kcalCut} kcal', () => _push(context, 'kcal'))
-            : ('+2,000 steps', () => _push(context, 'steps')),
+            ? (tr('−{0} kcal', [s.kcalCut]), () => _push(context, 'kcal'))
+            : (tr('+2,000 steps'), () => _push(context, 'steps')),
         tertiary: s.kcalCut > 0
-            ? ('+2,000 steps', () => _push(context, 'steps'))
+            ? (tr('+2,000 steps'), () => _push(context, 'steps'))
             : null,
         onClose: () => s.dismissHint(stall),
       );
@@ -69,8 +70,8 @@ class CoachCard extends StatelessWidget {
     return switch (h) {
       'reminders' => _Card(
         icon: Icons.notifications_outlined,
-        title: 'A nudge at each meal?',
-        body: 'And one at 21:30 if your streak needs it. Quiet once logged.',
+        title: tr('A nudge at each meal?'),
+        body: tr('And one at 21:30 if your streak needs it. Quiet once logged.'),
         visual: Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -80,28 +81,28 @@ class CoachCard extends StatelessWidget {
           ],
         ),
         primary: (
-          'Turn on reminders',
+          tr('Turn on reminders'),
           () async {
             if (await RemindersScreen.turnOn(context, s, only: const {'meals', 'streak'})) done();
           },
         ),
-        secondary: ('Not now', done),
+        secondary: (tr('Not now'), done),
       ),
       'more-reminders' => _Card(
         icon: Icons.notifications_outlined,
-        title: 'Remind you of anything else?',
-        body: 'You only get meals and the streak now.',
-        visual: const Wrap(
+        title: tr('Remind you of anything else?'),
+        body: tr('You only get meals and the streak now.'),
+        visual: Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
-            _Pill(Icons.water_drop_outlined, 'Water'),
-            _Pill(Icons.directions_walk_rounded, 'Evening walk'),
-            _Pill(Icons.insights_rounded, 'Sunday recap'),
+            _Pill(Icons.water_drop_outlined, tr('Water')),
+            _Pill(Icons.directions_walk_rounded, tr('Evening walk')),
+            _Pill(Icons.insights_rounded, tr('Sunday recap')),
           ],
         ),
         primary: (
-          'Pick',
+          tr('Pick'),
           () {
             done();
             Navigator.push(
@@ -110,54 +111,54 @@ class CoachCard extends StatelessWidget {
             );
           },
         ),
-        secondary: ('This is enough', done),
+        secondary: (tr('This is enough'), done),
       ),
       'backup' => _Card(
         icon: Icons.cloud_upload_outlined,
-        title: 'Back up your data',
-        body: 'Safe on a new phone. One account each.',
+        title: tr('Back up your data'),
+        body: tr('Safe on a new phone. One account each.'),
         primary: (
-          'Sign in with Google',
+          tr('Sign in with Google'),
           () async {
             if (await Cloud.instance.signInWithGoogle() == null &&
                 Cloud.instance.signedIn)
               done();
           },
         ),
-        secondary: ('Not now', done),
+        secondary: (tr('Not now'), done),
       ),
       'widget' => _Card(
         icon: Icons.widgets_outlined,
-        title: 'Day 1 done. Add the home-screen widget?',
+        title: tr('Day 1 done. Add the home-screen widget?'),
         body: ios
-            ? 'Hold the home screen → Edit → Add Widget → Daur'
-            : 'Log water and meals in one tap.',
+            ? tr('Hold the home screen → Edit → Add Widget → Daur')
+            : tr('Log water and meals in one tap.'),
         primary: ios
-            ? ('Got it', done)
+            ? (tr('Got it'), done)
             : (
-                'Add widget',
+                tr('Add widget'),
                 () async {
                   await WidgetSync.pin();
                   done();
                 },
               ),
-        secondary: ios ? null : ('Not now', done),
+        secondary: ios ? null : (tr('Not now'), done),
       ),
       'pace' => _pace(s, done),
       'junk-rule' => _Card(
         icon: Icons.fastfood_outlined,
-        title: 'Now: 1 junk meal a week',
-        body: 'One meal, never a cheat day.',
-        visual: const Wrap(
+        title: tr('Now: 1 junk meal a week'),
+        body: tr('One meal, never a cheat day.'),
+        visual: Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
-            _Pill(Icons.lunch_dining_outlined, '1 burger'),
-            _Pill(Icons.local_pizza_outlined, '2 slices'),
+            _Pill(Icons.lunch_dining_outlined, tr('1 burger')),
+            _Pill(Icons.local_pizza_outlined, tr('2 slices')),
           ],
         ),
         primary: (
-          'Food guide',
+          tr('Food guide'),
           () {
             done();
             Navigator.push(
@@ -166,14 +167,14 @@ class CoachCard extends StatelessWidget {
             );
           },
         ),
-        secondary: ('Got it', done),
+        secondary: (tr('Got it'), done),
       ),
       'junk-first' => _Card(
         icon: Icons.fastfood_outlined,
-        title: 'First junk meal',
-        body: 'Fine once. Month 1: keep it rare.',
+        title: tr('First junk meal'),
+        body: tr('Fine once. Month 1: keep it rare.'),
         primary: (
-          'Junk rule',
+          tr('Junk rule'),
           () {
             done();
             Navigator.push(
@@ -182,13 +183,13 @@ class CoachCard extends StatelessWidget {
             );
           },
         ),
-        secondary: ('Got it', done),
+        secondary: (tr('Got it'), done),
       ),
       'steps-ios' => _Card(
         icon: Icons.directions_walk_rounded,
-        title: 'No steps from Apple Health',
-        body: 'Health → Sharing → Apps → Daur → Steps',
-        primary: ('Got it', done),
+        title: tr('No steps from Apple Health'),
+        body: tr('Health → Sharing → Apps → Daur → Steps'),
+        primary: (tr('Got it'), done),
       ),
       _ => const SizedBox.shrink(),
     };
@@ -200,10 +201,10 @@ class CoachCard extends StatelessWidget {
     final d = now - s.startKg;
     return _Card(
       icon: Icons.flag_outlined,
-      title: 'Four weeks in',
-      body: '${d <= 0 ? '−' : '+'}${d.abs().toStringAsFixed(1)} kg so far',
+      title: tr('Four weeks in'),
+      body: tr('{0}{1} kg so far', [d <= 0 ? '−' : '+', d.abs().toStringAsFixed(1)]),
       visual: PaceGauge(change: d / 4, goal: s.goal, kcal: s.kcalGoal),
-      primary: ('Got it', done),
+      primary: (tr('Got it'), done),
     );
   }
 
@@ -212,21 +213,21 @@ class CoachCard extends StatelessWidget {
     final d = (s.latestKg ?? s.startKg) - s.startKg;
     return _Card(
       icon: Icons.military_tech_outlined,
-      title: 'Day 84. The plan is done',
+      title: tr('Day 84. The plan is done'),
       body:
-          '${d.abs() >= .1 ? '${d < 0 ? '−' : '+'}${d.abs().toStringAsFixed(1)} kg · ' : ''}maintenance is ~${thousands(s.bodyBurn)} kcal',
+          tr('{0}maintenance is ~{1} kcal', [d.abs() >= .1 ? tr('{0}{1} kg · ', [d < 0 ? '−' : '+', d.abs().toStringAsFixed(1)]) : '', thousands(s.bodyBurn)]),
       primary: (
-        'Another 12 weeks',
+        tr('Another 12 weeks'),
         () {
           HapticFeedback.heavyImpact();
           s.chooseFinish('again');
         },
       ),
       secondary: (
-        '2 weeks at maintenance',
+        tr('2 weeks at maintenance'),
         () => s.chooseFinish('maintenance'),
       ),
-      tertiary: ('Keep logging', () => s.chooseFinish('keep')),
+      tertiary: (tr('Keep logging'), () => s.chooseFinish('keep')),
     );
   }
 }
@@ -285,7 +286,7 @@ class _Card extends StatelessWidget {
                     IconButton(
                       onPressed: onClose,
                       icon: Icon(Icons.close, color: t.ink2, size: 20),
-                      tooltip: 'Dismiss',
+                      tooltip: tr('Dismiss'),
                       visualDensity: VisualDensity.compact,
                     ),
                 ],
@@ -355,16 +356,16 @@ Future<void> welcomeBack(BuildContext context, Store s, int daysAway) =>
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Day ${s.lap}', style: t.x(17, color: t.accent)),
-                Text('Welcome back', style: t.title(t.sheetInk)),
+                Text(tr('Day {0}', [s.lap]), style: t.x(17, color: t.accent)),
+                Text(tr('Welcome back'), style: t.title(t.sheetInk)),
                 const SizedBox(height: 6),
                 Text(
-                  '$daysAway days away · nothing to make up',
+                  tr('{0} days away · nothing to make up', [daysAway]),
                   style: t.sec(t.sheetInk2),
                 ),
                 const SizedBox(height: 20),
                 Cta(
-                  label: 'Weigh in',
+                  label: tr('Weigh in'),
                   onTap: () async {
                     Navigator.pop(ctx);
                     await ProgressScreen.logWeight(context, s);
@@ -373,7 +374,7 @@ Future<void> welcomeBack(BuildContext context, Store s, int daysAway) =>
                 Center(
                   child: TextButton(
                     onPressed: () => Navigator.pop(ctx),
-                    child: Text('Go to today', style: t.sec(t.sheetInk2)),
+                    child: Text(tr('Go to today'), style: t.sec(t.sheetInk2)),
                   ),
                 ),
               ],
@@ -383,14 +384,14 @@ Future<void> welcomeBack(BuildContext context, Store s, int daysAway) =>
       },
     );
 
-const _weekdays = [
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
+List<String> get _weekdays => [
+  tr('Monday'),
+  tr('Tuesday'),
+  tr('Wednesday'),
+  tr('Thursday'),
+  tr('Friday'),
+  tr('Saturday'),
+  tr('Sunday'),
 ];
 
 /// A freeze covered [days] while they were away: say so, once, and what it kept.
@@ -413,15 +414,15 @@ Future<void> freezeSaved(BuildContext context, Store s, List<String> days) {
               const Dau(mood: DauMood.cheer, size: 112),
               const SizedBox(height: 8),
               Text(
-                'Your $n-day streak is safe',
+                tr('Your {0}-day streak is safe', [n]),
                 style: t.title(t.sheetInk),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 6),
               Text(
                 names.length == 1
-                    ? 'A freeze covered ${names.first}.'
-                    : '${names.length} freezes covered ${names.join(' and ')}.',
+                    ? tr('A freeze covered {0}.', [names.first])
+                    : tr('{0} freezes covered {1}.', [names.length, names.join(tr(' and '))]),
                 style: t.sec(t.sheetInk2),
                 textAlign: TextAlign.center,
               ),
@@ -430,15 +431,15 @@ Future<void> freezeSaved(BuildContext context, Store s, List<String> days) {
               const SizedBox(height: 20),
               Text(
                 '${switch (s.freezes) {
-                  0 => 'No freezes left',
-                  1 => '1 freeze left',
-                  final f => '$f freezes left',
-                }}${s.freezes < 2 ? ' · $next more ${next == 1 ? 'day earns' : 'days earn'} one' : ''}',
+                  0 => tr('No freezes left'),
+                  1 => tr('1 freeze left'),
+                  final f => tr('{0} freezes left', [f]),
+                }}${s.freezes < 2 ? tr(' · {0} more {1} one', [next, next == 1 ? tr('day earns') : tr('days earn')]) : ''}',
                 style: t.sec(t.sheetInk2),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 16),
-              Cta(label: 'Keep it going', onTap: () => Navigator.pop(ctx)),
+              Cta(label: tr('Keep it going'), onTap: () => Navigator.pop(ctx)),
             ],
           ),
         ),

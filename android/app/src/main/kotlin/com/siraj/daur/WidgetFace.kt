@@ -138,10 +138,13 @@ object WidgetFace {
         runCatching { getInt(key, def) }.getOrElse { runCatching { getLong(key, def.toLong()).toInt() }.getOrDefault(def) }
     private fun SharedPreferences.str(key: String, def: String = "") = getString(key, null) ?: def
     private fun dayLine(d: SharedPreferences): String {
-        val s = d.num("streak")
-        return "Day ${d.num("lap_n", 1)}${if (s > 1) " · $s-day streak" else ""}"
+        val s = streakLine(d)
+        return if (s.isEmpty()) day(d) else "${day(d)} · $s"
     }
-    private fun streakLine(d: SharedPreferences) = d.num("streak").let { if (it > 1) "$it-day streak" else "" }
+    // the words come from the app in its language (lib/widget_sync.dart, "w_…"); English until it has run
+    private fun day(d: SharedPreferences) = d.str("w_day", "Day ${d.num("lap_n", 1)}")
+    private fun meals(d: SharedPreferences) = d.str("w_meals", "${d.num("meters") / 100} of 4 meals")
+    private fun streakLine(d: SharedPreferences) = d.str("w_streak", d.num("streak").let { if (it > 1) "$it-day streak" else "" })
 
     /** The calorie ring with what's left (or to burn) in it. */
     private fun Face.calories(d: SharedPreferences, cx: Float, cy: Float, size: Float) {
@@ -162,7 +165,7 @@ object WidgetFace {
         if (dau >= 40f && w - left >= 130f) {
             f.bird(d, w - PAD + 4f, PAD - 6f + dau, dau)
             val room = w - PAD - dau - left
-            val b = f.text("Day ${d.num("lap_n", 1)}", left, PAD, f.paint(f.bold, 14f, f.p.ink), room)
+            val b = f.text(day(d), left, PAD, f.paint(f.bold, 14f, f.p.ink), room)
             f.text(streakLine(d), left, b, f.paint(f.medium, 12f, f.p.ink2), room)
         } else {
             f.text(dayLine(d), left, PAD, f.paint(f.medium, 12f, f.p.ink2))
@@ -179,7 +182,6 @@ object WidgetFace {
     /** Today, large: the ring and the day on top, the four meals as rows under it. */
     fun large(ctx: Context, w: Float, h: Float, d: SharedPreferences, night: Boolean): Bitmap {
         val f = Face(ctx, w, h, night)
-        val finish = d.num("finish") == 1
         val rowH = ((h - 2 * PAD) * .13f).coerceIn(34f, 44f)
         val size = minOf(h - 2 * PAD - 4 * rowH - 14f, w * .46f)
         f.calories(d, PAD + size / 2, PAD + size / 2, size)
@@ -188,9 +190,8 @@ object WidgetFace {
         val dau = if (size >= 132f) 48f else 0f
         val mid = PAD + size / 2 + dau / 2
         if (dau > 0f) f.bird(d, left + dau - 4f, mid - 48f, dau)
-        val n = d.num("meters") / 100
         f.text(d.str("date"), left, mid - 48f, f.paint(f.medium, 13f, f.p.ink2))
-        f.text(if (finish) "84 days done" else "$n of 4 meals", left, mid - 30f, f.paint(f.heavy, 21f, f.p.ink))
+        f.text(meals(d), left, mid - 30f, f.paint(f.heavy, 21f, f.p.ink))
         f.steps(left, mid + 3f, w - left - PAD, d)
         f.text(dayLine(d), left, mid + 19f, f.paint(f.medium, 13f, f.p.ink2))
         for (i in 0 until 4) {
@@ -232,12 +233,12 @@ object WidgetFace {
             }
             f.c.drawPath(water, f.fill(f.p.soft))
         }
-        val y = f.text("Water", PAD, PAD, f.paint(f.bold, 14f, f.p.ink))
+        val y = f.text(d.str("w_water", "Water"), PAD, PAD, f.paint(f.bold, 14f, f.p.ink))
         val big = f.paint(f.heavy, 36f, f.p.ink)
         val litres = if (g % 4 == 0) "${g / 4}" else "${g / 4.0}"
         val by = f.text(litres, PAD, y + 2f, big, maxW = w - 2 * PAD - 18f)
-        f.text("L", PAD + big.measureText(litres) + 4f, by - 26f, f.paint(f.bold, 17f, f.p.ink))
-        f.text(if (full) "Done for today" else d.str("water_goal_text", "of 3.5 L"), PAD, by - 3f, f.paint(f.medium, 13f, f.p.ink2))
+        f.text(d.str("w_litre", "L"), PAD + big.measureText(litres) + 4f, by - 26f, f.paint(f.bold, 17f, f.p.ink))
+        f.text(if (full) d.str("w_full", "Done for today") else d.str("water_goal_text", "of 3.5 L"), PAD, by - 3f, f.paint(f.medium, 13f, f.p.ink2))
         if (!full) f.plus(w - PAD, h - PAD)
         return f.bmp
     }
@@ -253,7 +254,7 @@ object WidgetFace {
         val cy = h / 2 + 4f
         f.ring(cx, cy, size, size * .095f, if (has) steps.toFloat() / target else 0f, gap = true)
         f.centred(if (has) "%,d".format(steps) else "–", cx, cy - size * .06f, f.paint(f.heavy, size * .225f, f.p.ink), size * .68f)
-        f.centred("steps", cx, cy + size * .14f, f.paint(f.medium, 13f, f.p.ink2), size * .6f)
+        f.centred(d.str("w_steps", "steps"), cx, cy + size * .14f, f.paint(f.medium, 13f, f.p.ink2), size * .6f)
         f.centred(d.str("walk_sub", "Open Daur"), cx, cy + size * .4f, f.paint(f.bold, 12.5f, f.p.accent), size * .66f)
         return f.bmp
     }
@@ -275,7 +276,7 @@ object WidgetFace {
             if (!done) f.pill(btn, w - PAD, mid + 22f)
             return f.bmp
         }
-        val when_ = if (done) d.str("meal_cap") else "Next · ${d.str("meal_when")}"
+        val when_ = if (done) d.str("meal_cap") else d.str("w_next", "Next · ${d.str("meal_when")}")
         var y = f.text(when_, PAD, PAD, f.paint(f.medium, 13f, f.p.ink2), maxW = w * .55f)
         f.text(dayLine(d), w - PAD, PAD, f.paint(f.medium, 13f, f.p.ink2), maxW = w * .36f, align = Paint.Align.RIGHT)
         // Dau stands on the Log button, or on the card's own edge once there's nothing to log
@@ -293,9 +294,9 @@ object WidgetFace {
 
     /** Spoken by TalkBack in place of the drawn face. */
     fun describe(kind: String, d: SharedPreferences): String = when (kind) {
-        "water" -> "Water: ${d.num("water_glasses")} glasses ${d.str("water_goal_text")}"
-        "walk" -> "Walk: ${d.num("walk_steps")} steps, ${d.str("walk_sub")}"
-        "meal" -> "Meal ${d.num("meal_num", 100) / 100} of 4: ${d.str("meal_title")}, ${d.str("meal_sub")}"
-        else -> "Day ${d.num("lap_n", 1)}: ${d.num("meters") / 100} of 4 meals. Next: ${d.str("next_name")} ${d.str("next_when")}. ${d.str("kcal_text")}"
+        "water" -> "${d.str("w_water", "Water")}: ${d.num("water_glasses") / 4.0} ${d.str("w_litre", "L")} ${d.str("water_goal_text")}"
+        "walk" -> "${d.str("w_walk", "Walk")}: ${d.num("walk_steps")} ${d.str("w_steps", "steps")}, ${d.str("walk_sub")}"
+        "meal" -> "${d.str("meal_title")}, ${d.str("meal_sub")}. ${meals(d)}"
+        else -> "${day(d)}: ${meals(d)}. ${d.str("next_name")} ${d.str("next_when")}. ${d.str("kcal_text")}"
     }
 }

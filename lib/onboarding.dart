@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'l10n.dart';
 import 'activity_anim.dart';
 import 'adaptive.dart';
 import 'build_channel.dart';
@@ -37,19 +38,19 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   bool _own = true; // also tracks their own fitness
   String? _error;
 
-  static const _roles = [
-    ('me', Icons.person_rounded, 'Just me', 'My own diet and fitness'),
+  static List<(String, IconData, String, String)> get _roles => [
+    ('me', Icons.person_rounded, tr('Just me'), tr('My own diet and fitness')),
     (
       'trainer',
       Icons.sports_rounded,
-      'I\'m a trainer',
-      'Follow my students\' progress',
+      tr('I\'m a trainer'),
+      tr('Follow my students\' progress'),
     ),
     (
       'family',
       Icons.family_restroom_rounded,
-      'I help family',
-      'Follow a family member\'s diet',
+      tr('I help family'),
+      tr('Follow a family member\'s diet'),
     ),
   ];
 
@@ -96,9 +97,18 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                           children: [
                             const DaurMark(size: 44),
                             const SizedBox(width: 12),
-                            Text(
-                              appDisplayName,
-                              style: t.x(30, weight: FontWeight.w800),
+                            Expanded(
+                              child: Text(
+                                appDisplayName,
+                                style: t.x(30, weight: FontWeight.w800),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: () => widget.store.setLanguage(bn ? 'en' : 'bn'),
+                              child: Text(
+                                bn ? 'English' : 'বাংলা',
+                                style: t.body(color: t.accent),
+                              ),
                             ),
                           ],
                         ),
@@ -119,30 +129,30 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         const SizedBox(height: 28),
                         if (!_account && !signedIn) ...[
                           Text(
-                            '12 weeks, one step at a time',
+                            tr('12 weeks, one step at a time'),
                             style: t.title(),
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Make your account to start',
+                            tr('Make your account to start'),
                             style: t.body(
                               weight: FontWeight.w400,
                               color: t.ink2,
                             ),
                           ),
                           const SizedBox(height: 12),
-                          const Tip(
+                          Tip(
                             Icons.cloud_done_outlined,
-                            'Backed up, and safe on a new phone',
+                            tr('Backed up, and safe on a new phone'),
                           ),
-                          const Tip(
+                          Tip(
                             Icons.family_restroom_rounded,
-                            'Needed to follow, or be followed by, a trainer or family',
+                            tr('Needed to follow, or be followed by, a trainer or family'),
                           ),
                           if (isPreview)
-                            const Tip(
+                            Tip(
                               Icons.science_outlined,
-                              'Beside your Daur app, with the same backup when you sign in',
+                              tr('Beside your Daur app, with the same backup when you sign in'),
                             ),
                           const SizedBox(height: 16),
                           GoogleButton(busy: c.busy, onPressed: _signIn),
@@ -151,13 +161,13 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                             child: TextButton(
                               onPressed: () => setState(() => _account = true),
                               child: Text(
-                                'Not now · this phone only',
+                                tr('Not now · this phone only'),
                                 style: t.sec(t.ink),
                               ),
                             ),
                           ),
                         ] else ...[
-                          Text('How will you use Daur?', style: t.title()),
+                          Text(tr('How will you use Daur?'), style: t.title()),
                           const SizedBox(height: 16),
                           for (final (r, icon, title, sub) in _roles)
                             Padding(
@@ -212,13 +222,13 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                               value: _own,
                               onChanged: (v) => setState(() => _own = v),
                               title: Text(
-                                'Also track my own fitness',
+                                tr('Also track my own fitness'),
                                 style: t.body(),
                               ),
                               subtitle: Text(
                                 _own
-                                    ? 'Your own plan, with ${_role == 'trainer' ? 'your students' : 'the people you help'} under Together'
-                                    : 'Only follow others',
+                                    ? tr('Your own plan, with {0} under Together', [_role == 'trainer' ? tr('your students') : tr('the people you help')])
+                                    : tr('Only follow others'),
                                 style: t.meta(),
                               ),
                             ),
@@ -228,9 +238,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                             _role != 'me' &&
                             !signedIn) ...[
                           const SizedBox(height: 8),
-                          const Tip(
+                          Tip(
                             Icons.vpn_key_outlined,
-                            'Following someone needs an account',
+                            tr('Following someone needs an account'),
                           ),
                           const SizedBox(height: 8),
                           GoogleButton(busy: c.busy, onPressed: _signIn),
@@ -246,11 +256,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                       child: _role != 'me' && !signedIn
-                          ? const Cta(label: 'Sign in to continue', muted: true)
+                          ? Cta(label: tr('Sign in to continue'), muted: true)
                           : Cta(
                               label: _role != 'me' && !_own
-                                  ? 'Enter their code'
-                                  : 'Set up my plan',
+                                  ? tr('Enter their code')
+                                  : tr('Set up my plan'),
                               onTap: _go,
                             ),
                     ),
@@ -322,9 +332,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Future<double?> _askKg(double? now) => askNumber(
     context,
-    'Weight',
+    tr('Weight'),
     hint: now?.toStringAsFixed(1) ?? 'e.g. 70.5',
-    suffix: 'kg',
+    suffix: tr('kg'),
     decimal: true,
     min: 30,
     max: 300,
@@ -353,7 +363,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       initial: _start,
       first: DateTime.now().subtract(const Duration(days: laps * 2)),
       last: DateTime.now(),
-      help: 'Day 1 of the 12-week plan',
+      help: tr('Day 1 of the 12-week plan'),
     );
     if (d != null) setState(() => _start = d);
   }
@@ -387,14 +397,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         BackArrow(onTap: _back),
                       Expanded(
                         child: Semantics(
-                          label: 'Step ${_page + 1} of 5',
+                          label: tr('Step {0} of 5', [_page + 1]),
                           child: Meter(frac: (_page + 1) / 5, height: 6),
                         ),
                       ),
                       if (_page == 2)
                         TextButton(
                           onPressed: _finish,
-                          child: Text('Skip', style: t.sec(t.ink)),
+                          child: Text(tr('Skip'), style: t.sec(t.ink)),
                         )
                       else
                         const SizedBox(width: 12),
@@ -423,17 +433,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                 child: _kg == null
                     ? Cta(
-                        label: 'Enter your weight',
+                        label: tr('Enter your weight'),
                         onTap: () async {
                           final v = await _askKg(null);
                           if (v != null && mounted) setState(() => _kg = v);
                         },
                       )
                     : Cta(
-                        label: _page == 4 ? 'I\'m in' : 'Next',
+                        label: _page == 4 ? tr('I\'m in') : tr('Next'),
                         trailing: switch (_page) {
-                          0 => '${_kg!.toStringAsFixed(1)} kg',
-                          4 => 'Start day $_lap',
+                          0 => tr('{0} kg', [_kg!.toStringAsFixed(1)]),
+                          4 => tr('Start day {0}', [_lap]),
                           _ => null,
                         },
                         onTap: _lap < 1 ? null : _next,
@@ -444,7 +454,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   padding: const EdgeInsets.only(bottom: 8),
                   child: TextButton(
                     onPressed: () => _finish(goal: 0),
-                    child: Text('Start without a goal', style: t.sec(t.ink)),
+                    child: Text(tr('Start without a goal'), style: t.sec(t.ink)),
                   ),
                 ),
             ],
@@ -457,17 +467,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _trainPage(Daur t) => ListView(
     padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
     children: [
-      Text('When do you train?', style: t.title()),
+      Text(tr('When do you train?'), style: t.title()),
       const SizedBox(height: 8),
-      Text('On these days the gym is one of your steps.', style: t.sec()),
+      Text(tr('On these days the gym is one of your steps.'), style: t.sec()),
       const SizedBox(height: 20),
       Panel(child: TrainingDays(store: widget.store)),
       const SizedBox(height: 14),
-      const Tip(
+      Tip(
         Icons.fitness_center_rounded,
-        'Three days is the plan. None is fine too',
+        tr('Three days is the plan. None is fine too'),
       ),
-      const Tip(Icons.edit_calendar_outlined, 'Change it any time in Plan'),
+      Tip(Icons.edit_calendar_outlined, tr('Change it any time in Plan')),
     ],
   );
 
@@ -476,35 +486,35 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
       children: [
-        Text('Where you start', style: t.title()),
+        Text(tr('Where you start'), style: t.title()),
         const SizedBox(height: 8),
-        Text('Started earlier? Pick your real day 1.', style: t.sec()),
+        Text(tr('Started earlier? Pick your real day 1.'), style: t.sec()),
         const SizedBox(height: 20),
         Panel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Day 1', style: t.body()),
+              Text(tr('Day 1'), style: t.body()),
               const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
                 children: [
                   groundChip(
                     context,
-                    'Today',
+                    tr('Today'),
                     today,
                     () => setState(() => _start = DateTime.now()),
                   ),
                   groundChip(
                     context,
-                    today ? 'Earlier…' : niceDate(_start),
+                    today ? tr('Earlier…') : niceDate(_start),
                     !today,
                     _pickStart,
                   ),
                 ],
               ),
               const SizedBox(height: 8),
-              Text('Today is day $_lap of $laps', style: t.sec()),
+              Text(tr('Today is day {0} of {1}', [_lap, laps]), style: t.sec()),
             ],
           ),
         ),
@@ -514,14 +524,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                _isToday ? 'Starting weight' : 'Weight on day 1',
+                _isToday ? tr('Starting weight') : tr('Weight on day 1'),
                 style: t.body(),
               ),
               const SizedBox(height: 8),
               _kgRow(t, _kg, 52, (v) => setState(() => _kg = v)),
               const SizedBox(height: 8),
               Text(
-                'Morning, before breakfast · tap the number to type it',
+                tr('Morning, before breakfast · tap the number to type it'),
                 style: t.meta(),
                 textAlign: TextAlign.center,
               ),
@@ -540,14 +550,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 minimumSize: const Size.fromHeight(48),
                 shape: const StadiumBorder(),
               ),
-              child: const Text('Add today\'s weight too'),
+              child: Text(tr('Add today\'s weight too')),
             )
           else ...[
             Panel(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Today\'s weight', style: t.body()),
+                  Text(tr('Today\'s weight'), style: t.body()),
                   const SizedBox(height: 8),
                   _kgRow(t, _todayKg!, 40, (v) => setState(() => _todayKg = v)),
                 ],
@@ -570,8 +580,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           child: Semantics(
             button: true,
             label: kg == null
-                ? 'No weight yet. Type it'
-                : '${kg.toStringAsFixed(1)} kilograms. Type it',
+                ? tr('No weight yet. Type it')
+                : tr('{0} kilograms. Type it', [kg.toStringAsFixed(1)]),
             excludeSemantics: true,
             child: InkWell(
               borderRadius: BorderRadius.circular(Daur.rInner),
@@ -599,7 +609,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               decorationThickness: 1.5,
                             ),
                       ),
-                      TextSpan(text: ' kg', style: t.x(size * .4)),
+                      TextSpan(text: tr(' kg'), style: t.x(size * .4)),
                     ],
                   ),
                 ),
@@ -620,7 +630,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           HapticFeedback.selectionClick();
         },
         child: IconButton.filledTonal(
-          tooltip: i == Icons.add ? 'Increase' : 'Decrease',
+          tooltip: i == Icons.add ? tr('Increase') : tr('Decrease'),
           onPressed: () {
             f();
             HapticFeedback.selectionClick();
@@ -646,9 +656,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _aboutPage(Daur t) => ListView(
     padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
     children: [
-      Text('About you', style: t.title()),
+      Text(tr('About you'), style: t.title()),
       const SizedBox(height: 8),
-      Text('Sets your targets · ${_profile.paceText}', style: t.sec()),
+      Text(tr('Sets your targets · {0}', [_profile.paceText]), style: t.sec()),
       const SizedBox(height: 20),
       Panel(
         child: ProfileFields(
@@ -661,7 +671,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Your day', style: t.body()),
+            Text(tr('Your day'), style: t.body()),
             const SizedBox(height: 10),
             _chips(),
           ],
@@ -682,16 +692,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           children: [
             const Dau(mood: DauMood.cheer, size: 150),
             const SizedBox(height: 16),
-            Text('Your first goal', style: t.sec()),
+            Text(tr('Your first goal'), style: t.sec()),
             const SizedBox(height: 4),
             Text(
-              '${Store.firstGoal} days in a row',
+              tr('{0} days in a row', [Store.firstGoal]),
               style: t.x(34, weight: FontWeight.w800),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
             Text(
-              'One logged meal a day is enough.',
+              tr('One logged meal a day is enough.'),
               style: t.body(weight: FontWeight.w400, color: t.ink2),
               textAlign: TextAlign.center,
             ),
@@ -708,18 +718,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
       children: [
-        Text('Steps from your phone', style: t.title()),
+        Text(tr('Steps from your phone'), style: t.title()),
         const SizedBox(height: 12),
         Steps.supported
             ? Tip(
                 Icons.favorite_border_rounded,
                 defaultTargetPlatform == TargetPlatform.iOS
-                    ? 'From Apple Health · steps only, stays on your phone'
-                    : 'From Health Connect · steps only, stays on your phone',
+                    ? tr('From Apple Health · steps only, stays on your phone')
+                    : tr('From Health Connect · steps only, stays on your phone'),
               )
-            : const Tip(
+            : Tip(
                 Icons.edit_outlined,
-                'Type your steps with the + button',
+                tr('Type your steps with the + button'),
               ),
         const SizedBox(height: 28),
         if (Steps.supported) ...[
@@ -730,7 +740,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Connected · ${thousands(_steps!)} steps today',
+                    tr('Connected · {0} steps today', [thousands(_steps!)]),
                     style: t.body(),
                   ),
                 ),
@@ -751,7 +761,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             ),
                           )
                         : Icon(Icons.favorite_border, color: t.accent),
-                    label: Text('Connect', style: t.body(color: t.accent)),
+                    label: Text(tr('Connect'), style: t.body(color: t.accent)),
                     style: FilledButton.styleFrom(
                       backgroundColor: t.accentSoft,
                       minimumSize: const Size.fromHeight(54),
@@ -762,7 +772,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 const SizedBox(width: 10),
                 TextButton(
                   onPressed: () => setState(() => _triedConnect = true),
-                  child: Text('Later', style: t.body(color: t.ink)),
+                  child: Text(tr('Later'), style: t.body(color: t.ink)),
                 ),
               ],
             ),
@@ -770,14 +780,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             const SizedBox(height: 12),
             Text(
               defaultTargetPlatform == TargetPlatform.iOS
-                  ? 'Later: Health → Sharing → Apps → Daur'
-                  : 'Later: Settings → Health Connect → Daur',
+                  ? tr('Later: Health → Sharing → Apps → Daur')
+                  : tr('Later: Settings → Health Connect → Daur'),
               style: t.sec(),
             ),
           ],
         ],
         const SizedBox(height: 32),
-        Text('Your targets', style: t.head()),
+        Text(tr('Your targets'), style: t.head()),
         const SizedBox(height: 10),
         _chips(),
       ],
@@ -790,19 +800,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 class DayPreview extends StatelessWidget {
   const DayPreview({super.key});
 
-  static final _day = [
-    (Icons.monitor_weight_outlined, 'Weigh in', 'Morning'),
-    (mealIcon('m1'), 'Breakfast', '08:00'),
-    (mealIcon('m2'), 'Lunch', '13:00'),
-    (Icons.fitness_center_rounded, 'Gym', '18:00'),
-    (Icons.directions_walk_rounded, 'Walk', 'Evening'),
+  static List<(IconData, String, String)> get _day => [
+    (Icons.monitor_weight_outlined, tr('Weigh in'), tr('Morning')),
+    (mealIcon('m1'), tr('Breakfast'), '08:00'),
+    (mealIcon('m2'), tr('Lunch'), '13:00'),
+    (Icons.fitness_center_rounded, tr('Gym'), '18:00'),
+    (Icons.directions_walk_rounded, tr('Walk'), tr('Evening')),
   ];
 
   @override
   Widget build(BuildContext context) {
     final t = Daur.of(context);
     return Semantics(
-      label: 'Your day as steps: weigh in, breakfast, lunch, gym, walk',
+      label: tr('Your day as steps: weigh in, breakfast, lunch, gym, walk'),
       excludeSemantics: true,
       child: Panel(
         padding: const EdgeInsets.all(12),
@@ -854,7 +864,7 @@ class DayPreview extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          i == now ? 'Now' : x.$3,
+                          i == now ? tr('Now') : x.$3,
                           style: t.sec(i == now ? t.onAccent : t.ink2),
                         ),
                       ],

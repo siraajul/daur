@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'l10n.dart';
 import 'activity_anim.dart' show SlideIn;
 import 'cloud.dart';
 import 'store.dart';
@@ -21,9 +22,9 @@ String copyLine(String data) {
   final kg = (j['weights'] as List? ?? []).lastOrNull?['v'] as num?;
   return [
     days.isEmpty
-        ? 'No meals yet'
-        : '${days.length} ${days.length == 1 ? 'day' : 'days'} logged · last ${niceDate(DateTime.parse(days.last))}',
-    if (kg != null) '${kg.toStringAsFixed(1)} kg',
+        ? tr('No meals yet')
+        : tr('{0} {1} logged · last {2}', [days.length, days.length == 1 ? tr('day') : tr('days'), niceDate(DateTime.parse(days.last))]),
+    if (kg != null) tr('{0} kg', [kg.toStringAsFixed(1)]),
   ].join(' · ');
 }
 
@@ -42,20 +43,20 @@ Future<bool?> whichCopyPop(BuildContext context, String cloud, String here) {
   );
   return eitherPop(
     context,
-    'Which copy is yours?',
+    tr('Which copy is yours?'),
     Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Your backup was changed somewhere else. The other copy stays in Your data.',
+          tr('Your backup was changed somewhere else. The other copy stays in Your data.'),
           style: t.sec(),
         ),
-        copy('Backup', cloud),
-        copy('This app', here),
+        copy(tr('Backup'), cloud),
+        copy(tr('This app'), here),
       ],
     ),
-    first: 'Use the backup',
-    second: 'Keep this app\'s copy',
+    first: tr('Use the backup'),
+    second: tr('Keep this app\'s copy'),
   );
 }
 
@@ -131,7 +132,7 @@ class DataScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             children: [
-              const PageHeader('Your data'),
+              PageHeader(tr('Your data')),
               const SizedBox(height: 16),
               SlideIn(
                 i: 0,
@@ -148,20 +149,20 @@ class DataScreen extends StatelessWidget {
                       const SizedBox(height: 14),
                       Text(
                         c.conflict != null
-                            ? 'Two copies'
+                            ? tr('Two copies')
                             : c.signedIn
-                            ? 'Saved and backed up'
-                            : 'Saved on this phone',
+                            ? tr('Saved and backed up')
+                            : tr('Saved on this phone'),
                         style: t.x(22),
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 6),
                       Text(
                         c.conflict != null
-                            ? 'Backup waits until you choose one'
+                            ? tr('Backup waits until you choose one')
                             : c.signedIn
-                            ? 'On this phone and in your Google account'
-                            : 'Not backed up',
+                            ? tr('On this phone and in your Google account')
+                            : tr('Not backed up'),
                         style: t.sec(),
                         textAlign: TextAlign.center,
                       ),
@@ -174,10 +175,10 @@ class DataScreen extends StatelessWidget {
                                 ...store.lapHistory.keys,
                                 if (store.mealsDone > 0) store.today,
                               }.length,
-                              'days logged',
+                              tr('days logged'),
                             ),
-                            (store.weights.length, 'weigh-ins'),
-                            (store.expenses.length, 'expenses'),
+                            (store.weights.length, tr('weigh-ins')),
+                            (store.expenses.length, tr('expenses')),
                           ])
                             Expanded(
                               child: Column(
@@ -197,7 +198,7 @@ class DataScreen extends StatelessWidget {
                       if (c.conflict != null) ...[
                         const SizedBox(height: 8),
                         Cta(
-                          label: 'Choose a copy',
+                          label: tr('Choose a copy'),
                           onTap: () => askWhichCopy(context, store),
                         ),
                       ],
@@ -222,19 +223,19 @@ class DataScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 10),
-              const Tip(
+              Tip(
                 Icons.notifications_none_rounded,
-                'Reminders are scheduled on the phone, no server',
+                tr('Reminders are scheduled on the phone, no server'),
               ),
               const SizedBox(height: 10),
               Cta(
-                label: 'Export my data',
+                label: tr('Export my data'),
                 trailing: 'JSON',
                 onTap: () async {
                   final name = 'daur-${store.today}.json';
                   await SharePlus.instance.share(
                     ShareParams(
-                      subject: 'Daur data',
+                      subject: tr('Daur data'),
                       files: [
                         XFile.fromData(
                           utf8.encode(store.snapshot()),
@@ -256,26 +257,26 @@ class DataScreen extends StatelessWidget {
                           children: [
                             RowLine(
                               icon: Icons.restore_rounded,
-                              title: 'Bring back the other copy',
+                              title: tr('Bring back the other copy'),
                               sub: copyLine(other.data!),
                               onTap: () async {
                                 if (!await confirmPop(
                                   context,
-                                  'Swap copies?',
-                                  '${copyLine(other.data!)}. The one you use now is kept in its place.',
-                                  'Swap',
+                                  tr('Swap copies?'),
+                                  tr('{0}. The one you use now is kept in its place.', [copyLine(other.data!)]),
+                                  tr('Swap'),
                                 )) {
                                   return;
                                 }
                                 await c.bringBackOther();
-                                if (context.mounted) _say(context, 'Copies swapped');
+                                if (context.mounted) _say(context, tr('Copies swapped'));
                               },
                             ),
                           ],
                         ),
                       ),
               ),
-              const SectionHead('Delete'),
+              SectionHead(tr('Delete')),
               RowGroup(
                 children: [
                   if (c.signedIn)
@@ -283,14 +284,14 @@ class DataScreen extends StatelessWidget {
                       icon: Icons.cloud_off_rounded,
                       color: t.alert,
                       fill: t.alertSoft,
-                      title: 'Delete my cloud data and account',
-                      sub: 'This phone keeps its data',
+                      title: tr('Delete my cloud data and account'),
+                      sub: tr('This phone keeps its data'),
                       onTap: () async {
                         if (!await _confirm(
                           context,
-                          'Delete cloud data?',
-                          'Your backup, your account and your family board place are deleted. This phone keeps everything.',
-                          'Delete',
+                          tr('Delete cloud data?'),
+                          tr('Your backup, your account and your family board place are deleted. This phone keeps everything.'),
+                          tr('Delete'),
                         )) {
                           return;
                         }
@@ -298,7 +299,7 @@ class DataScreen extends StatelessWidget {
                         if (context.mounted)
                           _say(
                             context,
-                            err ?? 'Cloud data and account deleted',
+                            err ?? tr('Cloud data and account deleted'),
                           );
                       },
                     ),
@@ -306,18 +307,18 @@ class DataScreen extends StatelessWidget {
                     icon: Icons.delete_forever_outlined,
                     color: t.alert,
                     fill: t.alertSoft,
-                    title: 'Erase this phone',
+                    title: tr('Erase this phone'),
                     sub: c.signedIn
-                        ? 'Your cloud backup stays'
-                        : 'Everything, for good',
+                        ? tr('Your cloud backup stays')
+                        : tr('Everything, for good'),
                     onTap: () async {
                       if (!await _confirm(
                         context,
-                        'Erase this phone?',
+                        tr('Erase this phone?'),
                         c.signedIn
-                            ? 'You\'ll be signed out first, so your cloud backup stays. Sign in again to bring it back.'
-                            : 'Meals, weights, gym, spending: all of it. It can\'t be undone.',
-                        'Erase',
+                            ? tr('You\'ll be signed out first, so your cloud backup stays. Sign in again to bring it back.')
+                            : tr('Meals, weights, gym, spending: all of it. It can\'t be undone.'),
+                        tr('Erase'),
                       )) {
                         return;
                       }

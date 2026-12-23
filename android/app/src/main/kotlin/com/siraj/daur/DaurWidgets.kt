@@ -87,8 +87,7 @@ class DaurMealWidget : DaurFaceWidget(R.layout.daur_widget_meal, "meal", 320f to
     override fun face(context: Context, w: Float, h: Float, data: SharedPreferences, night: Boolean) = WidgetFace.meal(context, w, h, data, slim(h), night)
     override fun extras(context: Context, views: RemoteViews, data: SharedPreferences, h: Float) {
         val done = data.getIntSafe("meal_done") == 1
-        val btn = data.getString("meal_btn", null) ?: "Log"
-        views.setOnClickPendingIntent(R.id.meal_btn, if (btn == "Open") context.openApp() else context.action("meal"))
+        views.setOnClickPendingIntent(R.id.meal_btn, if (done) context.openApp() else context.action("meal"))
         views.setViewVisibility(R.id.meal_btn, if (done) View.GONE else View.VISIBLE)
     }
 }

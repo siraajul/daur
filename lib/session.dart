@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'l10n.dart';
 import 'activity_anim.dart';
 import 'gym.dart' show askStartWeight, kgText, planTextFor;
 import 'dau.dart';
@@ -101,7 +102,7 @@ class _SessionScreenState extends State<SessionScreen> {
       return;
     }
     if (msg != null) _notes[ex] = msg;
-    _closeExercise(msg ?? '$ex done');
+    _closeExercise(msg ?? tr('{0} done', [ex]));
   }
 
   /// No strength left for the rest of the sets: what was done counts.
@@ -109,7 +110,7 @@ class _SessionScreenState extends State<SessionScreen> {
     final ex = _ex!;
     final msg = s.endExercise(ex);
     if (msg != null) _notes[ex] = msg;
-    _closeExercise(msg ?? '$ex done');
+    _closeExercise(msg ?? tr('{0} done', [ex]));
   }
 
   void _closeExercise(String said) {
@@ -143,18 +144,18 @@ class _SessionScreenState extends State<SessionScreen> {
 
   String get _nextLine {
     final ex = _ex!, p = s.plan(ex);
-    if (s.needsWeight(ex)) return '${p.reps} reps';
+    if (s.needsWeight(ex)) return tr('{0} reps', [p.reps]);
     return p.timed
-        ? '$_reps s hold'
+        ? tr('{0} s hold', [_reps])
         : _kg == 0
-        ? '$_reps reps'
-        : '$_reps × ${kgText(_kg)} kg';
+        ? tr('{0} reps', [_reps])
+        : tr('{0} × {1} kg', [_reps, kgText(_kg)]);
   }
 
   void _goLive() => Live.rest(
     end: _restEnd!,
     exercise: _ex!,
-    next: 'Set ${s.setsToday(_ex!).length + 1} · $_nextLine',
+    next: tr('Set {0} · {1}', [s.setsToday(_ex!).length + 1, _nextLine]),
   );
 
   void _rest() {
@@ -163,7 +164,7 @@ class _SessionScreenState extends State<SessionScreen> {
       _restEnd = DateTime.now().add(const Duration(seconds: restSeconds));
     });
     _goLive();
-    Live.announce(context, 'The rest timer', () {
+    Live.announce(context, tr('The rest timer'), () {
       if (_restEnd != null) _goLive();
     });
     _tick?.cancel();
@@ -193,12 +194,12 @@ class _SessionScreenState extends State<SessionScreen> {
     final v = await askNumber(
       context,
       kg
-          ? 'Weight'
+          ? tr('Weight')
           : timed
-          ? 'Seconds'
-          : 'Reps',
+          ? tr('Seconds')
+          : tr('Reps'),
       initial: kg ? kgText(_kg) : '$_reps',
-      suffix: kg ? 'kg' : null,
+      suffix: kg ? tr('kg') : null,
       decimal: kg,
       min: kg ? 0 : 1,
       max: kg ? 500 : 600,
@@ -222,7 +223,7 @@ class _SessionScreenState extends State<SessionScreen> {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: Text('$_day day', style: t.title()),
+                child: Text(tr('{0} day', [tr(_day)]), style: t.title()),
               ),
               for (final ex in _queue)
                 RowLine(
@@ -234,8 +235,8 @@ class _SessionScreenState extends State<SessionScreen> {
                   title: ex,
                   sub: s.setsToday(ex).isEmpty
                       ? planTextFor(s, ex)
-                      : '${s.setsToday(ex).length} of ${s.plan(ex).sets} sets',
-                  value: ex == _ex ? 'Now' : null,
+                      : tr('{0} of {1} sets', [s.setsToday(ex).length, s.plan(ex).sets]),
+                  value: ex == _ex ? tr('Now') : null,
                   onTap: s.exerciseDone(ex)
                       ? null
                       : () {
@@ -267,19 +268,19 @@ class _SessionScreenState extends State<SessionScreen> {
                     child: Row(
                       children: [
                         IconButton(
-                          tooltip: 'Close, keeps your sets',
+                          tooltip: tr('Close, keeps your sets'),
                           icon: Icon(Icons.close_rounded, color: t.ink),
                           onPressed: () => Navigator.pop(context),
                         ),
                         Expanded(
                           child: Text(
-                            '$_day day',
+                            tr('{0} day', [tr(_day)]),
                             style: t.body(),
                             textAlign: TextAlign.center,
                           ),
                         ),
                         IconButton(
-                          tooltip: 'All exercises',
+                          tooltip: tr('All exercises'),
                           icon: Icon(Icons.list_rounded, color: t.ink),
                           onPressed: ex == null ? null : _list,
                         ),
@@ -333,16 +334,16 @@ class _SessionScreenState extends State<SessionScreen> {
 
   Widget _empty(Daur t) => Column(
     children: [
-      const Padding(
+      Padding(
         padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
-        child: PageHeader('Gym', close: true),
+        child: PageHeader(tr('Gym'), close: true),
       ),
       Expanded(
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(32),
             child: Text(
-              'No exercises on $_day day. Add some in Plan, under Workout.',
+              tr('No exercises on {0} day. Add some in Plan, under Workout.', [tr(_day)]),
               style: t.body(),
               textAlign: TextAlign.center,
             ),
@@ -382,7 +383,7 @@ class _SessionScreenState extends State<SessionScreen> {
     return _page(
       [
         Text(
-          'Set ${n + 1} of ${p.sets}',
+          tr('Set {0} of {1}', [n + 1, p.sets]),
           style: t.body(color: t.accent, weight: FontWeight.w700),
         ),
         const SizedBox(height: 6),
@@ -394,14 +395,14 @@ class _SessionScreenState extends State<SessionScreen> {
         const SizedBox(height: 6),
         Text(
           last == null
-              ? 'First time on this one'
-              : 'Last time ${last.$2.map((x) => p.timed ? '${x.reps} s' : '${x.reps} × ${kgText(x.kg)}').join(', ')}${p.timed ? '' : ' kg'}',
+              ? tr('First time on this one')
+              : tr('Last time {0}{1}', [last.$2.map((x) => p.timed ? tr('{0} s', [x.reps]) : '${x.reps} × ${kgText(x.kg)}').join(', '), p.timed ? '' : tr(' kg')]),
           style: t.sec(),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 24),
         RollDial(
-          label: p.timed ? 'Seconds' : 'Reps',
+          label: p.timed ? tr('Seconds') : tr('Reps'),
           value: '$_reps',
           onTap: () => _type(kg: false),
           onMinus: () =>
@@ -412,7 +413,7 @@ class _SessionScreenState extends State<SessionScreen> {
         if (!p.timed && !ask) ...[
           const SizedBox(height: 10),
           RollDial(
-            label: 'kg',
+            label: tr('kg'),
             value: kgText(_kg),
             onTap: () => _type(kg: true),
             onMinus: () =>
@@ -424,7 +425,7 @@ class _SessionScreenState extends State<SessionScreen> {
         if (ask) ...[
           const SizedBox(height: 16),
           Text(
-            'Pick a weight you can lift ${p.reps} times with good form. Daur raises it from there.',
+            tr('Pick a weight you can lift {0} times with good form. Daur raises it from there.', [p.reps]),
             style: t.sec(),
             textAlign: TextAlign.center,
           ),
@@ -439,26 +440,26 @@ class _SessionScreenState extends State<SessionScreen> {
               TextButton(
                 onPressed: _undo,
                 style: quiet,
-                child: const Text('Undo last set'),
+                child: Text(tr('Undo last set')),
               ),
               TextButton(
                 onPressed: _stopHere,
                 style: quiet,
-                child: Text('Stop at $n ${n == 1 ? 'set' : 'sets'}'),
+                child: Text(tr('Stop at {0} {1}', [n, n == 1 ? tr('set') : tr('sets')])),
               ),
             ] else if (_queue.where((e) => !s.exerciseDone(e)).length > 1)
               TextButton(
                 onPressed: _later,
                 style: quiet,
-                child: const Text('Machine taken? Do it later'),
+                child: Text(tr('Machine taken? Do it later')),
               ),
           ],
         ),
         const SizedBox(height: 4),
         ask
-            ? Cta(label: 'Set your weight', onTap: _setWeight)
+            ? Cta(label: tr('Set your weight'), onTap: _setWeight)
             : Cta(
-                label: 'Done, log set ${n + 1}',
+                label: tr('Done, log set {0}', [n + 1]),
                 trailing: _nextLine,
                 onTap: _log,
               ),
@@ -496,7 +497,7 @@ class _SessionScreenState extends State<SessionScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Rest', style: t.sec()),
+              Text(tr('Rest'), style: t.sec()),
               const SizedBox(height: 4),
               Odometer(
                 text: clock(_left),
@@ -508,8 +509,8 @@ class _SessionScreenState extends State<SessionScreen> {
         const SizedBox(height: 28),
         Text(
           n == 0
-              ? 'Next exercise'
-              : 'Next · set ${n + 1} of ${s.plan(ex).sets}',
+              ? tr('Next exercise')
+              : tr('Next · set {0} of {1}', [n + 1, s.plan(ex).sets]),
           style: t.sec(),
         ),
         const SizedBox(height: 4),
@@ -522,7 +523,7 @@ class _SessionScreenState extends State<SessionScreen> {
           children: [
             Expanded(
               child: Cta(
-                label: '+15 s',
+                label: tr('+15 s'),
                 muted: true,
                 onTap: () => setState(() {
                   _restEnd = _restEnd!.add(const Duration(seconds: 15));
@@ -534,7 +535,7 @@ class _SessionScreenState extends State<SessionScreen> {
             const SizedBox(width: 10),
             Expanded(
               flex: 2,
-              child: Cta(label: 'Start now', onTap: _endRest),
+              child: Cta(label: tr('Start now'), onTap: _endRest),
             ),
           ],
         ),
@@ -560,24 +561,24 @@ class _SessionScreenState extends State<SessionScreen> {
           PopOut(
             center: const Dau(mood: DauMood.cheer, size: 128),
             items: [
-              (Icons.done_all_rounded, '${s.setsDoneOn(_queue)} sets'),
+              (Icons.done_all_rounded, tr('{0} sets', [s.setsDoneOn(_queue)])),
               if (volume > 0)
                 (
                   Icons.fitness_center_rounded,
-                  '${thousands(volume.round())} kg lifted',
+                  tr('{0} kg lifted', [thousands(volume.round())]),
                 ),
-              if (min > 0) (Icons.timer_outlined, '$min min'),
+              if (min > 0) (Icons.timer_outlined, tr('{0} min', [min])),
             ],
           ),
           const SizedBox(height: 20),
-          Text('$_day day done', style: t.x(30, weight: FontWeight.w800)),
+          Text(tr('{0} day done', [tr(_day)]), style: t.x(30, weight: FontWeight.w800)),
           const SizedBox(height: 6),
           Text(
-            'Session ${s.gymThisWeek} of ${s.gymDays.length} this week',
+            tr('Session {0} of {1} this week', [s.gymThisWeek, s.gymDays.length]),
             style: t.sec(),
           ),
           if (_notes.isNotEmpty) ...[
-            const SectionHead('Next time'),
+            SectionHead(tr('Next time')),
             RowGroup(
               children: [
                 for (final e in _notes.entries)
@@ -590,7 +591,7 @@ class _SessionScreenState extends State<SessionScreen> {
             ),
           ],
         ],
-        [Cta(label: 'Back to today', onTap: () => Navigator.pop(context))],
+        [Cta(label: tr('Back to today'), onTap: () => Navigator.pop(context))],
       ),
     );
   }

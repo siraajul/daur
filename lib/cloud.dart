@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'l10n.dart';
 import 'plan.dart';
 import 'store.dart';
 
@@ -87,21 +88,21 @@ class Cloud extends ChangeNotifier {
       } else {
         final account = await GoogleSignIn.instance.authenticate();
         final idToken = account.authentication.idToken;
-        if (idToken == null) return await _fail('Google did not return a sign-in token. Try again.');
+        if (idToken == null) return await _fail(tr('Google did not return a sign-in token. Try again.'));
         await _auth.signInWithCredential(GoogleAuthProvider.credential(idToken: idToken));
       }
       return null;
     } on GoogleSignInException catch (e) {
       if (e.code == GoogleSignInExceptionCode.canceled) return null;
-      return await _fail('Google sign-in failed (${e.code.name}).');
+      return await _fail(tr('Google sign-in failed ({0}).', [e.code.name]));
     } on FirebaseAuthException catch (e) {
       return await _fail(
         e.code == 'network-request-failed'
-            ? 'No internet. Daur keeps working offline; sign in later.'
-            : 'Sign-in failed (${e.code}).',
+            ? tr('No internet. Daur keeps working offline; sign in later.')
+            : tr('Sign-in failed ({0}).', [e.code]),
       );
     } catch (e) {
-      return await _fail('Sign-in failed: $e');
+      return await _fail(tr('Sign-in failed: {0}', [e]));
     } finally {
       _set(busy: false);
     }
@@ -111,7 +112,7 @@ class Cloud extends ChangeNotifier {
   /// Google may ask to sign in again first (a recent sign-in is required to delete an account).
   Future<String?> deleteAccount() async {
     final u = user, s = _store;
-    if (u == null || s == null) return 'Not signed in.';
+    if (u == null || s == null) return tr('Not signed in.');
     _debounce?.cancel();
     for (final kind in const ['family', 'friends']) {
       if (s.boardId(kind) != null) await leaveBoard(kind);
@@ -139,7 +140,7 @@ class Cloud extends ChangeNotifier {
       notifyListeners();
       return null;
     } catch (e) {
-      return 'Couldn\'t delete: $e';
+      return tr('Couldn\'t delete: {0}', [e]);
     } finally {
       _deleting = false;
     }
@@ -192,7 +193,7 @@ class Cloud extends ChangeNotifier {
 
   Future<void> _ask(String remote) async {
     conflict = remote;
-    await _fail('Two copies. Choose one in Your data.');
+    await _fail(tr('Two copies. Choose one in Your data.'));
   }
 
   /// Keep the cloud copy or this phone's. The other one can be brought back from Your data.
@@ -233,7 +234,7 @@ class Cloud extends ChangeNotifier {
 
   Future<void> _enqueue(Future<void> Function() job) =>
       _queue = _queue.then((_) => job()).catchError((Object e) async {
-        await _fail('Sync failed: $e');
+        await _fail(tr('Sync failed: {0}', [e]));
       });
 
   void _onLocalChange() {
@@ -254,11 +255,11 @@ class Cloud extends ChangeNotifier {
   /// No internet: say so, and try again on its own.
   Future<void> _syncFailed(Object e, String what) async {
     if (e is FirebaseException && e.code == 'unavailable') {
-      await _fail('Offline. Backs up when you\'re online.');
+      await _fail(tr('Offline. Backs up when you\'re online.'));
       _debounce?.cancel();
       _debounce = Timer(const Duration(minutes: 1), _push);
     } else {
-      await _fail('$what failed: $e');
+      await _fail(tr('{0} failed: {1}', [what, e]));
     }
   }
 
@@ -306,7 +307,7 @@ class Cloud extends ChangeNotifier {
       await _upload();
     } catch (e) {
       _pulling = false;
-      await _syncFailed(e, 'Sync');
+      await _syncFailed(e, tr('Sync'));
     }
   }
 
@@ -332,7 +333,7 @@ class Cloud extends ChangeNotifier {
     if (u == null || s == null || _deleting || conflict != null || s.ownerUid != u.uid) return;
     final data = s.snapshot(), at = s.savedAt;
     if (utf8.encode(data).length > _maxBytes) {
-      await _fail('Too much data to back up (${data.length ~/ 1000} KB).');
+      await _fail(tr('Too much data to back up ({0} KB).', [data.length ~/ 1000]));
       return;
     }
     try {
@@ -353,7 +354,7 @@ class Cloud extends ChangeNotifier {
       await _remember(u.uid, {at});
       _set(synced: true);
     } catch (e) {
-      await _syncFailed(e, 'Backup');
+      await _syncFailed(e, tr('Backup'));
       return;
     }
     await pushBoard();
@@ -405,7 +406,7 @@ class Cloud extends ChangeNotifier {
   /// A new board with a random 8-character code to share (no 0/O or 1/I to misread).
   Future<String?> createBoard(String kind) async {
     final u = user, s = _store;
-    if (u == null || s == null) return 'Sign in first.';
+    if (u == null || s == null) return tr('Sign in first.');
     const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     final r = Random.secure();
     final code = List.generate(8, (_) => abc[r.nextInt(abc.length)]).join();
@@ -420,17 +421,17 @@ class Cloud extends ChangeNotifier {
       await pushBoard();
       return null;
     } catch (e) {
-      return 'Couldn\'t create it: $e';
+      return tr('Couldn\'t create it: {0}', [e]);
     }
   }
 
   Future<String?> joinBoard(String kind, String input) async {
     final u = user, s = _store;
-    if (u == null || s == null) return 'Sign in first.';
+    if (u == null || s == null) return tr('Sign in first.');
     final code = input.trim().toUpperCase();
-    if (!RegExp(r'^[A-HJ-NP-Z2-9]{8}$').hasMatch(code)) return 'A code is 8 letters and numbers.';
+    if (!RegExp(r'^[A-HJ-NP-Z2-9]{8}$').hasMatch(code)) return tr('A code is 8 letters and numbers.');
     if (code == s.boardId(kind == 'friends' ? 'family' : 'friends')) {
-      return 'That\'s your ${kind == 'friends' ? 'family' : 'friends\''} board.';
+      return tr('That\'s your {0} board.', [kind == 'friends' ? tr('family') : tr('friends\'')]);
     }
     try {
       await _family(code).update({
@@ -441,7 +442,7 @@ class Cloud extends ChangeNotifier {
       await pushBoard();
       return null;
     } on FirebaseException catch (e) {
-      return e.code == 'not-found' ? 'No board with that code.' : 'Couldn\'t join (${e.code}). Is the board full (20)?';
+      return e.code == 'not-found' ? tr('No board with that code.') : tr('Couldn\'t join ({0}). Is the board full (20)?', [e.code]);
     }
   }
 
@@ -507,7 +508,7 @@ class Cloud extends ChangeNotifier {
   /// A code for a helper with [role] ('diet', 'trainer' or 'partner'), reusable until revoked.
   Future<String?> createInvite(String role) async {
     final u = user, s = _store;
-    if (u == null || s == null) return 'Sign in first.';
+    if (u == null || s == null) return tr('Sign in first.');
     const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     final r = Random.secure();
     final code = List.generate(8, (_) => abc[r.nextInt(abc.length)]).join();
@@ -522,7 +523,7 @@ class Cloud extends ChangeNotifier {
       await pushCoaching();
       return null;
     } catch (e) {
-      return 'Couldn\'t make a code: $e';
+      return tr('Couldn\'t make a code: {0}', [e]);
     }
   }
 
@@ -540,14 +541,14 @@ class Cloud extends ChangeNotifier {
   /// Join someone as their helper with the code they shared. Returns an error message or null.
   Future<String?> joinAsHelper(String input) async {
     final u = user, s = _store;
-    if (u == null || s == null) return 'Sign in first.';
+    if (u == null || s == null) return tr('Sign in first.');
     final code = input.trim().toUpperCase();
-    if (!RegExp(r'^[A-HJ-NP-Z2-9]{8}$').hasMatch(code)) return 'A code is 8 letters and numbers.';
+    if (!RegExp(r'^[A-HJ-NP-Z2-9]{8}$').hasMatch(code)) return tr('A code is 8 letters and numbers.');
     try {
       final inv = (await _db.collection('invites').doc(code).get()).data();
-      if (inv == null) return 'No invite with that code.';
+      if (inv == null) return tr('No invite with that code.');
       final owner = inv['ownerUid'] as String, role = inv['role'] as String;
-      if (owner == u.uid) return 'That\'s your own code: share it with your helper.';
+      if (owner == u.uid) return tr('That\'s your own code: share it with your helper.');
       // a partner sees this person back: hand over our own partner code with the join
       if (role == 'partner' && s.inviteCodes['partner'] == null) {
         final e = await createInvite('partner');
@@ -565,7 +566,7 @@ class Cloud extends ChangeNotifier {
       s.addHelping(owner, name, role);
       return null;
     } on FirebaseException catch (e) {
-      return 'Couldn\'t join (${e.code}).';
+      return tr('Couldn\'t join ({0}).', [e.code]);
     }
   }
 
@@ -644,7 +645,7 @@ class Cloud extends ChangeNotifier {
   Future<String?> addNote(String owner, String text, String role) async {
     final u = user;
     final t = text.trim();
-    if (u == null) return 'Sign in first.';
+    if (u == null) return tr('Sign in first.');
     if (t.isEmpty) return null;
     try {
       await _coach(owner).collection('notes').add({
@@ -656,7 +657,7 @@ class Cloud extends ChangeNotifier {
       });
       return null;
     } catch (e) {
-      return 'Couldn\'t send: $e';
+      return tr('Couldn\'t send: {0}', [e]);
     }
   }
 
@@ -716,7 +717,7 @@ class Cloud extends ChangeNotifier {
         final undo = s.snapshot();
         final by = d['byName'] as String? ?? 'Your trainer';
         s.setChart(chart, by: by, changes: [for (final c in d['changes'] as List? ?? const []) c as String], at: at);
-        planEvents.value = (text: 'New diet chart from $by', undo: undo, kind: 'diet', at: at);
+        planEvents.value = (text: tr('New diet chart from {0}', [by]), undo: undo, kind: 'diet', at: at);
       } catch (e) {
         debugPrint('Cloud.diet: $e');
       }
@@ -733,7 +734,7 @@ class Cloud extends ChangeNotifier {
           changes: [for (final c in d['changes'] as List? ?? const []) c as String],
           at: at,
         );
-        planEvents.value = (text: 'New workout from $by', undo: undo, kind: 'gym', at: at);
+        planEvents.value = (text: tr('New workout from {0}', [by]), undo: undo, kind: 'gym', at: at);
       } catch (e) {
         debugPrint('Cloud.gym: $e');
       }
@@ -746,7 +747,7 @@ class Cloud extends ChangeNotifier {
       final said = s.applyCook(Map<String, int>.from(d['picks'] as Map), at: at);
       if (said.isNotEmpty) {
         planEvents.value = (
-          text: '${d['byName'] ?? 'Your helper'} is cooking · ${said.join(', ')}',
+          text: tr('{0} is cooking · {1}', [d['byName'] ?? tr('Your helper'), said.join(', ')]),
           undo: undo,
           kind: 'cook',
           at: at,
@@ -758,7 +759,7 @@ class Cloud extends ChangeNotifier {
   /// The trainer (or the owner) saves [owner]'s diet chart; [changes] says what changed, briefly.
   Future<String?> saveChart(String owner, List<Meal> chart, List<String> changes) async {
     final u = user;
-    if (u == null) return 'Sign in first.';
+    if (u == null) return tr('Sign in first.');
     try {
       await _plan(owner, 'diet').set({
         'data': jsonEncode([for (final m in chart) m.toJson()]),
@@ -769,14 +770,14 @@ class Cloud extends ChangeNotifier {
       });
       return null;
     } on FirebaseException catch (e) {
-      return 'Couldn\'t save (${e.code}).';
+      return tr('Couldn\'t save ({0}).', [e.code]);
     }
   }
 
   /// The trainer saves [owner]'s workout ([Store.workout] shape); [changes] says what changed.
   Future<String?> saveWorkout(String owner, Map<String, List<List<Object>>> workout, List<String> changes) async {
     final u = user;
-    if (u == null) return 'Sign in first.';
+    if (u == null) return tr('Sign in first.');
     try {
       await _plan(owner, 'gym').set({
         'data': jsonEncode(workout),
@@ -787,14 +788,14 @@ class Cloud extends ChangeNotifier {
       });
       return null;
     } on FirebaseException catch (e) {
-      return 'Couldn\'t save (${e.code}).';
+      return tr('Couldn\'t save ({0}).', [e.code]);
     }
   }
 
   /// A helper picks what to cook for [mealId] today; picks for other meals today stay.
   Future<String?> pickToCook(String owner, String mealId, int option) async {
     final u = user;
-    if (u == null) return 'Sign in first.';
+    if (u == null) return tr('Sign in first.');
     final today = dayKey(DateTime.now());
     try {
       final cur = (await _plan(owner, 'cook').get()).data();
@@ -809,7 +810,7 @@ class Cloud extends ChangeNotifier {
       });
       return null;
     } on FirebaseException catch (e) {
-      return 'Couldn\'t save (${e.code}).';
+      return tr('Couldn\'t save ({0}).', [e.code]);
     }
   }
 

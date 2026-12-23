@@ -1,3 +1,4 @@
+import 'l10n.dart' as l10n;
 import 'foods.dart' show foods;
 import 'plan.dart' show MealOption;
 
@@ -10,6 +11,9 @@ class Find {
   final String food; // its plainest dish in the food list (foods.dart)
   final (int, int)? season; // first and last month, when it can't be had all year
   const Find(this.id, this.name, this.bn, this.words, this.food, {this.fish = false, this.season});
+
+  /// As shown: its Bangla name in Bangla.
+  String get label => l10n.bn ? bn : name;
 
   bool inSeason(int month) => season == null || (month >= season!.$1 && month <= season!.$2);
 }

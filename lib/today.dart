@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'l10n.dart';
 import 'dau.dart';
 import 'activity_anim.dart';
 import 'burn.dart';
@@ -26,21 +27,21 @@ import 'ui.dart';
 import 'visuals.dart';
 import 'water_walk.dart';
 
-const _months = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
+List<String> get _months => [
+  tr('Jan'),
+  tr('Feb'),
+  tr('Mar'),
+  tr('Apr'),
+  tr('May'),
+  tr('Jun'),
+  tr('Jul'),
+  tr('Aug'),
+  tr('Sep'),
+  tr('Oct'),
+  tr('Nov'),
+  tr('Dec'),
 ];
-const _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+List<String> get _days => [tr('Mon'), tr('Tue'), tr('Wed'), tr('Thu'), tr('Fri'), tr('Sat'), tr('Sun')];
 String niceDate(DateTime d) =>
     '${_days[d.weekday - 1]} ${d.day} ${_months[d.month - 1]}';
 String thousands(int n) =>
@@ -49,18 +50,18 @@ String thousands(int n) =>
 /// "Junk this week" line, shared by Today, the meal sheet and the Food tab.
 (String, String) junkStatus(Store s, {int adding = 0}) {
   final n = s.junkThisWeek + adding, a = s.junkAllowance;
-  final resets = 'resets ${niceDate(s.weekResets)}';
+  final resets = tr('resets {0}', [niceDate(s.weekResets)]);
   if (a == 0) {
     return (
-      n == 0 ? 'No junk this week' : 'Junk this week: $n',
-      'Month 1: keep junk to a minimum · $resets',
+      n == 0 ? tr('No junk this week') : tr('Junk this week: {0}', [n]),
+      tr('Month 1: keep junk to a minimum · {0}', [resets]),
     );
   }
   return (
     n > a
-        ? 'Junk this week: $n, over the 1 allowed'
-        : 'Junk this week: $n of 1',
-    '1 controlled meal a week · $resets',
+        ? tr('Junk this week: {0}, over the 1 allowed', [n])
+        : tr('Junk this week: {0} of 1', [n]),
+    tr('1 controlled meal a week · {0}', [resets]),
   );
 }
 
@@ -74,7 +75,7 @@ void undoToast(BuildContext context, String msg, VoidCallback undo) =>
           margin: const EdgeInsets.fromLTRB(16, 0, 88, 12),
           duration: const Duration(seconds: 5),
           persist: false, // with an action it would otherwise stay until tapped
-          action: SnackBarAction(label: 'Undo', onPressed: undo),
+          action: SnackBarAction(label: tr('Undo'), onPressed: undo),
         ),
       );
 
@@ -105,7 +106,7 @@ void logPlanned(BuildContext context, Store s, Meal meal) {
       : HapticFeedback.mediumImpact();
   undoToast(
     context,
-    '${meal.name} logged: ${s.chosen(meal).name}',
+    tr('{0} logged: {1}', [tr(meal.name), tr(s.chosen(meal).name)]),
     () => s.restore(snap),
   );
 }
@@ -118,12 +119,12 @@ void _letGo(BuildContext context, Store s, DayStep x) {
   undoToast(
     context,
     x.id == 'burn'
-        ? 'Let go. Tomorrow is a normal day'
+        ? tr('Let go. Tomorrow is a normal day')
         : x.id != 'gym'
-        ? '${x.title}: skipped today'
+        ? tr('{0}: skipped today', [x.title])
         : s.gymToday
-        ? 'Session ended, your sets are kept'
-        : 'Rest day today',
+        ? tr('Session ended, your sets are kept')
+        : tr('Rest day today'),
     () => s.restore(snap),
   );
 }
@@ -144,7 +145,7 @@ void logSleep(BuildContext context, Store s, int minutes) {
   HapticFeedback.mediumImpact();
   undoToast(
     context,
-    'Slept ${minutes ~/ 60} h${minutes % 60 == 0 ? '' : ' ${minutes % 60} min'}',
+    tr('Slept {0} h{1}', [minutes ~/ 60, minutes % 60 == 0 ? '' : tr(' {0} min', [minutes % 60])]),
     () => s.restore(snap),
   );
 }
@@ -162,13 +163,13 @@ Future<void> enterSteps(
 ) async {
   final v = await askNumber(
     context,
-    'Steps today',
+    tr('Steps today'),
     initial: store.manualSteps?.toString(),
-    hint: 'From your step counter',
+    hint: tr('From your step counter'),
     max: 100000,
     side: Steps.supported
         ? (
-            'Connect Health',
+            tr('Connect Health'),
             () async {
               // Health Connect missing (Android 9–13): open its store page; otherwise ask for access
               await Steps.available()
@@ -292,9 +293,9 @@ class _TodayScreenState extends State<TodayScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Day ${s.lap}', style: t.title()),
+                        Text(tr('Day {0}', [s.lap]), style: t.title()),
                         Text(
-                          '${niceDate(now)} · week ${s.cutWeek} of ${laps ~/ 7}',
+                          tr('{0} · week {1} of {2}', [niceDate(now), s.cutWeek, laps ~/ 7]),
                           style: t.meta(),
                         ),
                       ],
@@ -343,7 +344,7 @@ class _TodayScreenState extends State<TodayScreen> {
           if (s.fishMeal != null) FishAsk(store: s) else CoachCard(store: s, dayDone: step == null),
           NoteCard(store: s),
           if (s.fastPlan != null || s.ramadan) FastBar(store: s),
-          SectionHead('Your day', side: '$done of $counted done'),
+          SectionHead(tr('Your day'), side: tr('{0} of {1} done', [done, counted])),
           for (final (i, x) in day.indexed)
             _PathRow(
               store: s,
@@ -359,17 +360,17 @@ class _TodayScreenState extends State<TodayScreen> {
           for (final (i, e) in s.extras.indexed)
             _Line(
               lead: IconDisc(foodIcon(e.name, e.cat), size: 40, rare: e.rare),
-              title: e.qty == 1 ? e.name : '${qtyText(e.qty)} × ${e.name}',
-              sub: 'Extra · ${e.totalKcal} kcal',
+              title: e.qty == 1 ? tr(e.name) : '${qtyText(e.qty)} × ${tr(e.name)}',
+              sub: tr('Extra · {0} kcal', [e.totalKcal]),
               action: IconButton(
-                tooltip: 'Remove ${e.name}',
+                tooltip: tr('Remove {0}', [tr(e.name)]),
                 icon: Icon(Icons.close_rounded, color: t.ink2),
                 onPressed: () {
                   final snap = s.snapshot();
                   s.removeExtra(i);
                   undoToast(
                     context,
-                    '${e.name} removed',
+                    tr('{0} removed', [tr(e.name)]),
                     () => s.restore(snap),
                   );
                 },
@@ -400,7 +401,7 @@ class _TodayScreenState extends State<TodayScreen> {
               child: TextButton(
                 onPressed: () => showDayEnd(context, s),
                 child: Text(
-                  'End the day',
+                  tr('End the day'),
                   style: t.sec(t.accent).copyWith(fontWeight: FontWeight.w700),
                 ),
               ),
@@ -410,7 +411,7 @@ class _TodayScreenState extends State<TodayScreen> {
               child: TextButton(
                 onPressed: () => openSession(context, s),
                 child: Text(
-                  'No gym today · train anyway',
+                  tr('No gym today · train anyway'),
                   style: t.sec(t.accent).copyWith(fontWeight: FontWeight.w700),
                 ),
               ),
@@ -442,26 +443,26 @@ class _NowCard extends StatelessWidget {
 
   /// "Now", "Next · 13:00", or "Earlier · 08:00" for a meal whose time has gone.
   String get _when {
-    if (step.state == DayState.later) return 'Next · ${step.time}';
+    if (step.state == DayState.later) return tr('Next · {0}', [step.time]);
     final t = now.hour * 60 + now.minute;
     if (step.end != null && t > step.end! && step.end! > step.at) {
-      return 'Earlier · ${step.time}';
+      return tr('Earlier · {0}', [step.time]);
     }
     return step.meal == null
-        ? 'Now'
-        : 'Now · until ${step.meal!.window.split('–').last}';
+        ? tr('Now')
+        : tr('Now · until {0}', [step.meal!.window.split('–').last]);
   }
 
   @override
   Widget build(BuildContext context) {
     final t = Daur.of(context), s = store, m = step.meal;
     final quiet = t.onAccent.withValues(alpha: .8);
-    final late = step.state == DayState.due && _when.startsWith('Earlier');
+    final late = step.state == DayState.due && _when == tr('Earlier · {0}', [step.time]);
     final List<Widget> body;
     final String title;
     switch (step.id) {
       case 'sleep':
-        title = 'How long did you sleep?';
+        title = tr('How long did you sleep?');
         body = [
           const SizedBox(height: 8),
           Row(
@@ -469,7 +470,7 @@ class _NowCard extends StatelessWidget {
               for (final h in const [6, 7, 8]) ...[
                 Expanded(
                   child: _OnGreen(
-                    label: '$h h',
+                    label: tr('{0} h', [h]),
                     onTap: () => logSleep(context, s, h * 60),
                   ),
                 ),
@@ -477,7 +478,7 @@ class _NowCard extends StatelessWidget {
               ],
               Expanded(
                 child: _OnGreen(
-                  label: 'Other',
+                  label: tr('Other'),
                   quiet: true,
                   onTap: () async {
                     final m = await askSleep(context);
@@ -489,21 +490,21 @@ class _NowCard extends StatelessWidget {
           ),
         ];
       case 'weigh':
-        title = 'Weigh in';
+        title = tr('Weigh in');
         body = [
           Text(
             s.latestKg == null
-                ? 'After the bathroom, before breakfast'
-                : 'Last ${s.latestKg!.toStringAsFixed(1)} kg · before breakfast',
+                ? tr('After the bathroom, before breakfast')
+                : tr('Last {0} kg · before breakfast', [s.latestKg!.toStringAsFixed(1)]),
             style: t.body(color: quiet, weight: FontWeight.w500),
           ),
           const SizedBox(height: 16),
-          _OnGreen(label: 'Enter weight', wide: true, onTap: onOpen),
+          _OnGreen(label: tr('Enter weight'), wide: true, onTap: onOpen),
         ];
       case 'gym':
         final list = s.dayExercises;
         final sets = s.setsDoneOn(list);
-        title = '${s.gymDay} day';
+        title = tr('{0} day', [tr(s.gymDay)]);
         body = [
           Text(
             list.join(' · '),
@@ -514,10 +515,10 @@ class _NowCard extends StatelessWidget {
           const SizedBox(height: 16),
           _OnGreen(
             wide: true,
-            label: sets == 0 ? 'Start session' : 'Continue session',
+            label: sets == 0 ? tr('Start session') : tr('Continue session'),
             trailing: sets == 0
-                ? '${s.setsPlannedOn(list)} sets'
-                : '$sets of ${s.setsPlannedOn(list)}',
+                ? tr('{0} sets', [s.setsPlannedOn(list)])
+                : tr('{0} of {1}', [sets, s.setsPlannedOn(list)]),
             onTap: onOpen,
           ),
         ];
@@ -535,12 +536,12 @@ class _NowCard extends StatelessWidget {
       case 'walk':
         final walked = steps ?? s.stepsToday;
         final togo = (s.stepTargetOn(s.today) - walked).clamp(0, 1 << 30);
-        title = '${thousands(togo)} steps to go';
+        title = tr('{0} steps to go', [thousands(togo)]);
         body = [
           Text(
             togo <= 105 * 59
-                ? 'About ${(togo / 105).ceil()} min of walking'
-                : 'About ${hoursMinutes((togo / 105).ceil())} of walking',
+                ? tr('About {0} min of walking', [(togo / 105).ceil()])
+                : tr('About {0} of walking', [hoursMinutes((togo / 105).ceil())]),
             style: t.body(color: quiet, weight: FontWeight.w500),
           ),
           const SizedBox(height: 16),
@@ -548,13 +549,13 @@ class _NowCard extends StatelessWidget {
             children: [
               if (steps == null) ...[
                 Expanded(
-                  child: _OnGreen(label: 'Enter steps', onTap: onSteps),
+                  child: _OnGreen(label: tr('Enter steps'), onTap: onSteps),
                 ),
                 const SizedBox(width: 8),
               ],
               Expanded(
                 child: _OnGreen(
-                  label: 'See the walk',
+                  label: tr('See the walk'),
                   quiet: steps == null,
                   onTap: onOpen,
                 ),
@@ -565,16 +566,16 @@ class _NowCard extends StatelessWidget {
       default:
         final opt = s.chosen(m!);
         title = late
-            ? 'Did you have ${m.id == 'm3' ? 'a ' : ''}${m.name.toLowerCase()}?'
-            : m.name;
+            ? tr('Did you have {0}{1}?', [m.id == 'm3' ? tr('a ') : '', tr(m.name).toLowerCase()])
+            : tr(m.name);
         body = [
           Text(
-            opt.items.join(', '),
+            opt.items.map(tr).join(', '),
             style: t.body(color: quiet, weight: FontWeight.w500),
           ),
           const SizedBox(height: 6),
           Text(
-            '${s.optKcal(m, opt)} kcal · ${s.optProtein(m, opt)} g protein',
+            tr('{0} kcal · {1} g protein', [s.optKcal(m, opt), s.optProtein(m, opt)]),
             style: t.body(color: t.onAccent),
           ),
           const SizedBox(height: 14),
@@ -586,14 +587,14 @@ class _NowCard extends StatelessWidget {
             children: [
               Expanded(
                 child: _OnGreen(
-                  label: 'Ate this',
+                  label: tr('Ate this'),
                   onTap: () => logPlanned(context, s, m),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: _OnGreen(
-                  label: 'Something else',
+                  label: tr('Something else'),
                   quiet: true,
                   onTap: () => openMeal(
                     context,
@@ -635,12 +636,12 @@ class _NowCard extends StatelessWidget {
                 ),
                 child: Text(
                   step.id == 'burn'
-                      ? 'Let it go'
+                      ? tr('Let it go')
                       : step.id != 'gym'
-                      ? 'Skip'
+                      ? tr('Skip')
                       : s.gymToday
-                      ? 'End here'
-                      : 'Not today',
+                      ? tr('End here')
+                      : tr('Not today'),
                   style: t.sec(t.onAccent),
                 ),
               ),
@@ -743,11 +744,11 @@ class _BurnBodyState extends State<_BurnBody> {
         Text(
           [
             s.movedKcal < 20
-                ? 'You\'re ${thousands(over)} over.'
-                : 'You\'re ${thousands(over)} over and have moved ${thousands(s.movedKcal)} off.',
+                ? tr('You\'re {0} over.', [thousands(over)])
+                : tr('You\'re {0} over and have moved {1} off.', [thousands(over), thousands(s.movedKcal)]),
             s.burnLeft > ask
-                ? 'This much is plenty for one day.'
-                : 'Any one of these does it.',
+                ? tr('This much is plenty for one day.')
+                : tr('Any one of these does it.'),
           ].join(' '),
           style: t.body(color: quiet, weight: FontWeight.w500),
         ),
@@ -763,7 +764,7 @@ class _BurnBodyState extends State<_BurnBody> {
         const SizedBox(height: 10),
         Text(
           _i == 0
-              ? 'About ${thousands(walkSteps(s.minutesFor(ask, way.$4)))} steps, brisk'
+              ? tr('About {0} steps, brisk', [thousands(walkSteps(s.minutesFor(ask, way.$4)))])
               : way.$3[0].toUpperCase() + way.$3.substring(1),
           style: t.body(color: t.onAccent),
         ),
@@ -773,9 +774,9 @@ class _BurnBodyState extends State<_BurnBody> {
             Expanded(
               child: _OnGreen(
                 label: switch (_i) {
-                  0 => widget.steps == null ? 'Enter steps' : 'See the walk',
-                  1 => 'Start treadmill',
-                  _ => 'I did it',
+                  0 => widget.steps == null ? tr('Enter steps') : tr('See the walk'),
+                  1 => tr('Start treadmill'),
+                  _ => tr('I did it'),
                 },
                 onTap: () => startWay(
                   context,
@@ -788,7 +789,7 @@ class _BurnBodyState extends State<_BurnBody> {
             const SizedBox(width: 8),
             Expanded(
               child: _OnGreen(
-                label: 'Details',
+                label: tr('Details'),
                 quiet: true,
                 onTap: widget.onAll,
               ),
@@ -808,7 +809,7 @@ class _Choices extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _Pills(
-    labels: [for (final o in meal.options) o.name],
+    labels: [for (final o in meal.options) tr(o.name)],
     picked: meal.options.indexOf(store.chosen(meal)),
     onPick: (i) => store.choose(meal, i),
   );
@@ -908,27 +909,27 @@ class _Closed extends StatelessWidget {
               (
                 Icons.local_fire_department_outlined,
                 over
-                    ? '${thousands(-left)} kcal over'
-                    : '${thousands(s.kcal)} kcal',
+                    ? tr('{0} kcal over', [thousands(-left)])
+                    : tr('{0} kcal', [thousands(s.kcal)]),
               ),
-              (Icons.egg_alt_outlined, '${s.protein} g protein'),
-              (Icons.water_drop_outlined, '${litres(s.water)} L'),
+              (Icons.egg_alt_outlined, tr('{0} g protein', [s.protein])),
+              (Icons.water_drop_outlined, tr('{0} L', [litres(s.water)])),
               if (s.sleepMin != null)
                 (
                   Icons.bedtime_outlined,
-                  '${(s.sleepMin! / 60).toStringAsFixed(1)} h',
+                  tr('{0} h', [(s.sleepMin! / 60).toStringAsFixed(1)]),
                 ),
-              if (s.gymToday) (Icons.fitness_center_rounded, 'Trained'),
+              if (s.gymToday) (Icons.fitness_center_rounded, tr('Trained')),
               if (s.weighedToday)
                 (
                   Icons.monitor_weight_outlined,
-                  '${s.latestKg!.toStringAsFixed(1)} kg',
+                  tr('{0} kg', [s.latestKg!.toStringAsFixed(1)]),
                 ),
             ],
           ),
           const SizedBox(height: 10),
           Text(
-            'Day ${s.lap} is done',
+            tr('Day {0} is done', [s.lap]),
             style: t.x(26, weight: FontWeight.w800),
             textAlign: TextAlign.center,
           ),
@@ -936,7 +937,7 @@ class _Closed extends StatelessWidget {
             TextButton(
               onPressed: () => showDayEnd(context, s),
               child: Text(
-                'See tomorrow',
+                tr('See tomorrow'),
                 style: t.sec(t.accent).copyWith(fontWeight: FontWeight.w700),
               ),
             ),
@@ -972,13 +973,13 @@ class _Balance extends StatelessWidget {
         children: [
           Expanded(
             child: Panel(
-              semantics: 'Opens ${s.gaining ? 'Fuel' : 'Burn'}',
+              semantics: tr('Opens {0}', [s.gaining ? tr('Fuel') : tr('Burn')]),
               onTap: onFood,
               padding: const EdgeInsets.all(14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  label(Icons.local_fire_department_outlined, 'Food'),
+                  label(Icons.local_fire_department_outlined, tr('Food')),
                   const SizedBox(height: 8),
                   FittedBox(
                     fit: BoxFit.scaleDown,
@@ -996,14 +997,14 @@ class _Balance extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 5),
-                        Text(over ? 'kcal over' : 'kcal left', style: t.sec()),
+                        Text(over ? tr('kcal over') : tr('kcal left'), style: t.sec()),
                       ],
                     ),
                   ),
                   Text(
                     settled
-                        ? '${thousands(s.movedKcal)} moved off'
-                        : 'Protein ${s.protein} of ${s.proteinRange.$1} g',
+                        ? tr('{0} moved off', [thousands(s.movedKcal)])
+                        : tr('Protein {0} of {1} g', [s.protein, s.proteinRange.$1]),
                     style: t.meta(settled ? t.accent : null),
                   ),
                   const Spacer(),
@@ -1029,10 +1030,10 @@ class _Balance extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        label(Icons.water_drop_outlined, 'Water'),
+                        label(Icons.water_drop_outlined, tr('Water')),
                         const SizedBox(height: 8),
                         Odometer(
-                          text: '${litres(s.water)} L',
+                          text: tr('{0} L', [litres(s.water)]),
                           style: t.x(26, weight: FontWeight.w800),
                         ),
                         Row(
@@ -1040,7 +1041,7 @@ class _Balance extends StatelessWidget {
                           children: [
                             Expanded(
                               child: Text(
-                                'of ${litres(s.waterGoal)} L',
+                                tr('of {0} L', [litres(s.waterGoal)]),
                                 style: t.meta(),
                               ),
                             ),
@@ -1048,7 +1049,7 @@ class _Balance extends StatelessWidget {
                                 ? const _Tick(on: true)
                                 : RoundAction(
                                     icon: Icons.add_rounded,
-                                    label: 'Add a glass',
+                                    label: tr('Add a glass'),
                                     onTap: () => addGlass(context, s),
                                   ),
                           ],
@@ -1089,36 +1090,36 @@ class _PathRow extends StatelessWidget {
     final s = store, m = step.meal;
     if (m != null) {
       if (step.state == DayState.passed) {
-        return s.skipped.contains(m.id) ? 'Skipped' : 'Fasting';
+        return s.skipped.contains(m.id) ? tr('Skipped') : tr('Fasting');
       }
-      return '${s.mealLabel(m)} · ${s.mealKcal(m)} kcal';
+      return tr('{0} · {1} kcal', [foodLine(s.mealLabel(m)), s.mealKcal(m)]);
     }
     if (step.state == DayState.passed && step.id != 'gym') {
-      return step.id == 'burn' ? 'Let go' : 'Skipped';
+      return step.id == 'burn' ? tr('Let go') : tr('Skipped');
     }
     switch (step.id) {
       case 'sleep':
         final min = s.sleepMin;
         return min == null
-            ? 'Aim for 7–8 hours'
-            : '${min ~/ 60} h ${(min % 60).toString().padLeft(2, '0')} min';
+            ? tr('Aim for 7–8 hours')
+            : tr('{0} h {1} min', [min ~/ 60, (min % 60).toString().padLeft(2, '0')]);
       case 'weigh':
         return s.weighedToday
-            ? '${s.latestKg!.toStringAsFixed(1)} kg'
-            : 'Before breakfast';
+            ? tr('{0} kg', [s.latestKg!.toStringAsFixed(1)])
+            : tr('Before breakfast');
       case 'gym':
         final list = s.dayExercises, n = s.setsDoneOn(list);
         return step.state == DayState.passed
-            ? 'Resting today'
+            ? tr('Resting today')
             : n > 0
-            ? '$n of ${s.setsPlannedOn(list)} sets'
-            : '${list.length} exercises';
+            ? tr('{0} of {1} sets', [n, s.setsPlannedOn(list)])
+            : tr('{0} exercises', [list.length]);
       case 'burn':
         return step.state == DayState.done
-            ? '${thousands(s.movedKcal)} kcal moved today'
-            : '${hoursMinutes(s.minutesFor(s.burnAsk, burnWays.first.$4))} of walking, or another way';
+            ? tr('{0} kcal moved today', [thousands(s.movedKcal)])
+            : tr('{0} of walking, or another way', [hoursMinutes(s.minutesFor(s.burnAsk, burnWays.first.$4))]);
       default:
-        return '${thousands(steps ?? s.stepsToday)} of ${thousands(s.stepTargetOn(s.today))} steps';
+        return tr('{0} of {1} steps', [thousands(steps ?? s.stepsToday), thousands(s.stepTargetOn(s.today))]);
     }
   }
 
@@ -1208,8 +1209,8 @@ class _PathRow extends StatelessWidget {
                                     ? s.done[m.id]!
                                     : current
                                     ? step.state == DayState.due
-                                          ? 'Now'
-                                          : 'Next · ${step.time}'
+                                          ? tr('Now')
+                                          : tr('Next · {0}', [step.time])
                                     : step.time,
                                 style: t.meta(current ? t.accent : null),
                               ),
@@ -1233,15 +1234,15 @@ class _PathRow extends StatelessWidget {
                             : onTap(),
                         child: Text(
                           m != null && !s.skipped.contains(m.id)
-                              ? 'Open'
-                              : 'Undo',
+                              ? tr('Open')
+                              : tr('Undo'),
                           style: t.sec(t.accent),
                         ),
                       )
                     else if (!done && m != null)
                       RoundAction(
                         icon: Icons.add_rounded,
-                        label: 'Log ${m.name.toLowerCase()}',
+                        label: tr('Log {0}', [tr(m.name).toLowerCase()]),
                         onTap: () => logPlanned(context, s, m),
                       )
                     else

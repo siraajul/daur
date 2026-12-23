@@ -5,6 +5,7 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import 'l10n.dart';
 import 'theme.dart';
 
 /// Daur motion. Rules (design/DIRECTION.md, app-designer motion.md):
@@ -89,10 +90,11 @@ class _OdometerState extends State<Odometer>
         MediaQuery.textScalerOf(context).scale(widget.style.fontSize ?? 16) *
         (widget.style.height ?? 1.0) *
         1.05;
-    final to = widget.text,
-        from = _from
-            .padLeft(to.length)
-            .substring(math.max(0, _from.length - to.length));
+    final to = _split(widget.text), was = _split(_from);
+    // lined up from the right, as a counter is
+    final from = [
+      for (var i = was.length - to.length; i < was.length; i++) i < 0 ? ' ' : was[i],
+    ];
     return AnimatedBuilder(
       animation: _c,
       builder: (context, _) {
@@ -107,7 +109,7 @@ class _OdometerState extends State<Odometer>
                 children: [
                   for (var i = 0; i < to.length; i++)
                     _digit(
-                      from.length > i ? from[i] : ' ',
+                      from[i],
                       to[i],
                       t,
                       i,
@@ -122,6 +124,11 @@ class _OdometerState extends State<Odometer>
       },
     );
   }
+
+  /// One column a digit. Anything else stays whole: Bangla letters join up, and fall apart alone.
+  static List<String> _split(String text) => [
+    for (final m in RegExp(r'\d|\D+').allMatches(text)) m[0]!,
+  ];
 
   Widget _digit(String a, String b, double t, int i, int n, double h) {
     Text txt(String s) => Text(s, style: widget.style);
@@ -394,7 +401,7 @@ class StreakFlame extends StatelessWidget {
     final t = Daur.of(context);
     final on = streak > 0;
     return Tooltip(
-      message: '$streak ${streak == 1 ? 'day' : 'days'} in a row',
+      message: tr('{0} {1} in a row', [streak, streak == 1 ? tr('day') : tr('days')]),
       child: Pop(
         trigger: streak,
         child: Container(
@@ -560,7 +567,7 @@ class _MedalSheetState extends State<_MedalSheet>
                   shape: const StadiumBorder(),
                 ),
                 child: Text(
-                  widget.button,
+                  tr(widget.button),
                   style: const TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w700,
@@ -671,7 +678,7 @@ class _CountdownDigitState extends State<CountdownDigit>
           child: Transform.scale(
             scale: .6 + .4 * v,
             child: Text(
-              widget.left == 0 ? 'GO' : '${widget.left}',
+              widget.left == 0 ? tr('GO') : '${widget.left}',
               style: widget.left == 0 ? widget.goStyle : widget.style,
             ),
           ),
