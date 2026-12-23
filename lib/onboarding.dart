@@ -6,6 +6,8 @@ import 'activity_anim.dart';
 import 'adaptive.dart';
 import 'build_channel.dart';
 import 'cloud.dart';
+import 'dau.dart';
+import 'day_end.dart' show GoalDays;
 import 'journey.dart' show TrainingDays;
 import 'motion.dart';
 import 'plan.dart';
@@ -262,7 +264,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   }
 }
 
-/// First run, four steps: where you start, about you (the targets), the days you train, steps.
+/// First run, five steps: where you start, about you (the targets), the days you train, steps, and a
+/// first goal.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key, required this.store});
   final Store store;
@@ -290,7 +293,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   void _next() {
     HapticFeedback.selectionClick();
-    if (_page == 3) return _finish();
+    if (_page == 4) return _finish(goal: Store.firstGoal);
     _pages.nextPage(
       duration: const Duration(milliseconds: 350),
       curve: Curves.easeOutCubic,
@@ -305,7 +308,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   );
 
   /// Also what Skip does, once the weight and the targets are in: the rest can wait.
-  void _finish() {
+  void _finish({int? goal}) {
+    if (goal != null) widget.store.setStreakGoal(goal);
     widget.store.setProfile(_profile);
     widget.store.finishOnboarding(
       start: _start,
@@ -387,8 +391,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         ),
                       Expanded(
                         child: Semantics(
-                          label: 'Step ${_page + 1} of 4',
-                          child: Meter(frac: (_page + 1) / 4, height: 6),
+                          label: 'Step ${_page + 1} of 5',
+                          child: Meter(frac: (_page + 1) / 5, height: 6),
                         ),
                       ),
                       if (_page == 2)
@@ -415,6 +419,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     _aboutPage(t),
                     _trainPage(t),
                     _stepsPage(t),
+                    _goalPage(t),
                   ],
                 ),
               ),
@@ -429,13 +434,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         },
                       )
                     : Cta(
-                        label: _page == 3 ? 'Start day $_lap' : 'Next',
-                        trailing: _page == 0
-                            ? '${_kg!.toStringAsFixed(1)} kg'
-                            : null,
+                        label: _page == 4 ? 'I\'m in' : 'Next',
+                        trailing: switch (_page) {
+                          0 => '${_kg!.toStringAsFixed(1)} kg',
+                          4 => 'Start day $_lap',
+                          _ => null,
+                        },
                         onTap: _lap < 1 ? null : _next,
                       ),
               ),
+              if (_page == 4)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: TextButton(
+                    onPressed: () => _finish(goal: 0),
+                    child: Text('Start without a goal', style: t.sec(t.ink)),
+                  ),
+                ),
             ],
           ),
         ),
@@ -657,6 +672,39 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ),
       ),
     ],
+  );
+
+  Widget _goalPage(Daur t) => LayoutBuilder(
+    builder: (context, box) => SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight: (box.maxHeight - 32).clamp(0, 2000),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Dau(mood: DauMood.cheer, size: 150),
+            const SizedBox(height: 16),
+            Text('Your first goal', style: t.sec()),
+            const SizedBox(height: 4),
+            Text(
+              '${Store.firstGoal} days in a row',
+              style: t.x(34, weight: FontWeight.w800),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'One logged meal a day is enough.',
+              style: t.body(weight: FontWeight.w400, color: t.ink2),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 28),
+            const GoalDays(done: 0),
+          ],
+        ),
+      ),
+    ),
   );
 
   Widget _stepsPage(Daur t) {

@@ -174,8 +174,18 @@ void main() {
       expect(s.gymHour, 7);
       await tester.tap(find.text('Next'));
       await settle(tester);
-      await tester.tap(find.text('Start day 1'));
+      expect(find.text('Steps from your phone'), findsOneWidget);
+      await tester.tap(find.text('Next'));
       await settle(tester);
+      expect(find.text('7 days in a row'), findsOneWidget);
+      expect(find.text('Start day 1'), findsOneWidget);
+      // one says yes, the other starts without
+      await tester.tap(
+        find.text(scale == 1 ? 'I\'m in' : 'Start without a goal'),
+      );
+      await settle(tester);
+      expect(s.streakGoal, scale == 1 ? 7 : 0);
+      expect([s.goalOn, s.offerGoal], [scale == 1, false]);
       expect(s.onboarded, isTrue);
       expect(s.startKg, 65.5);
       expect(s.weighedToday, isTrue); // not asked for the same number twice

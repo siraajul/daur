@@ -22,6 +22,7 @@
 		C04617AB25B52AB1134C254D /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6F4B056D1A48185F6BAC06C0 /* Foundation.framework */; };
 		EBEB1F571CC9A9151F1EEBBC /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7CD0E900FAF4B3882141B9D8 /* SwiftUI.framework */; };
 		F9AE05DB0460C1CC396270B6 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 423C1D974D8A22E005F409AA /* WidgetKit.framework */; };
+		D0B10D000000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D0B10D000000000000000002 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -92,6 +93,7 @@
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		AB0C9F16837A3BB189CE2ECA /* DaurWidget.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = DaurWidget.entitlements; sourceTree = "<group>"; };
 		DCA90C87D86ED36B75A2C025 /* DaurWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DaurWidget.swift; sourceTree = "<group>"; };
+		D0B10D000000000000000002 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -128,6 +130,7 @@
 			isa = PBXGroup;
 			children = (
 				DCA90C87D86ED36B75A2C025 /* DaurWidget.swift */,
+				D0B10D000000000000000002 /* Assets.xcassets */,
 				964A09E6BF60439DDAC1FE00 /* Info.plist */,
 				AB0C9F16837A3BB189CE2ECA /* DaurWidget.entitlements */,
 			);
@@ -315,6 +318,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D0B10D000000000000000001 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

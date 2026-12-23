@@ -9,6 +9,7 @@ import 'burn.dart';
 import 'coach.dart';
 import 'coaching.dart' show NoteCard;
 import 'day.dart';
+import 'day_end.dart';
 import 'fasting.dart';
 import 'meal_sheet.dart';
 import 'plan.dart';
@@ -300,7 +301,7 @@ class _TodayScreenState extends State<TodayScreen> {
                   ),
                 ),
               ),
-              // the flame opens the streak: calendar of full days, best run, medals
+              // the flame opens the streak: calendar, best run, medals
               InkWell(
                 borderRadius: BorderRadius.circular(99),
                 onTap: () => _open(StreakScreen(store: s)),
@@ -389,6 +390,17 @@ class _TodayScreenState extends State<TodayScreen> {
                   sub: sub,
                 );
               },
+            ),
+          // evening, with something still open: the day can be closed anyway
+          if (step != null && now.hour >= 20 && s.counts(s.today))
+            Center(
+              child: TextButton(
+                onPressed: () => showDayEnd(context, s),
+                child: Text(
+                  'End the day',
+                  style: t.sec(t.accent).copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
             ),
           if (!s.gymDayToday && !s.gymToday)
             Center(
@@ -906,6 +918,14 @@ class _Closed extends StatelessWidget {
             style: t.x(26, weight: FontWeight.w800),
             textAlign: TextAlign.center,
           ),
+          if (s.counts(s.today))
+            TextButton(
+              onPressed: () => showDayEnd(context, s),
+              child: Text(
+                'See tomorrow',
+                style: t.sec(t.accent).copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
         ],
       ),
     );

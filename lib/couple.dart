@@ -378,7 +378,7 @@ class SideBySide extends StatelessWidget {
     final stale = this.them != null && this.them!['day'] != me['day'];
     final them = this.them == null ? null : _fresh(this.them!, stale);
     final mine = legs(me), theirs = them == null || stale ? 0 : legs(them);
-    // a streak kept together: both had a full day on each of the last N days, so N is the shorter one
+    // a streak kept together: both logged on each of the last N days, so N is the shorter one
     final together = them == null
         ? 0
         : math.min(_n(me, 'streak'), _n(them, 'streak'));
@@ -455,7 +455,7 @@ class SideBySide extends StatelessWidget {
                 ),
                 if (linked && them != null)
                   Text(
-                    'Both close the day to keep the streak',
+                    'One logged meal each keeps the streak',
                     style: t.meta(),
                     textAlign: TextAlign.center,
                   ),

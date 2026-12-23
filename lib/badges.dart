@@ -123,15 +123,15 @@ final medals = <Milestone>[
   Milestone(
     'streak-7',
     Icons.local_fire_department_rounded,
-    '7 full days in a row',
-    'A whole week, every meal logged.',
+    '7 days in a row',
+    'A whole week, and you were here every day.',
     (s) => s.streak >= 7,
   ),
   Milestone(
     'streak-21',
     Icons.local_fire_department_rounded,
-    '21 full days in a row',
-    'Three weeks without a missed meal.',
+    '21 days in a row',
+    'Three weeks without missing a day.',
     (s) => s.streak >= 21,
   ),
   Milestone(

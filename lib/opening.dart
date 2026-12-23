@@ -77,6 +77,8 @@ class DayOpeningState extends State<DayOpening>
     _c.animateWith(SpringSimulation(_rise, _c.value, 1, velocity));
   }
 
+  bool get greeting => _open;
+
   /// Straight to the page: opened for something else (a notification, a widget).
   void skip() {
     _hold?.cancel();

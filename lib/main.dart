@@ -14,6 +14,7 @@ import 'badges.dart' show checkBadges;
 import 'burn.dart';
 import 'build_channel.dart';
 import 'cloud.dart';
+import 'day_end.dart';
 import 'coaching.dart';
 import 'firebase_options.dart';
 import 'fasting.dart' show FastingScreen;
@@ -23,7 +24,7 @@ import 'onboarding.dart';
 import 'opening.dart';
 import 'plan.dart';
 import 'progress.dart';
-import 'coach.dart' show welcomeBack;
+import 'coach.dart' show freezeSaved, welcomeBack;
 import 'meal_ai.dart';
 import 'settings.dart';
 import 'meal_sheet.dart' show showMealSheet;
@@ -145,10 +146,22 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkWelcomeBack());
   }
 
-  /// 2+ days away → a calm "welcome back, today is lap N" with a weigh-in.
+  /// A freeze saved the streak → say so. Otherwise, 2+ days away → a calm "welcome back, today is
+  /// lap N" with a weigh-in. One or the other, never both.
   void _checkWelcomeBack() {
     final days = widget.store.markOpened();
-    if (days >= 2 && mounted && widget.store.onboarded) {
+    if (!mounted) return;
+    // over an open page or sheet (a tapped notification) the news waits for the next visit
+    if (widget.store.freezeNews.isNotEmpty &&
+        (ModalRoute.of(context)?.isCurrent ?? false)) {
+      final saved = widget.store.takeFreezeNews();
+      if (saved.isNotEmpty) {
+        _opening.currentState?.skip();
+        freezeSaved(context, widget.store, saved);
+        return;
+      }
+    }
+    if (days >= 2 && widget.store.onboarded) {
       _opening.currentState?.skip(); // one hello is enough
       welcomeBack(context, widget.store, days);
     }
@@ -157,6 +170,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   /// The 4th meal closes the lap: once the track's light-up has played, mint any medals earned
   /// (7 or 21 full laps in a row, the whole cut).
   late bool _perfect = widget.store.perfect(widget.store.today);
+  late int _streak = widget.store.streak; // the day's first meal can mint one too
   void _watchLap() {
     final now = widget.store.legsDone;
     final perfect = widget.store.perfect(widget.store.today);
@@ -167,12 +181,35 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       });
     }
     _perfect = perfect;
-    if (now == 4 && _meals < 4) {
+    final streak = widget.store.streak;
+    if ((now == 4 && _meals < 4) || streak > _streak) {
       Future.delayed(const Duration(milliseconds: 2400), () {
         if (mounted) checkBadges(context, widget.store);
       });
     }
     _meals = now;
+    _streak = streak;
+    _endSoon();
+  }
+
+  /// The day's last page comes once the finished card has flown off, and only over Today: while a
+  /// medal, a sheet or another page is up, it waits its turn.
+  Timer? _ending;
+  void _endSoon() {
+    final s = widget.store;
+    if (_ending != null || !dayEnds(s, DateTime.now(), steps: _steps)) return;
+    _ending = Timer(const Duration(milliseconds: 2800), () {
+      _ending = null;
+      if (!mounted || !dayEnds(s, DateTime.now(), steps: _steps)) return;
+      final clear =
+          _tab == 0 &&
+          (ModalRoute.of(context)?.isCurrent ?? false) &&
+          !(_opening.currentState?.greeting ?? false) &&
+          (WidgetsBinding.instance.lifecycleState ??
+                  AppLifecycleState.resumed) ==
+              AppLifecycleState.resumed;
+      clear ? showDayEnd(context, s) : _endSoon();
+    });
   }
 
   void _notificationRoute() {
@@ -237,6 +274,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     } else if (state == AppLifecycleState.paused) {
       _leftAt = DateTime.now();
       _stepsTimer?.cancel();
+      _ending?.cancel();
+      _ending = null;
     }
   }
 
@@ -266,6 +305,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       widget.store.showHintNow('steps-ios');
     }
     if (mounted) setState(() => _steps = v);
+    if (mounted) _endSoon(); // the walk may have been the last thing
     // steps work: ask once to read them in the background too, for the 30-minute widget refresh
     if (v != null && !widget.store.seenHints.contains('bg-steps')) {
       widget.store.dismissHint('bg-steps');
@@ -300,6 +340,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   @override
   void dispose() {
     _stepsTimer?.cancel();
+    _ending?.cancel();
     _links?.cancel();
     Reminders.route.removeListener(_notificationRoute);
     widget.store.removeListener(_watchLap);

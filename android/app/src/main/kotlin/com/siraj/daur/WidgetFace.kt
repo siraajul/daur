@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -11,6 +12,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.text.TextPaint
 import android.text.TextUtils
+import java.util.Calendar
 
 /**
  * Each widget's face drawn as one image, at the widget's real size, to the same design as the
@@ -35,7 +37,7 @@ object WidgetFace {
         return if (w > 0 && h > 0) w.toFloat() to h.toFloat() else def
     }
 
-    private class Face(ctx: Context, val w: Float, val h: Float, night: Boolean) {
+    private class Face(private val ctx: Context, val w: Float, val h: Float, private val night: Boolean) {
         val p = if (night) NIGHT else DAY
         private val px = ctx.resources.displayMetrics.density
         val bmp: Bitmap = Bitmap.createBitmap((w * px).toInt().coerceAtLeast(1), (h * px).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
@@ -105,6 +107,25 @@ object WidgetFace {
             centred(label, r.centerX(), r.centerY(), paint(bold, 16f, p.onAccent), 60f)
         }
 
+        /**
+         * Dau (tool/widget_birds.dart draws him from the app's own), standing on [ground] with his box
+         * ending at [right], turned to face the words: waiting, pleased, or asleep at night. Never cross.
+         */
+        fun bird(d: SharedPreferences, right: Float, ground: Float, size: Float) {
+            val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+            val id = when {
+                hour >= 22 || hour < 6 -> if (night) R.drawable.dau_tired_night else R.drawable.dau_tired
+                d.str("dau") == "cheer" -> if (night) R.drawable.dau_cheer_night else R.drawable.dau_cheer
+                else -> if (night) R.drawable.dau_waiting_night else R.drawable.dau_waiting
+            }
+            val b = BitmapFactory.decodeResource(ctx.resources, id) ?: return
+            c.save()
+            c.translate(right, ground - size * .945f)
+            c.scale(-1f, 1f)
+            c.drawBitmap(b, null, RectF(0f, 0f, size, size), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            c.restore()
+        }
+
         fun plus(right: Float, bottom: Float) {
             val r = button(right, bottom, 44f)
             val l = line(p.onAccent, 2.6f)
@@ -120,6 +141,7 @@ object WidgetFace {
         val s = d.num("streak")
         return "Day ${d.num("lap_n", 1)}${if (s > 1) " · $s-day streak" else ""}"
     }
+    private fun streakLine(d: SharedPreferences) = d.num("streak").let { if (it > 1) "$it-day streak" else "" }
 
     /** The calorie ring with what's left (or to burn) in it. */
     private fun Face.calories(d: SharedPreferences, cx: Float, cy: Float, size: Float) {
@@ -135,7 +157,16 @@ object WidgetFace {
         val size = minOf(h - 2 * PAD, w * .42f)
         f.calories(d, PAD + size / 2, h / 2, size)
         val left = PAD + size + 18f
-        f.text(dayLine(d), left, PAD, f.paint(f.medium, 12f, f.p.ink2))
+        // Dau has the corner when there's room for him above the meal; the day then takes two lines
+        val dau = minOf(h - PAD - 54f - PAD + 8f, 60f)
+        if (dau >= 40f && w - left >= 130f) {
+            f.bird(d, w - PAD + 4f, PAD - 6f + dau, dau)
+            val room = w - PAD - dau - left
+            val b = f.text("Day ${d.num("lap_n", 1)}", left, PAD, f.paint(f.bold, 14f, f.p.ink), room)
+            f.text(streakLine(d), left, b, f.paint(f.medium, 12f, f.p.ink2), room)
+        } else {
+            f.text(dayLine(d), left, PAD, f.paint(f.medium, 12f, f.p.ink2))
+        }
         var y = h - PAD - 7f
         f.steps(left, y, w - left - PAD, d)
         y -= 24f
@@ -153,7 +184,10 @@ object WidgetFace {
         val size = minOf(h - 2 * PAD - 4 * rowH - 14f, w * .46f)
         f.calories(d, PAD + size / 2, PAD + size / 2, size)
         val left = PAD + size + 20f
-        val mid = PAD + size / 2
+        // beside a big enough ring Dau stands on the words, and both sit in the middle of it
+        val dau = if (size >= 132f) 48f else 0f
+        val mid = PAD + size / 2 + dau / 2
+        if (dau > 0f) f.bird(d, left + dau - 4f, mid - 48f, dau)
         val n = d.num("meters") / 100
         f.text(d.str("date"), left, mid - 48f, f.paint(f.medium, 13f, f.p.ink2))
         f.text(if (finish) "84 days done" else "$n of 4 meals", left, mid - 30f, f.paint(f.heavy, 21f, f.p.ink))
@@ -244,8 +278,13 @@ object WidgetFace {
         val when_ = if (done) d.str("meal_cap") else "Next · ${d.str("meal_when")}"
         var y = f.text(when_, PAD, PAD, f.paint(f.medium, 13f, f.p.ink2), maxW = w * .55f)
         f.text(dayLine(d), w - PAD, PAD, f.paint(f.medium, 13f, f.p.ink2), maxW = w * .36f, align = Paint.Align.RIGHT)
-        y = f.text(d.str("meal_title", "Open Daur"), PAD, y + 4f, f.paint(f.heavy, 25f, f.p.ink), w - 2 * PAD)
-        f.text(d.str("meal_sub"), PAD, y, f.paint(f.medium, 14f, f.p.ink2), w - 2 * PAD)
+        // Dau stands on the Log button, or on the card's own edge once there's nothing to log
+        val ground = h - PAD - (if (done) 0f else 44f)
+        val dau = minOf(ground - y - 2f, if (done) 76f else 56f)
+        val words = w - 2 * PAD - (if (dau >= 36f) dau + 4f else 0f)
+        if (dau >= 36f) f.bird(d, w - PAD - (if (done) 0f else 38f - dau / 2), ground, dau)
+        y = f.text(d.str("meal_title", "Open Daur"), PAD, y + 4f, f.paint(f.heavy, 25f, f.p.ink), words)
+        f.text(d.str("meal_sub"), PAD, y, f.paint(f.medium, 14f, f.p.ink2), words)
         // the steps line up with the middle of the button
         f.steps(PAD, h - PAD - 22f - 3.5f, minOf(room, 190f), d)
         if (!done) f.pill(btn, w - PAD, h - PAD)

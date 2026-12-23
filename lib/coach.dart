@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 
 import 'activity_anim.dart' show Play;
 import 'cloud.dart';
+import 'dau.dart';
+import 'day_end.dart' show WeekRow;
 import 'food.dart' show FoodScreen;
 import 'progress.dart' show ProgressScreen;
 import 'reminders_screen.dart';
@@ -351,6 +353,70 @@ Future<void> welcomeBack(BuildContext context, Store s, int daysAway) =>
         );
       },
     );
+
+const _weekdays = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+
+/// A freeze covered [days] while they were away: say so, once, and what it kept.
+Future<void> freezeSaved(BuildContext context, Store s, List<String> days) {
+  final n = s.streak;
+  final names = [for (final d in days) _weekdays[DateTime.parse(d).weekday - 1]];
+  final next = 7 - n % 7;
+  HapticFeedback.mediumImpact();
+  return showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) {
+      final t = Daur.of(ctx);
+      return SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Dau(mood: DauMood.cheer, size: 112),
+              const SizedBox(height: 8),
+              Text(
+                'Your $n-day streak is safe',
+                style: t.title(t.sheetInk),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                names.length == 1
+                    ? 'A freeze covered ${names.first}.'
+                    : '${names.length} freezes covered ${names.join(' and ')}.',
+                style: t.sec(t.sheetInk2),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 20),
+              WeekRow(store: s, ahead: 0),
+              const SizedBox(height: 20),
+              Text(
+                '${switch (s.freezes) {
+                  0 => 'No freezes left',
+                  1 => '1 freeze left',
+                  final f => '$f freezes left',
+                }}${s.freezes < 2 ? ' · $next more ${next == 1 ? 'day earns' : 'days earn'} one' : ''}',
+                style: t.sec(t.sheetInk2),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              Cta(label: 'Keep it going', onTap: () => Navigator.pop(ctx)),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
 
 /// A small icon + label fact inside a coach card.
 class _Pill extends StatelessWidget {

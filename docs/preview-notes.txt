@@ -1,13 +1,15 @@
 Daur Preview: a new Daur. It installs beside your Daur app, so keep both.
 
-- Today shows one thing to do next: a meal, water, a walk or the gym
-- A hello when you open it, and a new look with a new mascot
-- Ate too much? "Burn it off" shows what to do about it
-- Logging a meal, the gym and fasting are easier to follow
+New in this update
+- An easier streak: log one meal a day to keep it. Your past days count too, so your streak may go up
+- When the day is done, a last page shows your streak and what tomorrow brings
+- A first goal, if you have not reached it yet: 7 days in a row. Tap "I'm in" on that last page to start
+- If you miss a day and a freeze saves your streak, Daur now tells you
+- Dau the bird is on the home-screen widgets. He waits for your next meal, cheers when all four are in, and sleeps at night. To add one: You > Settings > Home-screen widget
 
 Good to know
 - This version is in English only. Bangla from the last Preview is not in it yet
 - The vegetarian and pescatarian filter is not in it yet. Your food notes still show
 - If your backup was changed in the other app, Preview asks which copy to keep. The other one stays in Settings > Your data
 
-Please try: log a day, sign in with Google, and say what was confusing.
+Please try: add a widget, finish an evening, and say what was confusing.

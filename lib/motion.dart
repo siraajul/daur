@@ -382,7 +382,7 @@ class _PopState extends State<Pop> with SingleTickerProviderStateMixin {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Streak flame: laps in a row. Pops and rolls when it grows.
+// Streak flame: days in a row. Pops and rolls when it grows.
 // ---------------------------------------------------------------------------------------------
 
 class StreakFlame extends StatelessWidget {
@@ -394,7 +394,7 @@ class StreakFlame extends StatelessWidget {
     final t = Daur.of(context);
     final on = streak > 0;
     return Tooltip(
-      message: '$streak full ${streak == 1 ? 'day' : 'days'} in a row',
+      message: '$streak ${streak == 1 ? 'day' : 'days'} in a row',
       child: Pop(
         trigger: streak,
         child: Container(

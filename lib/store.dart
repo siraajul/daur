@@ -196,9 +196,11 @@ class Store extends ChangeNotifier {
   String? ramadanPlace; // where sehri and iftar are worked out for (ramadanPlaces); null = not picked yet
   List<Expense> expenses = [];
   int? monthBudget; // taka
-  int freezes = 0; // streak freezes in hand (max 2), one earned per 7 full days in a row
+  int freezes = 0; // streak freezes in hand (max 2), one earned per 7 days in a row
   String? freezeEarnedOn; // the day the last one was earned (once per day)
   Set<String> frozenDays = {}; // missed days a freeze covered: the streak passes over them
+  List<String> freezeNews = []; // the ones they haven't been told about yet, oldest first
+  int? streakGoal; // the first goal, in days in a row. 0: "not now"; null: never asked
   String? familyId; // the family board this person is on (cloud.dart)
   String? friendsId; // the friends' board, with its leaderboard (friends.dart)
   // coaching (cloud.dart): helpers (a mother for the diet, a trainer) follow this plan
@@ -242,6 +244,7 @@ class Store extends ChangeNotifier {
     savedAt = (j['savedAt'] as num?)?.toInt() ?? 0;
     onboarded = j['onboarded'] as bool? ?? false;
     seenHints = Set<String>.from(j['seenHints'] ?? []);
+    dayEnded = j['dayEnded'] as String?;
     hintDay = j['hintDay'] as String?;
     hintToday = j['hintToday'] as String?;
     lastOpenDay = j['lastOpenDay'] as String?;
@@ -344,6 +347,8 @@ class Store extends ChangeNotifier {
     freezes = j['freezes'] as int? ?? 0;
     freezeEarnedOn = j['freezeEarnedOn'] as String?;
     frozenDays = Set<String>.from(j['frozenDays'] ?? []);
+    freezeNews = List<String>.from(j['freezeNews'] ?? []);
+    streakGoal = j['streakGoal'] as int?;
     familyId = j['familyId'] as String?;
     friendsId = j['friendsId'] as String?;
     inviteCodes = Map<String, String>.from(j['inviteCodes'] ?? {});
@@ -398,6 +403,7 @@ class Store extends ChangeNotifier {
     'savedAt': savedAt,
     'onboarded': onboarded,
     'seenHints': seenHints.toList(),
+    'dayEnded': dayEnded,
     'hintDay': hintDay,
     'hintToday': hintToday,
     'lastOpenDay': lastOpenDay,
@@ -487,6 +493,8 @@ class Store extends ChangeNotifier {
     'freezes': freezes,
     'freezeEarnedOn': freezeEarnedOn,
     'frozenDays': frozenDays.toList(),
+    'freezeNews': freezeNews,
+    'streakGoal': streakGoal,
     'familyId': familyId,
     'friendsId': friendsId,
     'inviteCodes': inviteCodes,
@@ -540,7 +548,7 @@ class Store extends ChangeNotifier {
     put(kcalHistory, kcal);
     put(proteinHistory, protein);
     put(gymHistory, setsDoneToday + gymTicks.length + cardio.length);
-    if (legsDone == 4 && streak % 7 == 0 && freezeEarnedOn != today && freezes < 2) {
+    if (counts(today) && streak % 7 == 0 && freezeEarnedOn != today && freezes < 2) {
       freezes++;
       freezeEarnedOn = today;
     }
@@ -588,7 +596,18 @@ class Store extends ChangeNotifier {
     _save();
   }
 
-  bool _full(String d) => (lapHistory[d] ?? 0) >= 4;
+  /// A day that keeps the streak: something eaten was logged, or all 4 meals are settled. A meal the
+  /// fasting plan leaves out isn't enough on its own: nobody opened the app for it.
+  bool counts(String d) => d == today
+      ? kcal > 0 || legsDone == 4
+      : (kcalHistory[d] ?? 0) > 0 || (lapHistory[d] ?? 0) >= 4;
+
+  String? dayEnded; // the day whose last page (day_end.dart) has been shown
+
+  void endDay() {
+    dayEnded = today;
+    _save();
+  }
 
   /// New day: if the days just missed sit right after a streak and there are enough freezes to
   /// cover them all, they're frozen and the streak carries on. Otherwise the streak ends honestly.
@@ -599,9 +618,10 @@ class Store extends ChangeNotifier {
     for (var i = 1; i <= 7; i++) {
       final d = dayKey(t.subtract(Duration(days: i)));
       if (d.compareTo(startDay) < 0) return;
-      if (_full(d) || frozenDays.contains(d)) {
+      if (counts(d) || frozenDays.contains(d)) {
         if (gap.isNotEmpty && gap.length <= freezes) {
           frozenDays.addAll(gap);
+          freezeNews = gap.reversed.toList(); // the app says so when it's next open
           freezes -= gap.length;
         }
         return;
@@ -609,6 +629,32 @@ class Store extends ChangeNotifier {
       gap.add(d);
     }
   }
+
+  /// The days a freeze just saved, once. Empty when the streak has ended since: no news then.
+  List<String> takeFreezeNews() {
+    final days = streak > 0 ? freezeNews : <String>[];
+    if (freezeNews.isNotEmpty) {
+      freezeNews = [];
+      _save();
+    }
+    return days;
+  }
+
+  static const firstGoal = 7;
+
+  void setStreakGoal(int days) {
+    streakGoal = days;
+    _save();
+  }
+
+  /// Under way: said yes, and not there yet.
+  bool get goalOn => (streakGoal ?? 0) > 0 && bestStreak < streakGoal!;
+
+  /// The day it's reached.
+  bool get goalMet => (streakGoal ?? 0) > 0 && counts(today) && streak == streakGoal && bestStreak == streakGoal;
+
+  /// People who set Daur up before there was a goal, or skipped past it, are asked once a day is done.
+  bool get offerGoal => streakGoal == null && bestStreak < firstGoal;
 
   /// Move day 1 of the cut (e.g. if the plan started before the app). Past laps keep their history.
   void setStartDay(DateTime d) {
@@ -934,25 +980,26 @@ class Store extends ChangeNotifier {
   int get kcal => _eatenMeals.fold(0, (a, m) => a + mealKcal(m)) + extras.fold(0, (a, e) => a + e.totalKcal);
   int get protein => _eatenMeals.fold(0, (a, m) => a + mealProtein(m)) + extras.fold(0, (a, e) => a + e.totalProtein);
 
-  /// Laps fully run (all 4 legs logged or skipped) in a row, ending today if today's lap is done.
+  /// Days in a row that count ([counts]), ending today once something is logged.
   int get streak {
     final t = _date(today);
-    var n = legsDone == 4 ? 1 : 0;
+    var n = counts(today) ? 1 : 0;
     for (var i = 1; i < 400; i++) {
       final d = dayKey(DateTime(t.year, t.month, t.day - i));
-      if (frozenDays.contains(d)) continue; // a freeze kept it alive; it doesn't add a day
-      if ((lapHistory[d] ?? 0) < 4) break;
-      n++;
+      if (counts(d)) {
+        n++;
+      } else if (!frozenDays.contains(d)) {
+        break; // a freeze keeps it alive, without adding a day
+      }
     }
     return n;
   }
 
-  /// Longest run of full days ever (history plus today).
+  /// Longest run of days that count, ever (history plus today).
   int get bestStreak {
     final full = {
-      ...lapHistory.entries.where((e) => e.value >= 4).map((e) => e.key),
+      ...{...lapHistory.keys, ...kcalHistory.keys, today}.where(counts),
       ...frozenDays,
-      if (legsDone == 4) today,
     };
     var best = 0;
     for (final d in full) {
@@ -1102,6 +1149,13 @@ class Store extends ChangeNotifier {
   }
 
   bool get gymDayToday => gymDays.contains(_date(today).weekday);
+
+  /// Tomorrow's session ("Pull"), or null on a rest day.
+  String? get gymTomorrow => !gymDays.contains(_date(today).weekday % 7 + 1)
+      ? null
+      : gymToday
+      ? splitDays[(splitDays.indexOf(gymDay) + 1) % splitDays.length]
+      : gymDay;
 
   void setGymDay(int weekday, bool on) {
     on ? gymDays.add(weekday) : gymDays.remove(weekday);

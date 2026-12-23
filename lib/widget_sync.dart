@@ -150,6 +150,9 @@ class WidgetSync {
           },
           'leg${i + 1}_state': legState(m),
         },
+        // Dau: pleased once the meals are in and nothing is left to burn, until then he waits. The
+        // widgets put him to sleep at night themselves.
+        'dau': allDone && burn == 0 ? 'cheer' : 'waiting',
         // Water
         'streak': s.streak,
         'water_glasses': s.water,

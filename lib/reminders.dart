@@ -316,17 +316,25 @@ class Reminders {
           );
         }
       }
-      // the streak at risk: today only when it's really open; later days as a plain check-in
+      // today only when it's really open: the streak if nothing is logged yet, else what's left of the
+      // day; later days as a plain check-in
       if (s.reminderOn('streak') && (d > 0 || s.legsDone < 4)) {
         final left = 4 - s.legsDone;
-        final n = d == 0 ? s.streak : 0;
+        final kept = d == 0 && s.counts(s.today);
+        final n = d == 0 && !kept ? s.streak : 0;
         add(
           31,
           at(21, 30),
           'streak',
-          n > 0 ? 'Your $n-day streak ends at midnight' : 'Close today',
-          d == 0
-              ? 'Log the last ${left == 1 ? 'meal' : '$left meals'}, or mark ${left == 1 ? 'it' : 'them'} skipped.'
+          n > 0
+              ? s.freezes > 0
+                    ? 'Keep your $n-day streak'
+                    : 'Your $n-day streak ends at midnight'
+              : 'Close today',
+          n > 0
+              ? 'One logged meal keeps it.'
+              : d == 0
+              ? '${kept ? 'Your streak is safe. ' : ''}Log the last ${left == 1 ? 'meal' : '$left meals'}, or mark ${left == 1 ? 'it' : 'them'} skipped.'
               : 'Log what\'s left before midnight.',
           'open',
           progress: d == 0 ? (s.legsDone, 4) : null,

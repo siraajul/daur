@@ -9,7 +9,7 @@ import 'ui.dart';
 import 'visuals.dart';
 import 'water_walk.dart' show Tiles;
 
-/// Tap the flame on Today: the streak, the best one, a calendar of full days, and the medals.
+/// Tap the flame on Today: the streak, the best one, a calendar of the days that count, and the medals.
 class StreakScreen extends StatelessWidget {
   const StreakScreen({super.key, required this.store});
   final Store store;
@@ -18,7 +18,7 @@ class StreakScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Daur.of(context);
     final s = store;
-    final todayDone = s.legsDone == 4;
+    final todayDone = s.counts(s.today);
     // 5 weeks, Monday-first rows, ending with this week
     final now = DateTime.now();
     final monday = DateTime(
@@ -106,7 +106,7 @@ class StreakScreen extends StatelessWidget {
                           child: Text(
                             todayDone
                                 ? 'Today counted'
-                                : '${4 - s.legsDone} ${s.legsDone == 3 ? 'meal' : 'meals'} left today',
+                                : 'Log one meal to ${s.streak > 0 ? 'keep it' : 'start'}',
                             style: t.sec(todayDone ? t.onAccent : t.accent),
                           ),
                         ),
@@ -117,9 +117,9 @@ class StreakScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 10),
-            // a freeze saves the streak on a missed day; one is earned every 7 full days
+            // a freeze saves the streak on a missed day; one is earned every 7 days
             Tooltip(
-              message: 'A freeze saves the streak on a missed day. Earn one every 7 full days.',
+              message: 'A freeze saves the streak on a missed day. Earn one every 7 days.',
               child: Tiles([
                 (Icons.emoji_events_outlined, '${s.bestStreak}', 'best streak'),
                 (
@@ -164,6 +164,11 @@ class StreakScreen extends StatelessWidget {
                         t,
                         _key(t, color: Color.lerp(t.accentSoft, t.accent, .3)!),
                         'all 4 meals',
+                      ),
+                      _legend(
+                        t,
+                        _key(t, color: t.accentSoft),
+                        'a meal logged',
                       ),
                       _legend(
                         t,
@@ -279,6 +284,8 @@ class _Day extends StatelessWidget {
             ? t.accent
             : n == 4
             ? Color.lerp(t.accentSoft, t.accent, .3)
+            : !future && store.counts(key)
+            ? t.accentSoft
             : future
             ? null
             : t.faint,

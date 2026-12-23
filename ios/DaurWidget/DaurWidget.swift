@@ -29,7 +29,7 @@ private func x(_ size: CGFloat, _ weight: Font.Weight = .heavy) -> Font { .syste
 
 struct Day {
   let lap, meters, kcalPct, water, steps, target, mealNum, waterGoal, streak: Int
-  let date, waterGoalText, nextName, nextWhen, kcalText, kcalBig, kcalLabel, walkSub, mealTitle, mealSub, mealWhen, mealBtn, mealCap: String
+  let date, waterGoalText, nextName, nextWhen, kcalText, kcalBig, kcalLabel, walkSub, mealTitle, mealSub, mealWhen, mealBtn, mealCap, dau: String
   let finish, mealDone, hasSteps, burnOver: Bool
   let legs: [(name: String, sub: String, state: String)]
 
@@ -44,7 +44,7 @@ struct Day {
       date: s("date"), waterGoalText: s("water_goal_text", "of 3.5 L"), nextName: s("next_name", "Open Daur"), nextWhen: s("next_when"), kcalText: s("kcal_text"),
       kcalBig: s("kcal_big", "–"), kcalLabel: s("kcal_label", "kcal left"),
       walkSub: s("walk_sub", "steps"), mealTitle: s("meal_title", "Open Daur"), mealSub: s("meal_sub"),
-      mealWhen: s("meal_when"), mealBtn: s("meal_btn", "Log"), mealCap: s("meal_cap"),
+      mealWhen: s("meal_when"), mealBtn: s("meal_btn", "Log"), mealCap: s("meal_cap"), dau: s("dau", "waiting"),
       finish: i("finish") == 1, mealDone: i("meal_done") == 1, hasSteps: d?.object(forKey: "walk_steps") != nil,
       burnOver: i("burn_over") == 1,
       legs: (1...4).map { (s("leg\($0)_name"), s("leg\($0)_sub"), s("leg\($0)_state", "todo")) })
@@ -56,12 +56,13 @@ struct Day {
     date: "Thu 9 Oct", waterGoalText: "of 3.5 L", nextName: "Snack", nextWhen: "16:30–18:00", kcalText: "1,002 / 1,800 kcal",
     kcalBig: "798", kcalLabel: "kcal left",
     walkSub: "2,590 to go", mealTitle: "Snack", mealSub: "Banana and whey · 212 kcal",
-    mealWhen: "16:30–18:00", mealBtn: "Log", mealCap: "Tomorrow · 08:00", finish: false, mealDone: false, hasSteps: true,
+    mealWhen: "16:30–18:00", mealBtn: "Log", mealCap: "Tomorrow · 08:00", dau: "waiting", finish: false, mealDone: false, hasSteps: true,
     burnOver: false,
     legs: [("Breakfast", "8:41 · 384 kcal", "done"), ("Lunch", "13:52 · 618 kcal", "done"),
            ("Snack", "16:30–18:00", "next"), ("Dinner", "20:00–21:00", "todo")])
 
   var meals: Int { meters / 100 }
+  var streakLine: String { streak > 1 ? "\(streak)-day streak" : "" }
   var dayLine: String { "Day \(lap)\(streak > 1 ? " · \(streak)-day streak" : "")" }
 }
 
@@ -134,6 +135,29 @@ struct MealSteps: View {
   }
 }
 
+/// Dau (tool/widget_birds.dart draws him from the app's own), turned to face the words: waiting,
+/// pleased, or asleep at night. Never cross.
+struct Bird: View {
+  let day: Day
+  let at: Date
+  let size: CGFloat
+  private var pose: String {
+    let h = Calendar.current.component(.hour, from: at)
+    return h >= 22 || h < 6 ? "dau_tired" : day.dau == "cheer" ? "dau_cheer" : "dau_waiting"
+  }
+  @ViewBuilder private var art: some View {
+    // in his own colours on a tinted home screen too
+    if #available(iOS 18.0, *) {
+      Image(pose).resizable().widgetAccentedRenderingMode(.fullColor)
+    } else {
+      Image(pose).resizable()
+    }
+  }
+  var body: some View {
+    art.frame(width: size, height: size).scaleEffect(x: -1).accessibilityHidden(true)
+  }
+}
+
 /// The water in the card: a slow wave, higher with every glass.
 struct WaterLine: Shape {
   let frac: Double
@@ -156,6 +180,7 @@ struct WaterLine: Shape {
 struct TodayView: View {
   @Environment(\.widgetFamily) var family
   let day: Day
+  let at: Date
 
   var body: some View {
     switch family {
@@ -178,6 +203,7 @@ struct TodayView: View {
         HStack(spacing: 18) {
           CalorieRing(day: day).frame(maxWidth: 146)
           VStack(alignment: .leading, spacing: 3) {
+            Bird(day: day, at: at, size: 48).padding(.bottom, -4)
             Text(day.date).font(x(13, .medium)).foregroundStyle(ink2)
             Text(day.finish ? "84 days done" : "\(day.meals) of 4 meals").font(x(21)).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.7)
             MealSteps(day: day).padding(.vertical, 7)
@@ -190,7 +216,15 @@ struct TodayView: View {
       HStack(spacing: 18) {
         CalorieRing(day: day)
         VStack(alignment: .leading, spacing: 2) {
-          Text(day.dayLine).font(x(12, .medium)).foregroundStyle(ink2).lineLimit(1).minimumScaleFactor(0.8)
+          HStack(alignment: .top, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+              Text("Day \(day.lap)").font(x(14, .bold)).foregroundStyle(ink)
+              Text(day.streakLine).font(x(12, .medium)).foregroundStyle(ink2)
+            }
+            .lineLimit(1).minimumScaleFactor(0.8)
+            Spacer(minLength: 0)
+            Bird(day: day, at: at, size: 56).padding(.top, -6)
+          }
           Spacer(minLength: 0)
           Text(day.nextName).font(x(20)).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.7)
           Text(day.nextWhen).font(x(13, .medium)).foregroundStyle(ink2)
@@ -222,7 +256,7 @@ struct TodayView: View {
 struct DaurWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "DaurWidget", provider: DayProvider()) { e in
-      TodayView(day: e.day).containerBackground(card, for: .widget).widgetURL(URL(string: "daur://open?homeWidget"))
+      TodayView(day: e.day, at: e.date).containerBackground(card, for: .widget).widgetURL(URL(string: "daur://open?homeWidget"))
     }
     .configurationDisplayName("Daur · Today")
     .description("Calories left and your next meal. Large shows all four meals.")
@@ -278,7 +312,7 @@ struct DaurWaterWidget: Widget {
 struct DaurMealWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "DaurMealWidget", provider: DayProvider()) { e in
-      MealView(day: e.day).containerBackground(card, for: .widget)
+      MealView(day: e.day, at: e.date).containerBackground(card, for: .widget)
     }
     .configurationDisplayName("Daur · Next meal").description("Your next meal, with a Log button.")
     .supportedFamilies([.systemMedium, .accessoryRectangular])
@@ -288,6 +322,7 @@ struct DaurMealWidget: Widget {
 struct MealView: View {
   @Environment(\.widgetFamily) var family
   let day: Day
+  let at: Date
   var body: some View {
     if family == .accessoryRectangular {
       VStack(alignment: .leading, spacing: 1) {
@@ -303,8 +338,11 @@ struct MealView: View {
           Text(day.dayLine)
         }
         .font(x(13, .medium)).foregroundStyle(ink2).lineLimit(1).minimumScaleFactor(0.8)
-        Text(day.mealTitle).font(x(25)).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.7).padding(.top, 2)
-        Text(day.mealSub).font(x(14, .medium)).foregroundStyle(ink2).lineLimit(1)
+        Group {
+          Text(day.mealTitle).font(x(25)).foregroundStyle(ink).minimumScaleFactor(0.7).padding(.top, 2)
+          Text(day.mealSub).font(x(14, .medium)).foregroundStyle(ink2).minimumScaleFactor(0.8)
+        }
+        .lineLimit(1).padding(.trailing, 80) // Dau's place
         Spacer(minLength: 4)
         HStack(spacing: 14) {
           MealSteps(day: day).frame(maxWidth: 190)
@@ -316,6 +354,11 @@ struct MealView: View {
             }
           }
         }
+      }
+      .overlay(alignment: .bottomTrailing) {
+        Bird(day: day, at: at, size: day.mealDone ? 76 : 56)
+          .padding(.trailing, day.mealDone ? 0 : 10).padding(.bottom, day.mealDone ? -4 : 41)
+          .allowsHitTesting(false)
       }
     }
   }
